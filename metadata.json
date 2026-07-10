@@ -1,0 +1,6 @@
+{
+  "name": "Comptabilité SCF Algérien",
+  "description": "Logiciel de comptabilité complet conforme au Système Comptable Financier (SCF) algérien. Gère le plan comptable, les écritures, le grand livre, les factures d'achat/vente, la G50, la G12, le Bilan et le TCR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

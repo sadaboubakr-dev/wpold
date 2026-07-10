@@ -1,0 +1,40 @@
+--- src/components/G50.tsx
++++ src/components/G50.tsx
+@@ -639,18 +639,11 @@
+         return (
+           <div className="space-y-6">
+             {/* Header info */}
+-            <div className="grid grid-cols-3 gap-2 pb-4">
+-              <div className="border border-zinc-800 rounded-xl p-2 text-center flex flex-col justify-center print:border-zinc-300">
+-                <div className="font-bold text-[9px] uppercase">المديرية العامة للضرائب</div>
+-                <div className="font-bold text-[9px] uppercase">DIRECTION GENERALE DES IMPOTS</div>
+-                <div className="text-left text-[9px] mt-2">Service ................................... المصلحة</div>
+-                <div className="text-left text-[9px] mt-2">Mois/trimestre ..........................</div>
+-                <div className="text-left text-[9px]">Année .....................................</div>
+-              </div>
+-              <div className="border border-zinc-800 rounded-xl p-2 text-center flex flex-col justify-center print:border-zinc-300">
+-                <div className="font-bold text-[10px] uppercase">الضرائب و الرسوم المحصلة فورا أو عن طريق الاقتطاع من المصدر</div>
+-                <div className="font-bold text-[10px] uppercase">تصريح يقوم مقام حافظة إشعار بالتسديد</div>
+-                <div className="font-bold text-[10px] uppercase mt-2">IMPOTS ET TAXES PERCUS AU COMPTANT OU PAR VOIE DE RETENUE A LA SOURCE</div>
+-                <div className="font-bold text-[10px] uppercase">DECLARATION TENANT LIEU DE BORDEREAU-AVIS DE VERSEMENT</div>
+-              </div>
+-              <div className="border border-zinc-800 rounded-xl p-2 text-center flex flex-col justify-between print:border-zinc-300 relative">
+-                <div className="absolute -top-3 right-2 bg-zinc-950 px-2 font-bold text-xs print:bg-white">Série G n°50 (2025)</div>
+-                <div className="text-[8px] text-right mt-2">هام : هذا التصريح يجب أن يوضع في قباضة<br/>الضرائب خلال العشرين يوم الأولى من الشهر.</div>
+-                <div className="text-[8px] text-left">Important : La déclaration doit être<br/>déposée à la recette des impôts avant<br/>les vingt premiers jours du mois.</div>
+-                <div className="text-center font-bold text-[9px] mt-2">رمز النشاط CODE ACTIVITE</div>
+-                <div className="flex justify-center mt-1">
+-                   {renderCharBoxes('', 4)}
+-                </div>
+-              </div>
++            <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-zinc-300">
++              <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">الجمهورية الجزائرية الديمقراطية الشعبية</span>
++              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800">République Algérienne Démocratique et Populaire</span>
++              <h2 className="text-xs font-black uppercase text-zinc-200 mt-1 tracking-widest print:text-zinc-900">Direction Générale des Impôts</h2>
++              <div className="pt-2">
++                <span className="inline-block bg-[#007A3D]/25 border border-[#007A3D]/50 text-white font-mono font-black px-4 py-1.5 text-xs rounded-xl uppercase tracking-wider print:bg-[#007A3D] print:text-white">
++                  Série G N° 50 (2025) - PAGE 1 - RETENUES A LA SOURCE (IRG)
++                </span>
++              </div>
+             </div>
+             {/* Taxpayer Card */}
