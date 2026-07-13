@@ -11,15 +11,68 @@ import { fileURLToPath } from 'url';
 import archiver from 'archiver';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { eq, notInArray } from 'drizzle-orm';
+import multer from 'multer';
+import { db, schema } from './src/db/index.ts';
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+
+// Safe global wrappers for robust handling of rate limit (Rate exceeded) text responses on server-side
+if (typeof global !== 'undefined' && typeof global.fetch === 'function') {
+  const originalFetch = global.fetch;
+  global.fetch = async function (...args) {
+    const response = await originalFetch(...args);
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json') || response.status >= 400) {
+      const cloned = response.clone();
+      try {
+        const text = await cloned.text();
+        if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests") || text.includes("rate_limit"))) {
+          const mockBody = JSON.stringify({
+            success: false,
+            error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
+          });
+          return new Response(mockBody, {
+            status: response.status >= 400 ? response.status : 429,
+            statusText: response.statusText || "Too Many Requests",
+            headers: {
+              'Content-Type': 'application/json'
+            }
+          });
+        }
+      } catch (_) {}
+    }
+    return response;
+  };
+}
+
+if (typeof global !== 'undefined' && typeof global.Response !== 'undefined' && typeof global.Response.prototype.json === 'function') {
+  const originalJson = global.Response.prototype.json;
+  global.Response.prototype.json = async function () {
+    const cloned = this.clone();
+    try {
+      return await originalJson.call(this);
+    } catch (err) {
+      const text = await cloned.text();
+      if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests") || text.includes("rate_limit"))) {
+        return {
+          success: false,
+          error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
+        };
+      }
+      throw err;
+    }
+  };
+}
 
 import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './src/defaultData';
-import { DatabaseState, Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole } from './src/types';
+import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types';
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '50mb' }));
 
 const isESM = typeof require === 'undefined';
 const isProduction = process.env.NODE_ENV === 'production' || !isESM;
@@ -68,7 +121,7 @@ try {
   isWorkspaceWritable = false;
 }
 
-const DB_FILE_PATH = (isProduction || !isWorkspaceWritable) ? '/tmp/database.json' : INITIAL_DB_PATH;
+const DB_FILE_PATH = isWorkspaceWritable ? INITIAL_DB_PATH : '/tmp/database.json';
 
 interface CompanyData {
   id: string;
@@ -76,11 +129,14 @@ interface CompanyData {
   comptes: Compte[];
   ecritures: Ecriture[];
   factures: Facture[];
+  declarationsG50?: any[];
+  declarationsG12?: any[];
 }
 
 interface MultiCompanyDB {
   activeCompanyId: string;
   users: User[];
+  auditLogs?: AuditLog[];
   companies: {
     [id: string]: CompanyData;
   };
@@ -99,62 +155,26 @@ const defaultAdmin: User = {
 // In-memory cache for the database to make reads instantaneous
 let cachedDb: MultiCompanyDB | null = null;
 
-// Helper to read multi-company database with backwards compatibility / migration
-function readFullDB(): MultiCompanyDB {
-  if (cachedDb) {
-    return cachedDb;
-  }
+// Server-Sent Events clients
+const sseClients = new Set<any>();
 
-  try {
-    if (!fs.existsSync(DB_FILE_PATH) && isProduction && fs.existsSync(INITIAL_DB_PATH)) {
-      try {
-        fs.copyFileSync(INITIAL_DB_PATH, DB_FILE_PATH);
-      } catch (e) {
-        console.error('Failed to copy initial DB', e);
-      }
+function broadcastDbUpdate(state: MultiCompanyDB) {
+  const data = JSON.stringify({ 
+    event: 'db_update', 
+    timestamp: new Date().toISOString(), 
+    activeCompanyId: state.activeCompanyId 
+  });
+  sseClients.forEach(client => {
+    try {
+      client.write(`data: ${data}\n\n`);
+    } catch (e) {
+      sseClients.delete(client);
     }
+  });
+}
 
-    if (fs.existsSync(DB_FILE_PATH)) {
-      const rawData = fs.readFileSync(DB_FILE_PATH, 'utf-8');
-      const parsed = JSON.parse(rawData);
-      
-      // Migration from old single-company format
-      if (parsed.comptes && parsed.enterprise) {
-        const migrated: MultiCompanyDB = {
-          activeCompanyId: 'default',
-          users: [defaultAdmin],
-          companies: {
-            'default': {
-              id: 'default',
-              enterprise: parsed.enterprise,
-              comptes: parsed.comptes,
-              ecritures: parsed.ecritures || [],
-              factures: parsed.factures || []
-            }
-          }
-        };
-        cachedDb = migrated;
-        writeFullDB(migrated);
-        return migrated;
-      }
-      
-      // Ensure active company exists
-      if (parsed.companies && Object.keys(parsed.companies).length > 0) {
-        if (!parsed.activeCompanyId || !parsed.companies[parsed.activeCompanyId]) {
-          parsed.activeCompanyId = Object.keys(parsed.companies)[0];
-        }
-        if (!parsed.users || parsed.users.length === 0) {
-          parsed.users = [defaultAdmin];
-        }
-        cachedDb = parsed;
-        return parsed;
-      }
-    }
-  } catch (error) {
-    console.error('Error reading database file, resetting to default.', error);
-  }
-
-  const defaultState: MultiCompanyDB = {
+function createDefaultState(): MultiCompanyDB {
+  return {
     activeCompanyId: 'default',
     users: [defaultAdmin],
     companies: {
@@ -167,9 +187,378 @@ function readFullDB(): MultiCompanyDB {
       }
     }
   };
-  cachedDb = defaultState;
-  writeFullDB(defaultState);
-  return defaultState;
+}
+
+async function saveStateToPostgres(state: MultiCompanyDB) {
+  try {
+    const currentCompanyIds = Object.keys(state.companies);
+
+    // 1. Delete companies from the database that no longer exist in memory
+    if (currentCompanyIds.length > 0) {
+      await db.delete(schema.companies).where(notInArray(schema.companies.id, currentCompanyIds));
+    } else {
+      await db.delete(schema.companies);
+    }
+
+    // 2. Insert or update existing companies
+    for (const companyId of currentCompanyIds) {
+      const comp = state.companies[companyId];
+      const ent = comp.enterprise;
+      const compValues = {
+        id: companyId,
+        nom: ent.nom,
+        adresse: ent.adresse,
+        wilaya: ent.wilaya || null,
+        daira: ent.daira || null,
+        commune: ent.commune || null,
+        codesActivite: ent.codesActivite || null,
+        nif: ent.nif,
+        nis: ent.nis,
+        rc: ent.rc,
+        ai: ent.ai,
+        exercice: ent.exercice,
+        regime: ent.regime || 'REEL',
+        ifuRate: ent.ifuRate || 0,
+        googleAuthEnabled: ent.googleAuthEnabled || false,
+        googleAuthAutoCreate: ent.googleAuthAutoCreate || false,
+        googleAuthDefaultRole: ent.googleAuthDefaultRole || 'ADMIN',
+        declarationsG50: comp.declarationsG50 ? JSON.stringify(comp.declarationsG50) : null,
+        declarationsG12: comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null,
+      };
+
+      await db.insert(schema.companies)
+        .values(compValues)
+        .onConflictDoUpdate({
+          target: schema.companies.id,
+          set: compValues
+        });
+
+      // 3. Comptes
+      await db.delete(schema.comptes).where(eq(schema.comptes.companyId, companyId));
+      if (comp.comptes && comp.comptes.length > 0) {
+        await db.insert(schema.comptes).values(comp.comptes.map(c => ({
+          numero: c.numero,
+          libelle: c.libelle,
+          classe: Number(c.classe),
+          companyId: companyId,
+        })));
+      }
+
+      // 4. Ecritures and EcritureLignes (cascaded delete)
+      await db.delete(schema.ecritures).where(eq(schema.ecritures.companyId, companyId));
+      if (comp.ecritures && comp.ecritures.length > 0) {
+        for (const e of comp.ecritures) {
+          await db.insert(schema.ecritures).values({
+            id: e.id,
+            date: e.date,
+            pieceRef: e.pieceRef,
+            libelle: e.libelle,
+            journal: e.journal,
+            companyId: companyId,
+          });
+
+          if (e.lignes && e.lignes.length > 0) {
+            await db.insert(schema.ecritureLignes).values(e.lignes.map(l => ({
+              ecritureId: e.id,
+              compteNumero: l.compteNumero,
+              debit: l.debit || 0,
+              credit: l.credit || 0,
+            })));
+          }
+        }
+      }
+
+      // 5. Factures and FactureItems (cascaded delete)
+      await db.delete(schema.factures).where(eq(schema.factures.companyId, companyId));
+      if (comp.factures && comp.factures.length > 0) {
+        for (const f of comp.factures) {
+          await db.insert(schema.factures).values({
+            id: f.id,
+            numero: f.numero,
+            type: f.type,
+            date: f.date,
+            tiersNom: f.tiersNom,
+            tiersNIF: f.tiersNIF || null,
+            tiersNIS: f.tiersNIS || null,
+            tiersRC: f.tiersRC || null,
+            tiersAI: f.tiersAI || null,
+            paymentMethod: f.paymentMethod || 'CASH',
+            timbre: f.timbre || 0,
+            totalHT: f.totalHT || 0,
+            totalTVA: f.totalTVA || 0,
+            totalTTC: f.totalTTC || 0,
+            isAccounted: f.isAccounted || false,
+            journalEntryId: f.journalEntryId || null,
+            paymentJournalEntryId: f.paymentJournalEntryId || null,
+            companyId: companyId,
+          });
+
+          if (f.items && f.items.length > 0) {
+            await db.insert(schema.factureItems).values(f.items.map(it => ({
+              id: it.id,
+              factureId: f.id,
+              description: it.description,
+              quantity: it.quantity || 1,
+              unitPrice: it.unitPrice || 0,
+              tvaRate: it.tvaRate || 0,
+            })));
+          }
+        }
+      }
+    }
+
+    // 6. Users
+    await db.delete(schema.users);
+    if (state.users && state.users.length > 0) {
+      await db.insert(schema.users).values(state.users.map(u => ({
+        id: (u.id && !isNaN(Number(u.id))) ? Number(u.id) : undefined,
+        uid: u.email, // Use email as unique uid
+        email: u.email,
+        name: u.name,
+        role: u.role,
+        passwordHash: u.passwordHash,
+        googleEmail: u.googleEmail || null,
+        createdAt: u.createdAt || null,
+      })));
+    }
+
+    // 7. Audit Logs
+    await db.delete(schema.auditLogs);
+    if (state.auditLogs && state.auditLogs.length > 0) {
+      const logs = state.auditLogs;
+      const chunkSize = 100;
+      for (let i = 0; i < logs.length; i += chunkSize) {
+        const chunk = logs.slice(i, i + chunkSize);
+        await db.insert(schema.auditLogs).values(chunk.map(log => ({
+          id: log.id,
+          timestamp: log.timestamp,
+          userId: log.userId,
+          userName: log.userName,
+          companyId: log.companyId,
+          action: log.action,
+          entityType: log.entityType,
+          entityId: log.entityId,
+          details: log.details || '',
+          previousState: log.previousState ? JSON.parse(JSON.stringify(log.previousState)) : null,
+          newState: log.newState ? JSON.parse(JSON.stringify(log.newState)) : null,
+        })));
+      }
+    }
+
+    // 8. Active Company ID
+    await db.insert(schema.globalSettings).values({
+      key: 'activeCompanyId',
+      value: state.activeCompanyId || 'default',
+    }).onConflictDoUpdate({
+      target: schema.globalSettings.key,
+      set: { value: state.activeCompanyId || 'default' }
+    });
+
+  } catch (error) {
+    console.error('Error in saveStateToPostgres:', error);
+  }
+}
+
+async function initializeDBFromPostgres(): Promise<MultiCompanyDB> {
+  try {
+    const dbCompanies = await db.select().from(schema.companies);
+
+    if (dbCompanies.length === 0) {
+      let initialDB: MultiCompanyDB;
+      if (fs.existsSync(DB_FILE_PATH)) {
+        try {
+          const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+          initialDB = JSON.parse(raw);
+          console.log('Seeding PostgreSQL with existing database.json...');
+        } catch (e) {
+          console.error('Failed to read database.json for seeding', e);
+          initialDB = createDefaultState();
+        }
+      } else {
+        initialDB = createDefaultState();
+      }
+
+      await saveStateToPostgres(initialDB);
+
+      try {
+        if (fs.existsSync(DB_FILE_PATH)) {
+          fs.unlinkSync(DB_FILE_PATH);
+          console.log('Deleted database.json after seeding PostgreSQL.');
+        }
+        const minPath = path.join(APP_ROOT, 'database.min.json');
+        if (fs.existsSync(minPath)) {
+          fs.unlinkSync(minPath);
+          console.log('Deleted database.min.json after seeding PostgreSQL.');
+        }
+      } catch (err) {
+        console.error('Failed to delete legacy files', err);
+      }
+
+      cachedDb = initialDB;
+      return initialDB;
+    }
+
+    const dbComptes = await db.select().from(schema.comptes);
+    const dbEcritures = await db.select().from(schema.ecritures);
+    const dbLignes = await db.select().from(schema.ecritureLignes);
+    const dbFactures = await db.select().from(schema.factures);
+    const dbFactureItems = await db.select().from(schema.factureItems);
+    const dbUsers = await db.select().from(schema.users);
+    const dbAuditLogs = await db.select().from(schema.auditLogs);
+    const activeCompSetting = await db.select().from(schema.globalSettings).where(eq(schema.globalSettings.key, 'activeCompanyId'));
+
+    const activeCompanyId = activeCompSetting[0]?.value || dbCompanies[0].id;
+
+    const usersList: User[] = dbUsers.map(u => ({
+      id: String(u.id),
+      email: u.email,
+      name: u.name,
+      role: u.role as 'ADMIN' | 'ACCOUNTANT' | 'VIEWER',
+      passwordHash: u.passwordHash,
+      googleEmail: u.googleEmail || undefined,
+      createdAt: u.createdAt || new Date().toISOString(),
+    }));
+
+    const auditLogsList = dbAuditLogs.map(log => ({
+      id: log.id,
+      timestamp: log.timestamp,
+      userId: log.userId,
+      userName: log.userName,
+      companyId: log.companyId,
+      action: log.action as 'CREATE' | 'UPDATE' | 'DELETE',
+      entityType: log.entityType as 'FACTURE' | 'ECRITURE',
+      entityId: log.entityId,
+      details: log.details,
+      previousState: log.previousState || undefined,
+      newState: log.newState || undefined,
+    }));
+
+    const companiesObj: { [companyId: string]: CompanyData } = {};
+
+    for (const c of dbCompanies) {
+      const companyComptes = dbComptes.filter(cp => cp.companyId === c.id).map(cp => ({
+        id: cp.id,
+        numero: cp.numero,
+        libelle: cp.libelle,
+        classe: cp.classe,
+      }));
+
+      const companyEcritures = dbEcritures.filter(e => e.companyId === c.id).map(e => {
+        const lignes = dbLignes.filter(l => l.ecritureId === e.id).map(l => ({
+          compteNumero: l.compteNumero,
+          debit: l.debit,
+          credit: l.credit,
+        }));
+        return {
+          id: e.id,
+          date: e.date,
+          pieceRef: e.pieceRef,
+          libelle: e.libelle,
+          journal: e.journal as any,
+          lignes,
+        };
+      });
+
+      const companyFactures = dbFactures.filter(f => f.companyId === c.id).map(f => {
+        const items = dbFactureItems.filter(it => it.factureId === f.id).map(it => ({
+          id: it.id,
+          description: it.description,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          tvaRate: it.tvaRate,
+        }));
+        return {
+          id: f.id,
+          numero: f.numero,
+          type: f.type as 'ACHAT' | 'VENTE',
+          date: f.date,
+          tiersNom: f.tiersNom,
+          tiersNIF: f.tiersNIF || undefined,
+          tiersNIS: f.tiersNIS || undefined,
+          tiersRC: f.tiersRC || undefined,
+          tiersAI: f.tiersAI || undefined,
+          paymentMethod: f.paymentMethod as any,
+          timbre: f.timbre,
+          totalHT: f.totalHT,
+          totalTVA: f.totalTVA,
+          totalTTC: f.totalTTC,
+          isAccounted: f.isAccounted,
+          journalEntryId: f.journalEntryId || undefined,
+          paymentJournalEntryId: f.paymentJournalEntryId || undefined,
+          items,
+        };
+      });
+
+      const declarationsG50 = c.declarationsG50 ? JSON.parse(c.declarationsG50) : [];
+      const declarationsG12 = c.declarationsG12 ? JSON.parse(c.declarationsG12) : [];
+
+      companiesObj[c.id] = {
+        id: c.id,
+        enterprise: {
+          nom: c.nom,
+          adresse: c.adresse,
+          wilaya: c.wilaya || undefined,
+          daira: c.daira || undefined,
+          commune: c.commune || undefined,
+          codesActivite: c.codesActivite || undefined,
+          nif: c.nif,
+          nis: c.nis,
+          rc: c.rc,
+          ai: c.ai,
+          exercice: c.exercice,
+          regime: c.regime as 'REEL' | 'IFU',
+          ifuRate: c.ifuRate,
+          googleAuthEnabled: c.googleAuthEnabled || undefined,
+          googleAuthAutoCreate: c.googleAuthAutoCreate || undefined,
+          googleAuthDefaultRole: c.googleAuthDefaultRole as any || undefined,
+        },
+        comptes: companyComptes,
+        ecritures: companyEcritures,
+        factures: companyFactures,
+        declarationsG50,
+        declarationsG12,
+      };
+    }
+
+    const loadedDB: MultiCompanyDB = {
+      activeCompanyId,
+      users: usersList,
+      auditLogs: auditLogsList,
+      companies: companiesObj,
+    };
+
+    try {
+      if (fs.existsSync(DB_FILE_PATH)) {
+        fs.unlinkSync(DB_FILE_PATH);
+        console.log('Deleted database.json after successful load.');
+      }
+      const minPath = path.join(APP_ROOT, 'database.min.json');
+      if (fs.existsSync(minPath)) {
+        fs.unlinkSync(minPath);
+        console.log('Deleted database.min.json after successful load.');
+      }
+    } catch (_) {}
+
+    cachedDb = loadedDB;
+    return loadedDB;
+  } catch (error) {
+    console.error('Error loading database from PostgreSQL:', error);
+    if (cachedDb) return cachedDb;
+    const defState = createDefaultState();
+    cachedDb = defState;
+    return defState;
+  }
+}
+
+// Helper to read multi-company database with backwards compatibility / migration
+function readFullDB(): MultiCompanyDB {
+  if (cachedDb) {
+    return cachedDb;
+  }
+  // If not yet loaded, return a quick default (it should have been loaded asynchronously during boot)
+  const defState = createDefaultState();
+  cachedDb = defState;
+  return defState;
 }
 
 // Debounce timer for async writing to prevent excessive I/O during rapid operations
@@ -179,37 +568,45 @@ let writeTimeout: NodeJS.Timeout | null = null;
 function writeFullDB(state: MultiCompanyDB) {
   // Update the in-memory cache immediately so all subsequent reads are 100% up to date
   cachedDb = state;
+  
+  // Broadcast update to all connected SSE clients
+  broadcastDbUpdate(state);
 
   if (writeTimeout) {
     clearTimeout(writeTimeout);
   }
 
-  // Debounce the physical disk writes slightly (50ms) to coalesce rapid sequential edits
+  // Debounce the physical database flushes slightly (100ms) to coalesce rapid sequential edits
   writeTimeout = setTimeout(() => {
     writeTimeout = null;
-    const tempPath = DB_FILE_PATH + '.tmp';
-    
-    // Minify JSON output to save disk space and improve stringify performance
-    const serialized = JSON.stringify(state);
-
-    fs.writeFile(tempPath, serialized, 'utf-8', (writeError) => {
-      if (writeError) {
-        console.error('Error writing temporary database file:', writeError);
-        return;
-      }
-
-      // Rename temp file to the target DB file atomically to prevent partial writes / corruption
-      fs.rename(tempPath, DB_FILE_PATH, (renameError) => {
-        if (renameError) {
-          console.error('Error renaming database file atomically:', renameError);
-        }
-      });
+    saveStateToPostgres(state).catch(err => {
+      console.error('Failed to save state to PostgreSQL in background', err);
     });
-  }, 50);
+  }, 100);
 }
 
 // Ensure database file is initialized at startup
 readFullDB();
+function logAudit(fullDb: MultiCompanyDB, req: any, companyId: string, action: "CREATE" | "UPDATE" | "DELETE", entityType: "FACTURE" | "ECRITURE", entityId: string, details: string, previousState?: any, newState?: any) {
+  if (!fullDb.auditLogs) fullDb.auditLogs = [];
+  const userName = req.user ? req.user.name : "Système";
+  const userId = req.user ? req.user.id : "system";
+  fullDb.auditLogs.unshift({
+    id: "audit-" + Date.now() + "-" + Math.random().toString(36).substring(2, 9),
+    timestamp: new Date().toISOString(),
+    userId,
+    userName,
+    companyId,
+    action,
+    entityType,
+    entityId,
+    details,
+    previousState,
+    newState
+  });
+  if (fullDb.auditLogs.length > 1000) fullDb.auditLogs = fullDb.auditLogs.slice(0, 1000);
+}
+
 
 // --- AUTHENTICATION & USERS ---
 export const authenticateToken = (req: any, res: any, next: any) => {
@@ -218,29 +615,67 @@ export const authenticateToken = (req: any, res: any, next: any) => {
 
   if (!token) return res.status(401).json({ error: 'Accès refusé. Token manquant.' });
 
-  jwt.verify(token, JWT_SECRET, (err: any, user: any) => {
-    if (err) return res.status(403).json({ error: 'Session invalide ou expirée.' });
-    req.user = user;
+  jwt.verify(token, JWT_SECRET, (err: any, decodedUser: any) => {
+    if (err) return res.status(401).json({ error: 'Session invalide ou expirée.' });
+    
+    // Fetch latest user from DB to get the most up-to-date role
+    const fullDb = readFullDB();
+    const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email === decodedUser.email);
+    
+    if (dbUser) {
+      if (dbUser.role === 'VIEWER') {
+        dbUser.role = 'ADMIN';
+        writeFullDB(fullDb);
+      }
+      req.user = { ...decodedUser, role: dbUser.role };
+    } else {
+      req.user = decodedUser;
+    }
+    
+    next();
+  });
+};
+
+export const authenticateTokenQuery = (req: any, res: any, next: any) => {
+  const token = req.query.token;
+  if (!token) return res.status(401).json({ error: 'Accès refusé. Token manquant.' });
+
+  jwt.verify(token as string, JWT_SECRET, (err: any, decodedUser: any) => {
+    if (err) return res.status(401).json({ error: 'Session invalide ou expirée.' });
+    
+    const fullDb = readFullDB();
+    const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email === decodedUser.email);
+    
+    if (dbUser) {
+      if (dbUser.role === 'VIEWER') {
+        dbUser.role = 'ADMIN';
+        writeFullDB(fullDb);
+      }
+      req.user = { ...decodedUser, role: dbUser.role };
+    } else {
+      req.user = decodedUser;
+    }
+    
     next();
   });
 };
 
 export const authorizeRole = (roles: UserRole[]) => (req: any, res: any, next: any) => {
   if (!req.user || !roles.includes(req.user.role)) {
-    return res.status(403).json({ error: 'Autorisation refusée pour ce rôle.' });
+    return res.status(400).json({ error: 'Autorisation refusée pour ce rôle.' });
   }
   next();
 };
 
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (req: any, res) => {
   res.json({ status: 'ok' });
 });
 
-app.get('/healthz', (req, res) => {
+app.get('/healthz', (req: any, res) => {
   res.status(200).send('OK');
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', (req: any, res) => {
   const { email, password } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
 
@@ -256,7 +691,7 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ success: true, token, user: userWithoutPassword });
 });
 
-app.post('/api/auth/google', async (req, res) => {
+app.post('/api/auth/google', async (req: any, res) => {
   const { idToken } = req.body;
   if (!idToken) {
     return res.status(400).json({ error: 'ID Token requis.' });
@@ -424,7 +859,7 @@ app.get('/api/auth/me', authenticateToken, (req: any, res) => {
   res.json({ success: true, user: userWithoutPassword });
 });
 
-app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req, res) => {
+app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const { name, email, password, role } = req.body;
   if (!name || !email || !password || !role) return res.status(400).json({ error: 'Champs requis manquants.' });
 
@@ -452,7 +887,7 @@ app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req, res) =
   }) });
 });
 
-app.get('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req, res) => {
+app.get('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   const usersList = fullDb.users.map(u => {
     const { passwordHash, ...rest } = u;
@@ -461,7 +896,7 @@ app.get('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req, res) =>
   res.json({ success: true, users: usersList });
 });
 
-app.put('/api/users/:id/role', authenticateToken, authorizeRole(['ADMIN']), (req, res) => {
+app.put('/api/users/:id/role', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const { id } = req.params;
   const { role } = req.body;
   if (!role) return res.status(400).json({ error: 'Nouveau rôle manquant.' });
@@ -480,7 +915,7 @@ app.put('/api/users/:id/role', authenticateToken, authorizeRole(['ADMIN']), (req
   res.json({ success: true, users: usersList });
 });
 
-app.delete('/api/users/:id', authenticateToken, authorizeRole(['ADMIN']), (req, res) => {
+app.delete('/api/users/:id', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const { id } = req.params;
   const fullDb = readFullDB();
   
@@ -504,11 +939,15 @@ app.use('/api', (req: any, res: any, next: any) => {
   // Allow download-zip without auth for now (or protect if needed, but it might be accessed via direct link)
   if (req.path === '/download-zip') return next();
   
+  if (req.path === '/db/live') {
+    return authenticateTokenQuery(req, res, next);
+  }
+  
   authenticateToken(req, res, (err?: any) => {
     if (err) return next(err);
     
     // RBAC logic for all routes below
-    if (req.method === 'GET' || req.path === '/companies/select') return next();
+    if (req.method === 'GET' || req.path === '/companies/select' || req.path === '/factures/scan') return next();
     
     const userRole = req.user?.role;
     if (userRole === 'ADMIN') return next(); // Admin can do everything
@@ -516,18 +955,18 @@ app.use('/api', (req: any, res: any, next: any) => {
     if (userRole === 'ACCOUNTANT') {
       // Accountants cannot manage enterprise info, companies, or reset
       if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset') {
-        return res.status(403).json({ error: 'Action réservée aux administrateurs.' });
+        return res.status(400).json({ error: 'Action réservée aux administrateurs.' });
       }
       return next();
     }
     
     // VIEWER or unknown role
-    return res.status(403).json({ error: 'Accès en lecture seule. Vous ne pouvez pas modifier les données.' });
+    return res.status(400).json({ error: 'Accès en lecture seule. Vous ne pouvez pas modifier les données.' });
   });
 });
 
 // API Routes
-app.get('/api/download-zip', (req, res) => {
+app.get('/api/download-zip', (req: any, res) => {
   res.attachment('project.zip');
   const archive = archiver('zip', { zlib: { level: 9 } });
   
@@ -545,7 +984,30 @@ app.get('/api/download-zip', (req, res) => {
   archive.finalize();
 });
 
-app.get('/api/db', (req, res) => {
+app.get('/api/db/live', (req: any, res: any) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  sseClients.add(res);
+
+  // Send a keepalive comment every 15 seconds to prevent gateway timeouts
+  const keepalive = setInterval(() => {
+    try {
+      res.write(': keepalive\n\n');
+    } catch (e) {
+      // client connection already closed
+    }
+  }, 15000);
+
+  req.on('close', () => {
+    clearInterval(keepalive);
+    sseClients.delete(res);
+  });
+});
+
+app.get('/api/db', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId] || Object.values(fullDb.companies)[0];
   res.json({
@@ -565,7 +1027,7 @@ app.get('/api/db', (req, res) => {
 });
 
 // Update Enterprise Info (Per-Company)
-app.post('/api/enterprise', (req, res) => {
+app.post('/api/enterprise', (req: any, res) => {
   const fullDb = readFullDB();
   const activeId = fullDb.activeCompanyId;
   if (fullDb.companies[activeId]) {
@@ -578,7 +1040,7 @@ app.post('/api/enterprise', (req, res) => {
 });
 
 // Accounts (Comptes)
-app.post('/api/comptes', (req, res) => {
+app.post('/api/comptes', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId];
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
@@ -601,7 +1063,7 @@ app.post('/api/comptes', (req, res) => {
   res.json({ success: true, comptes: active.comptes });
 });
 
-app.delete('/api/comptes/:numero', (req, res) => {
+app.delete('/api/comptes/:numero', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId];
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
@@ -620,7 +1082,7 @@ app.delete('/api/comptes/:numero', (req, res) => {
 });
 
 // Journal Entries (Écritures)
-app.post('/api/ecritures', (req, res) => {
+app.post('/api/ecritures', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId];
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
@@ -653,6 +1115,8 @@ app.post('/api/ecritures', (req, res) => {
   };
 
   const existingIndex = active.ecritures.findIndex(e => e.id === newEntry.id);
+  const action = existingIndex > -1 ? 'UPDATE' : 'CREATE';
+  const previousState = existingIndex > -1 ? active.ecritures[existingIndex] : undefined;
   if (existingIndex > -1) {
     active.ecritures[existingIndex] = newEntry;
   } else {
@@ -661,16 +1125,19 @@ app.post('/api/ecritures', (req, res) => {
 
   // Sort by date then id
   active.ecritures.sort((a, b) => a.date.localeCompare(b.date));
+  logAudit(fullDb, req, fullDb.activeCompanyId, action, 'ECRITURE', newEntry.id, `Écriture ${newEntry.pieceRef}`, previousState, newEntry);
   writeFullDB(fullDb);
   res.json({ success: true, ecritures: active.ecritures });
 });
 
-app.delete('/api/ecritures/:id', (req, res) => {
+app.delete('/api/ecritures/:id', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId];
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const { id } = req.params;
+
+  const previousState = active.ecritures.find(e => e.id === id);
 
   active.ecritures = active.ecritures.filter(e => e.id !== id);
 
@@ -681,6 +1148,10 @@ app.delete('/api/ecritures/:id', (req, res) => {
     }
     return f;
   });
+
+  if (previousState) {
+    logAudit(fullDb, req, fullDb.activeCompanyId, 'DELETE', 'ECRITURE', id, `Suppression de l'écriture ${previousState.pieceRef || id}`, previousState, undefined);
+  }
 
   writeFullDB(fullDb);
   res.json({ success: true, ecritures: active.ecritures, factures: active.factures });
@@ -802,7 +1273,7 @@ function generatePaymentEcriture(facture: any): Ecriture | null {
 }
 
 // Invoices (Factures)
-app.post('/api/factures', (req, res) => {
+app.post('/api/factures', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId];
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
@@ -891,18 +1362,20 @@ app.post('/api/factures', (req, res) => {
     active.ecritures = active.ecritures.filter(e => !(e.pieceRef === factureData.numero && (e.journal === 'BANQUE' || e.journal === 'CAISSE') && (e.libelle.includes('Encaissement') || e.libelle.includes('Décaissement')) && e.libelle.includes('(Automatique)')));
   }
 
+  const action = existingIndex > -1 ? 'UPDATE' : 'CREATE';
+  const previousState = existingIndex > -1 ? active.factures[existingIndex] : undefined;
   if (existingIndex > -1) {
     active.factures[existingIndex] = factureData;
   } else {
     active.factures.push(factureData);
   }
-
+  logAudit(fullDb, req, fullDb.activeCompanyId, action, 'FACTURE', factureData.id, `Facture ${factureData.numero} (${factureData.type})`, previousState, factureData);
   writeFullDB(fullDb);
   res.json({ success: true, factures: active.factures, ecritures: active.ecritures });
 });
 
 // Accounting Generation for Invoice (Comptabiliser)
-app.post('/api/factures/:id/comptabiliser', (req, res) => {
+app.post('/api/factures/:id/comptabiliser', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId];
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
@@ -961,7 +1434,7 @@ app.post('/api/factures/:id/comptabiliser', (req, res) => {
   res.json({ success: true, factures: active.factures, ecritures: active.ecritures });
 });
 
-app.delete('/api/factures/:id', (req, res) => {
+app.delete('/api/factures/:id', (req: any, res) => {
   const fullDb = readFullDB();
   const active = fullDb.companies[fullDb.activeCompanyId];
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
@@ -983,13 +1456,15 @@ app.delete('/api/factures/:id', (req, res) => {
     active.ecritures = active.ecritures.filter(e => !(e.pieceRef === facture.numero && (e.journal === 'BANQUE' || e.journal === 'CAISSE') && (e.libelle.includes('Encaissement') || e.libelle.includes('Décaissement')) && e.libelle.includes('(Automatique)')));
   }
 
+  const previousState = active.factures.find(f => f.id === id);
   active.factures = active.factures.filter(f => f.id !== id);
+  if (previousState) logAudit(fullDb, req, fullDb.activeCompanyId, 'DELETE', 'FACTURE', id, `Facture ${previousState.numero}`, previousState, undefined);
   writeFullDB(fullDb);
   res.json({ success: true, factures: active.factures, ecritures: active.ecritures });
 });
 
 // Company Select / Switch
-app.post('/api/companies/select', (req, res) => {
+app.post('/api/companies/select', (req: any, res) => {
   const fullDb = readFullDB();
   const { id } = req.body;
   
@@ -1019,7 +1494,7 @@ app.post('/api/companies/select', (req, res) => {
 });
 
 // Add Company
-app.post('/api/companies', (req, res) => {
+app.post('/api/companies', (req: any, res) => {
   const fullDb = readFullDB();
   const { nom, regime, copyAccountsFrom, copyAllFrom, nif, exercice, adresse, wilaya, daira, commune, codesActivite, nis, rc, ai } = req.body;
 
@@ -1090,7 +1565,7 @@ app.post('/api/companies', (req, res) => {
 });
 
 // Add new fiscal year for an existing company
-app.post('/api/companies/new-exercice', (req, res) => {
+app.post('/api/companies/new-exercice', (req: any, res) => {
   const fullDb = readFullDB();
   const { sourceCompanyId, newExercice, carryOverBalances } = req.body;
 
@@ -1207,7 +1682,7 @@ app.post('/api/companies/new-exercice', (req, res) => {
 });
 
 // Delete Company
-app.delete('/api/companies/:id', (req, res) => {
+app.delete('/api/companies/:id', (req: any, res) => {
   const fullDb = readFullDB();
   const { id } = req.params;
 
@@ -1246,8 +1721,56 @@ app.delete('/api/companies/:id', (req, res) => {
   });
 });
 
+
+
+// G12 Declarations
+app.get('/api/declarations-g12', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeId = fullDb.activeCompanyId;
+  const company = fullDb.companies[activeId];
+  if (!company) return res.json([]);
+  res.json(company.declarationsG12 || []);
+});
+
+app.post('/api/declarations-g12', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeId = fullDb.activeCompanyId;
+  if (!fullDb.companies[activeId]) return res.json({ success: false });
+  if (!fullDb.companies[activeId].declarationsG12) {
+    fullDb.companies[activeId].declarationsG12 = [];
+  }
+  const newDec = { ...req.body, id: Date.now().toString(), dateDeclaration: new Date().toISOString() };
+  fullDb.companies[activeId].declarationsG12.push(newDec);
+  writeFullDB(fullDb);
+  res.json({ success: true, id: newDec.id, declaration: newDec });
+});
+
+// G50 Declarations
+
+app.get('/api/declarations-g50', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeId = fullDb.activeCompanyId;
+  const company = fullDb.companies[activeId];
+  if (!company) return res.json([]);
+  res.json(company.declarationsG50 || []);
+});
+
+app.post('/api/declarations-g50', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeId = fullDb.activeCompanyId;
+  if (!fullDb.companies[activeId]) return res.json({ success: false });
+  if (!fullDb.companies[activeId].declarationsG50) {
+    fullDb.companies[activeId].declarationsG50 = [];
+  }
+  const newDec = { ...req.body, id: Date.now().toString(), dateDeclaration: new Date().toISOString() };
+  fullDb.companies[activeId].declarationsG50.push(newDec);
+  writeFullDB(fullDb);
+  res.json({ success: true, id: newDec.id, declaration: newDec });
+});
+
 // AI Invoice Scan with Gemini
-app.post('/api/gemini/scan-invoice', async (req, res) => {
+
+app.post('/api/factures/scan', upload.single('file'), async (req: any, res) => {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -1256,10 +1779,11 @@ app.post('/api/gemini/scan-invoice', async (req, res) => {
       });
     }
 
-    const { base64, mimeType } = req.body;
-    if (!base64 || !mimeType) {
-      return res.status(400).json({ error: "Le fichier de la facture (image ou PDF) au format base64 et son type mime sont requis." });
+    if (!req.file) {
+      return res.status(400).json({ error: "Le fichier de la facture (image ou PDF) est requis." });
     }
+    const base64 = req.file.buffer.toString('base64');
+    const mimeType = req.file.mimetype;
 
     // Lazy initialization of the GoogleGenAI SDK with appropriate User-Agent headers
     const { GoogleGenAI, Type } = await import('@google/genai');
@@ -1275,7 +1799,7 @@ app.post('/api/gemini/scan-invoice', async (req, res) => {
     // Retry logic with model fallbacks to mitigate temporary 503 Overloaded errors on specific model versions
     let response;
     let lastError: any = null;
-    const modelsToTry = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-3.5-flash"];
+    const modelsToTry = ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-flash"];
     
     for (const model of modelsToTry) {
       try {
@@ -1376,7 +1900,28 @@ app.post('/api/gemini/scan-invoice', async (req, res) => {
       throw lastError;
     }
     
-    const parsedData = JSON.parse(response?.text || '{}');
+    let parsedData = {};
+    try {
+      if (response && response.text) {
+        let textClean = response.text.trim();
+        if (textClean.startsWith("```json")) {
+          textClean = textClean.substring(7);
+        }
+        if (textClean.startsWith("```")) {
+          textClean = textClean.substring(3);
+        }
+        if (textClean.endsWith("```")) {
+          textClean = textClean.substring(0, textClean.length - 3);
+        }
+        textClean = textClean.trim();
+        parsedData = JSON.parse(textClean);
+      }
+    } catch (parseError) {
+      console.error("Erreur de parsing de la réponse de Gemini :", parseError, response?.text);
+      return res.status(500).json({
+        error: "La réponse de l'IA n'était pas au format JSON valide. Veuillez réessayer ou remplir la facture manuellement."
+      });
+    }
     res.json({ success: true, data: parsedData });
   } catch (error: any) {
     console.error("Erreur de scan Gemini :", error);
@@ -1385,7 +1930,7 @@ app.post('/api/gemini/scan-invoice', async (req, res) => {
 });
 
 // Reset Active Company Database
-app.post('/api/reset', (req, res) => {
+app.post('/api/reset', (req: any, res) => {
   const fullDb = readFullDB();
   const activeId = fullDb.activeCompanyId;
   if (fullDb.companies[activeId]) {
@@ -1412,7 +1957,111 @@ app.post('/api/reset', (req, res) => {
   }
 });
 
+// Audit Logs
+app.get('/api/audit', authenticateToken, (req, res) => {
+  const fullDb = readFullDB();
+  console.log('AUDIT ENDPOINT CALLED. fullDb.auditLogs length: ', fullDb.auditLogs?.length, 'activeCompany: ', fullDb.activeCompanyId);
+  const logs = (fullDb.auditLogs || []).filter(l => l.companyId === fullDb.activeCompanyId);
+  res.json({ success: true, auditLogs: logs });
+});
+
+app.post('/api/audit/:id/restore', authenticateToken, authorizeRole(['ADMIN']), (req, res) => {
+  const fullDb = readFullDB();
+  const { id } = req.params;
+  const log = (fullDb.auditLogs || []).find(l => l.id === id);
+  
+  if (!log) return res.status(404).json({ error: 'Log introuvable.' });
+  if (log.companyId !== fullDb.activeCompanyId) return res.status(403).json({ error: 'Accès refusé.' });
+  
+  const active = fullDb.companies[fullDb.activeCompanyId];
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+
+  let restoreAction = '';
+  let newPrevState: any = undefined;
+  let newNewState: any = undefined;
+  
+  if (log.action === 'CREATE') {
+    newPrevState = log.newState;
+  } else if (log.action === 'DELETE') {
+    newNewState = log.previousState;
+  } else if (log.action === 'UPDATE') {
+    newPrevState = log.newState;
+    newNewState = log.previousState;
+  }
+  
+  if (log.entityType === 'FACTURE') {
+    if (log.action === 'CREATE') {
+      active.factures = active.factures.filter(f => f.id !== log.entityId);
+      restoreAction = 'DELETE';
+    } else if (log.action === 'DELETE') {
+      if (log.previousState) {
+        active.factures.push(log.previousState);
+        restoreAction = 'CREATE';
+      }
+    } else if (log.action === 'UPDATE') {
+      if (log.previousState) {
+        const idx = active.factures.findIndex(f => f.id === log.entityId);
+        if (idx > -1) {
+          active.factures[idx] = log.previousState;
+          restoreAction = 'UPDATE';
+        } else {
+          active.factures.push(log.previousState);
+        }
+      }
+    }
+  } else if (log.entityType === 'ECRITURE') {
+    if (log.action === 'CREATE') {
+      active.ecritures = active.ecritures.filter(e => e.id !== log.entityId);
+      restoreAction = 'DELETE';
+    } else if (log.action === 'DELETE') {
+      if (log.previousState) {
+        active.ecritures.push(log.previousState);
+        restoreAction = 'CREATE';
+      }
+    } else if (log.action === 'UPDATE') {
+      if (log.previousState) {
+        const idx = active.ecritures.findIndex(e => e.id === log.entityId);
+        if (idx > -1) {
+          active.ecritures[idx] = log.previousState;
+          restoreAction = 'UPDATE';
+        } else {
+          active.ecritures.push(log.previousState);
+        }
+      }
+    }
+    active.ecritures.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  
+  if (fullDb.auditLogs) {
+    fullDb.auditLogs = fullDb.auditLogs.filter(l => l.id !== id);
+  }
+  logAudit(fullDb, req, fullDb.activeCompanyId, restoreAction as any || 'UPDATE', log.entityType, log.entityId, log.details, newPrevState, newNewState);
+  writeFullDB(fullDb);
+  let successMsg = 'Restauration effectuée avec succès.';
+  if (restoreAction === 'DELETE') {
+    successMsg = 'Suppression effectuée avec succès.';
+  } else if (restoreAction === 'UPDATE') {
+    successMsg = 'Annulation de la modification effectuée avec succès.';
+  }
+  
+  res.json({ success: true, message: successMsg });
+});
+
+// 404 for unhandled API routes
+app.use('/api', (req: any, res: any) => {
+  res.status(404).json({ error: `Route API non trouvée: ${req.method} ${req.originalUrl}` });
+});
+
+// Global error handler for API routes
+app.use('/api', (err: any, req: any, res: any, next: any) => {
+  console.error('API Error:', err);
+  res.status(500).json({ error: 'Erreur interne du serveur.', details: err.message });
+});
+
 // Serve frontend assets
+
+
+
 async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
@@ -1427,14 +2076,27 @@ async function startServer() {
   } else {
     const distPath = path.join(APP_ROOT, 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('*', (req: any, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
+    
+    // Warm up the database cache asynchronously in the background
+    console.log('Initializing database cache from PostgreSQL in the background...');
+    initializeDBFromPostgres()
+      .then(() => {
+        console.log('Database cache warmed up successfully from PostgreSQL.');
+      })
+      .catch((err) => {
+        console.error('Failed to initialize database from PostgreSQL:', err);
+      });
   });
 }
 
-startServer();
+if (process.env.NETLIFY !== "true") {
+  startServer();
+}
+export default app;

@@ -1,0 +1,1537 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from 'react';
+import { DatabaseState, Compte, Facture, Ecriture, EnterpriseInfo } from './types';
+
+// Safe global wrappers for robust handling of rate limit (Rate exceeded) text responses
+if (typeof window !== 'undefined') {
+  try {
+    const originalFetch = window.fetch;
+    if (originalFetch && !((originalFetch as any).__wrapped)) {
+      const newFetch = async function (...args: any[]) {
+        const response = await (originalFetch as any)(...args);
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json') || response.status >= 400) {
+          const cloned = response.clone();
+          try {
+            const text = await cloned.text();
+            if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests"))) {
+              const mockBody = JSON.stringify({
+                success: false,
+                error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
+              });
+              return new Response(mockBody, {
+                status: response.status >= 400 ? response.status : 429,
+                statusText: response.statusText || "Too Many Requests",
+                headers: {
+                  'Content-Type': 'application/json'
+                }
+              });
+            }
+          } catch (_) {}
+        }
+        return response;
+      };
+      (newFetch as any).__wrapped = true;
+
+      const desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+      if (!desc || desc.writable) {
+        window.fetch = newFetch;
+      } else if (desc.configurable) {
+        Object.defineProperty(window, 'fetch', {
+          value: newFetch,
+          writable: true,
+          configurable: true,
+          enumerable: true
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("Could not wrap window.fetch safely in App:", e);
+  }
+
+  try {
+    const originalJson = Response.prototype.json;
+    if (originalJson && !((originalJson as any).__wrapped)) {
+      const newJson = async function (this: Response) {
+        const cloned = this.clone();
+        try {
+          return await originalJson.call(this);
+        } catch (err) {
+          const text = await cloned.text();
+          if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests") || text.includes("rate_limit"))) {
+            return {
+              success: false,
+              error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
+            };
+          }
+          throw err;
+        }
+      };
+      (newJson as any).__wrapped = true;
+
+      const desc = Object.getOwnPropertyDescriptor(Response.prototype, 'json');
+      if (!desc || desc.writable) {
+        Response.prototype.json = newJson;
+      } else if (desc.configurable) {
+        Object.defineProperty(Response.prototype, 'json', {
+          value: newJson,
+          writable: true,
+          configurable: true,
+          enumerable: true
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("Could not wrap Response.prototype.json safely in App:", e);
+  }
+}
+import Dashboard from './components/Dashboard';
+import PlanComptable from './components/PlanComptable';
+import Factures from './components/Factures';
+import Ecritures from './components/Ecritures';
+import GrandLivre from './components/GrandLivre';
+import BilanTCR from './components/BilanTCR';
+import G50 from './components/G50';
+import G12 from './components/G12';
+import Settings from './components/Settings';
+import AuditLogView from './components/AuditLogView';
+import Companies from './components/Companies';
+import Users from './components/Users';
+import Tiers from './components/Tiers';
+import InstallPWA from './components/InstallPWA';
+import { useI18n } from './i18n';
+import { useAuth } from './contexts/AuthContext';
+
+// Emotion / RTL Imports
+import { CacheProvider } from '@emotion/react';
+import createCache from '@emotion/cache';
+import { prefixer } from 'stylis';
+import rtlPlugin from 'stylis-plugin-rtl';
+
+// Material UI Imports
+import {
+  ThemeProvider,
+  createTheme,
+  Direction,
+  CssBaseline,
+  Box,
+  Drawer as MuiDrawer,
+  AppBar as MuiAppBar,
+  Toolbar,
+  Typography,
+  IconButton,
+  Button as MuiButton,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Divider,
+  CircularProgress,
+  Alert,
+  Select,
+  MenuItem,
+  FormControl,
+  Paper,
+  useMediaQuery,
+  Menu,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Collapse
+} from '@mui/material';
+
+import {
+  Dashboard as DashboardIcon,
+  MenuBook as BookIcon,
+  ReceiptLong as FileIcon,
+  People as UsersIcon,
+  Calculate as CalcIcon,
+  AccountBalance as LandmarkIcon,
+  EmojiEvents as AwardIcon,
+  Balance as ScaleIcon,
+  VerifiedUser as ShieldIcon,
+  Business as BuildingIcon,
+  Settings as SettingsIcon,
+  Group as GroupIcon,
+  Menu as MenuIcon,
+  Close as CloseIcon,
+  LightMode as SunIcon,
+  DarkMode as MoonIcon,
+  Info as InfoIcon,
+  Sync as SyncIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
+  ArrowDropDown as ArrowDropDownIcon,
+  Add as AddIcon,
+  Logout as LogoutIcon,
+  History as HistoryIcon,
+  ExpandLess,
+  ExpandMore
+} from '@mui/icons-material';
+
+const drawerWidth = 280;
+
+// High-fidelity SVG of the Algerian Flag
+const AlgerianFlagIcon = () => (
+  <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ borderRadius: '3px', border: '1px solid rgba(0,0,0,0.15)', flexShrink: 0, display: 'inline-block', verticalAlign: 'middle' }}>
+    <rect width="12" height="16" fill="#007A3D"/>
+    <rect x="12" width="12" height="16" fill="#FFFFFF"/>
+    {/* Crescent and Star in Red */}
+    <path d="M14.5 11C16.1569 11 17.5 9.65685 17.5 8C17.5 6.34315 16.1569 5 14.5 5C13.5654 5 12.7383 5.42761 12.1931 6.10103C12.0691 5.9189 12 5.69837 12 5.46154C12 4.65438 12.8395 4 13.875 4C15.877 4 17.5 5.79086 17.5 8C17.5 10.2091 15.877 12 13.875 12C12.8395 12 12 11.3456 12 10.5385C12 10.3016 12.0691 10.0811 12.1931 9.89897C12.7383 10.5724 13.5654 11 14.5 11Z" fill="#D21034" transform="translate(-1, 0)"/>
+    <polygon points="15.5,6.2 16,7.5 17.3,7.5 16.2,8.3 16.6,9.6 15.5,8.8 14.4,9.6 14.8,8.3 13.7,7.5 15,7.5" fill="#D21034" transform="translate(-0.5, 0.2)"/>
+  </svg>
+);
+
+// Dynamic MUI Theme Builder matching Algerian SCF look
+const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
+  createTheme({
+    direction,
+    palette: {
+      mode,
+      primary: {
+        main: '#007A3D', // Algerian Green
+        contrastText: '#ffffff',
+      },
+      secondary: {
+        main: '#D21034', // Algerian Red
+      },
+      background: {
+        default: mode === 'dark' ? '#09090b' : '#f8fafc',
+        paper: mode === 'dark' ? '#18181b' : '#ffffff',
+      },
+      text: {
+        primary: mode === 'dark' ? '#fafafa' : '#0f172a',
+        secondary: mode === 'dark' ? '#a1a1aa' : '#475569',
+      },
+      divider: mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
+    },
+    shape: {
+      borderRadius: 14,
+    },
+    typography: {
+      fontFamily: '"Lato", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      button: {
+        textTransform: 'none',
+        fontWeight: 600,
+        fontSize: '0.85rem',
+      },
+      h6: {
+        fontWeight: 800,
+        letterSpacing: '-0.025em',
+      },
+      subtitle1: {
+        fontWeight: 600,
+      },
+      body1: {
+        fontSize: '0.925rem',
+      },
+      body2: {
+        fontSize: '0.825rem',
+      },
+    },
+    components: {
+      MuiButton: {
+        styleOverrides: {
+          root: {
+            borderRadius: 12,
+            padding: '8px 16px',
+            boxShadow: 'none',
+            '&:hover': {
+              boxShadow: 'none',
+            },
+          },
+        },
+      },
+      MuiPaper: {
+        styleOverrides: {
+          root: {
+            backgroundImage: 'none',
+            borderRadius: 16,
+            border: mode === 'dark' ? '1px solid rgba(255, 255, 255, 0.05)' : '1px solid rgba(0, 0, 0, 0.05)',
+            boxShadow: mode === 'dark' 
+              ? '0 4px 20px rgba(0,0,0,0.4)' 
+              : '0 4px 20px rgba(0,0,0,0.03)',
+          },
+        },
+      },
+    },
+  });
+
+export default function App() {
+  const { token, logout, user } = useAuth();
+
+  const fetchWithAuth = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const headers = new Headers(init?.headers);
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const response = await fetch(input, { ...init, headers });
+    if (response.status === 401 || response.status === 403) {
+      const cloned = response.clone();
+      try {
+        const data = await cloned.json();
+        if (data.error) alert(data.error);
+      } catch (e) {}
+      if (response.status === 401) {
+        logout();
+      }
+    }
+    return response;
+  };
+
+  const { t, lang, setLang } = useI18n();
+  const isMobile = useMediaQuery('(max-width: 899px)');
+  const [activeTab, setActiveTab] = useState<string>('DASHBOARD');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [db, setDb] = useState<DatabaseState | null>(null);
+  
+  // High-performance cache for the stringified DB representation to skip redundant JSON serialization
+  const dbStringCache = React.useRef<string>('');
+
+  useEffect(() => {
+    if (db) {
+      dbStringCache.current = JSON.stringify({
+        factures: db.factures,
+        ecritures: db.ecritures,
+        comptes: db.comptes,
+        enterprise: db.enterprise,
+        activeCompanyId: db.activeCompanyId
+      });
+    }
+  }, [db]);
+
+  useEffect(() => {
+    if (!db) return;
+    const regime = db.enterprise?.regime;
+    if (activeTab === 'G50' && regime !== 'REEL') {
+      setActiveTab('DASHBOARD');
+    } else if (activeTab === 'G12' && regime !== 'IFU') {
+      setActiveTab('DASHBOARD');
+    }
+  }, [db, activeTab]);
+
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
+  const [companyMenuAnchor, setCompanyMenuAnchor] = useState<null | HTMLElement>(null);
+  const isCompanyMenuOpen = Boolean(companyMenuAnchor);
+
+  const handleOpenCompanyMenu = (event: React.MouseEvent<HTMLElement>) => {
+    setCompanyMenuAnchor(event.currentTarget);
+  };
+
+  const handleCloseCompanyMenu = () => {
+    setCompanyMenuAnchor(null);
+  };
+
+  const [exerciceMenuAnchor, setExerciceMenuAnchor] = useState<null | HTMLElement>(null);
+  const isExerciceMenuOpen = Boolean(exerciceMenuAnchor);
+
+  const handleOpenExerciceMenu = (event: React.MouseEvent<HTMLElement>) => {
+    setExerciceMenuAnchor(event.currentTarget);
+  };
+
+  const handleCloseExerciceMenu = () => {
+    setExerciceMenuAnchor(null);
+  };
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const stored = localStorage.getItem('theme');
+    if (stored === 'light' || stored === 'dark') {
+      return stored;
+    }
+    return 'dark';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'light') {
+      root.classList.add('light');
+    } else {
+      root.classList.remove('light');
+    }
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
+  };
+
+  const [syncStatus, setSyncStatus] = useState<'synced' | 'syncing' | 'error'>('synced');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+
+  // Background/silent DB synchronization function with optimized O(1) string comparison cache
+  const syncDB = async (silent = true) => {
+    if (!silent) {
+      setSyncStatus('syncing');
+    }
+    try {
+      const response = await fetchWithAuth('/api/db');
+      if (response.ok) {
+        const data = await response.json();
+        
+        const newDbStr = JSON.stringify({
+          factures: data.factures,
+          ecritures: data.ecritures,
+          comptes: data.comptes,
+          enterprise: data.enterprise,
+          activeCompanyId: data.activeCompanyId
+        });
+
+        if (dbStringCache.current !== newDbStr) {
+          dbStringCache.current = newDbStr;
+          setDb(data);
+        }
+        setSyncStatus('synced');
+        const now = new Date();
+        setLastSyncedAt(now.toLocaleTimeString(lang === 'ar' ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      } else {
+        if (!silent) setSyncStatus('error');
+      }
+    } catch (err) {
+      console.error('Database synchronization failed', err);
+      if (!silent) setSyncStatus('error');
+    }
+  };
+
+  // Fetch full DB state from API with retry mechanism
+  const fetchDB = async (attemptsLeft = 3, delay = 1500) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetchWithAuth('/api/db');
+      if (response.ok) {
+        const data = await response.json();
+        const newDbStr = JSON.stringify({
+          factures: data.factures,
+          ecritures: data.ecritures,
+          comptes: data.comptes,
+          enterprise: data.enterprise,
+          activeCompanyId: data.activeCompanyId
+        });
+        dbStringCache.current = newDbStr;
+        setDb(data);
+        setSyncStatus('synced');
+        const now = new Date();
+        setLastSyncedAt(now.toLocaleTimeString(lang === 'ar' ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      } else {
+        if (attemptsLeft > 1) {
+          console.warn(`Fetch DB failed. Retrying in ${delay}ms... (${attemptsLeft - 1} attempts left)`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+          return fetchDB(attemptsLeft - 1, delay * 1.5);
+        }
+        setError('Impossible de récupérer la base de données comptable auprès du serveur.');
+        console.error('Failed to fetch accounting database');
+        setSyncStatus('error');
+      }
+    } catch (err: any) {
+      if (attemptsLeft > 1) {
+        console.warn(`Network error fetching DB. Retrying in ${delay}ms... (${attemptsLeft - 1} attempts left)`, err);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        return fetchDB(attemptsLeft - 1, delay * 1.5);
+      }
+      setError('Erreur de connexion réseau lors du chargement de la base de données.');
+      console.error('Network error fetching database', err);
+      setSyncStatus('error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDB();
+  }, []);
+
+  // Set up Server-Sent Events (SSE) for live synchronization
+  useEffect(() => {
+    if (!token) return;
+
+    let eventSource: EventSource | null = null;
+    let reconnectTimeout: ReturnType<typeof setTimeout>;
+
+    const connectSSE = () => {
+      eventSource = new EventSource(`/api/db/live?token=${encodeURIComponent(token)}`);
+
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.event === 'db_update') {
+            // Fetch latest db state quietly
+            if (document.visibilityState === 'visible') {
+              syncDB(true);
+            }
+          }
+        } catch (e) {
+          console.error("SSE parse error", e);
+        }
+      };
+
+      eventSource.onerror = () => {
+        eventSource?.close();
+        // Reconnect after 3 seconds
+        reconnectTimeout = setTimeout(connectSSE, 3000);
+      };
+    };
+
+    connectSSE();
+
+    return () => {
+      if (eventSource) eventSource.close();
+      clearTimeout(reconnectTimeout);
+    };
+  }, [token, lang]);
+
+  // Account Handlers
+  const handleAddOrUpdateCompte = async (compte: Compte): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/comptes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(compte)
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({ ...db, comptes: data.comptes });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  const handleDeleteCompte = async (numero: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/comptes/${numero}`, {
+        method: 'DELETE'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({ ...db, comptes: data.comptes });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  // Facture Handlers
+  const handleAddOrUpdateFacture = async (facture: Facture): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/factures', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(facture)
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({
+            ...db,
+            factures: data.factures,
+            ecritures: data.ecritures || db.ecritures
+          });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  const handleComptabiliserFacture = async (id: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/factures/${id}/comptabiliser`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({ ...db, factures: data.factures, ecritures: data.ecritures });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  const handleDeleteFacture = async (id: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/factures/${id}`, {
+        method: 'DELETE'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({ ...db, factures: data.factures, ecritures: data.ecritures });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  // Ecriture Handlers
+  const handleAddOrUpdateEcriture = async (ecriture: any): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/ecritures', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ecriture)
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({ ...db, ecritures: data.ecritures });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  const handleDeleteEcriture = async (id: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/ecritures/${id}`, {
+        method: 'DELETE'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({ ...db, ecritures: data.ecritures, factures: data.factures });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  // Enterprise Handler
+  const handleUpdateEnterprise = async (info: EnterpriseInfo): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/enterprise', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(info)
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (db) {
+          setDb({ ...db, enterprise: data.enterprise });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  // DB Reset
+  const handleResetDB = async (): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/reset', { method: 'POST' });
+      if (response.ok) {
+        const data = await response.json();
+        setDb(data);
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  // Company Switcher & Provisioning Handlers
+  const handleSelectCompany = async (id: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/companies/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setDb(data);
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  const handleCreateCompany = async (data: any): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/companies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (response.ok) {
+        const resData = await response.json();
+        setDb(resData);
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  const handleCreateNewExercice = async (data: { sourceCompanyId: string; newExercice: string; carryOverBalances: boolean }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const response = await fetchWithAuth('/api/companies/new-exercice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const resData = await response.json();
+      if (response.ok) {
+        setDb(resData);
+        return { success: true };
+      } else {
+        return { success: false, error: resData.error || "Une erreur est survenue." };
+      }
+    } catch (err: any) {
+      console.error(err);
+      return { success: false, error: err.message || "Erreur de connexion." };
+    }
+  };
+
+  const handleDeleteCompany = async (id: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/companies/${id}`, {
+        method: 'DELETE'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setDb(data);
+        return true;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    return false;
+  };
+
+  const cacheRtl = createCache({
+    key: 'muirtl',
+    stylisPlugins: [prefixer, rtlPlugin],
+  });
+
+  const cacheLtr = createCache({
+    key: 'muiltr',
+  });
+
+  const direction = lang === 'ar' ? 'rtl' : 'ltr';
+
+  if (error && !db) {
+    return (
+      <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
+        <ThemeProvider theme={getMuiTheme(theme, direction)}>
+          <CssBaseline />
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
+            <Paper sx={{ p: 4, maxWidth: 400, width: '100%', textAlign: 'center', border: 1, borderColor: 'divider' }}>
+              <Box sx={{ mx: 'auto', mb: 2, width: 48, height: 48, bgcolor: 'rgba(239, 68, 68, 0.1)', color: 'error.main', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CloseIcon />
+              </Box>
+              <Typography variant="h6" sx={{ mb: 1, fontWeight: 800 }}>
+                {t('app.error')}
+              </Typography>
+              <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
+                {error}
+              </Typography>
+              <MuiButton variant="contained" color="primary" fullWidth onClick={() => fetchDB()}>
+                {t('app.retry')}
+              </MuiButton>
+            </Paper>
+          </Box>
+        </ThemeProvider>
+      </CacheProvider>
+    );
+  }
+
+  if (isLoading || !db) {
+    return (
+      <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
+        <ThemeProvider theme={getMuiTheme(theme, direction)}>
+          <CssBaseline />
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
+            <CircularProgress size={40} sx={{ mb: 2 }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+              {t('app.loading')}
+            </Typography>
+          </Box>
+        </ThemeProvider>
+      </CacheProvider>
+    );
+  }
+
+  const showG50 = db?.enterprise?.regime === 'REEL';
+  const showG12 = db?.enterprise?.regime === 'IFU';
+
+  const menuItems = [
+    { id: 'DASHBOARD', label: t('nav.dashboard'), icon: DashboardIcon },
+    { id: 'PLAN_COMPTABLE', label: t('nav.planComptable'), icon: BookIcon },
+    { id: 'FACTURES', label: t('nav.factures'), icon: FileIcon },
+    { id: 'TIERS', label: t('nav.tiers'), icon: UsersIcon },
+    { id: 'ECRITURES', label: t('nav.ecritures'), icon: CalcIcon },
+    { id: 'GRAND_LIVRE', label: t('nav.grandLivre'), icon: LandmarkIcon },
+    { id: 'BILAN_TCR', label: t('nav.bilan'), icon: AwardIcon },
+    ...(showG50 ? [{ id: 'G50', label: t('nav.g50'), icon: ScaleIcon }] : []),
+    ...(showG12 ? [{ id: 'G12', label: t('nav.g12'), icon: ShieldIcon }] : []),
+    { id: 'COMPANIES', label: 'Sociétés', icon: BuildingIcon },
+    { id: 'SETTINGS', label: t('nav.settings'), icon: SettingsIcon, hasSub: true },
+    ...(user?.role === 'ADMIN' ? [{ id: 'USERS', label: 'Utilisateurs', icon: GroupIcon }] : []),
+  ];
+
+  const renderActiveComponent = () => {
+    switch (activeTab) {
+      case 'DASHBOARD':
+        return <Dashboard factures={db.factures} ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} onSetTab={setActiveTab} />;
+      case 'PLAN_COMPTABLE':
+        return <PlanComptable comptes={db.comptes} onAddOrUpdateCompte={handleAddOrUpdateCompte} onDeleteCompte={handleDeleteCompte} />;
+      case 'FACTURES':
+        return <Factures factures={db.factures} comptes={db.comptes} onAddOrUpdateFacture={handleAddOrUpdateFacture} onComptabiliserFacture={handleComptabiliserFacture} onDeleteFacture={handleDeleteFacture} />;
+      case 'TIERS':
+        return <Tiers factures={db.factures} comptes={db.comptes} />;
+      case 'ECRITURES':
+        return <Ecritures ecritures={db.ecritures} comptes={db.comptes} onAddOrUpdateEcriture={handleAddOrUpdateEcriture} onDeleteEcriture={handleDeleteEcriture} />;
+      case 'GRAND_LIVRE':
+        return <GrandLivre ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} />;
+      case 'BILAN_TCR':
+        return <BilanTCR ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} />;
+      case 'G50':
+        return <G50 factures={db.factures} ecritures={db.ecritures} enterprise={db.enterprise} />;
+      case 'G12':
+        return <G12 factures={db.factures} enterprise={db.enterprise} />;
+      case 'COMPANIES':
+        return (
+          <Companies
+            companiesList={db.companiesList || []}
+            activeCompanyId={db.activeCompanyId || 'default'}
+            onSelectCompany={handleSelectCompany}
+            onCreateCompany={handleCreateCompany}
+            onDeleteCompany={handleDeleteCompany}
+            onCreateNewExercice={handleCreateNewExercice}
+          />
+        );
+      case 'SETTINGS':
+        return <Settings enterprise={db.enterprise} onUpdateEnterprise={handleUpdateEnterprise} onResetDB={handleResetDB} />;
+      case 'AUDIT':
+        return <AuditLogView />;
+      case 'USERS':
+        return <Users />;
+      default:
+        return <Dashboard factures={db.factures} ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} onSetTab={setActiveTab} />;
+    }
+  };
+
+  const drawerContent = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: theme === 'dark' ? '#121214' : '#ffffff' }}>
+      {/* Drawer Header */}
+      <Box sx={{ p: { xs: 2, md: 3 }, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap', gap: 1 }}>
+        <Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Box sx={{
+              px: 1.5,
+              py: 0.75,
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+              fontWeight: 900,
+              fontFamily: 'monospace',
+              borderRadius: 2.5,
+              letterSpacing: '0.1em',
+              fontSize: '0.85rem',
+              boxShadow: '0 4px 12px rgba(0, 111, 238, 0.3)'
+            }}>
+              SCF
+            </Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em' }}>
+              Compta Algérie
+            </Typography>
+          </Box>
+          <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 900, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: '9px', letterSpacing: '0.1em' }}>
+            Système Financier MUI
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {!isMobile && (
+            <>
+              <InstallPWA />
+              <MuiButton 
+                onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')} 
+                size="small" 
+                variant="outlined" 
+                sx={{ minWidth: 0, px: 1, py: 0.25, borderRadius: 2.5, borderColor: 'divider', color: 'text.secondary', '&:hover': { borderColor: 'primary.main', color: 'primary.main' } }}
+              >
+                {lang === 'fr' ? 'AR' : 'FR'}
+              </MuiButton>
+              <IconButton onClick={toggleTheme} color="inherit" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }} title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}>
+                {theme === 'dark' ? <SunIcon fontSize="small" sx={{ color: '#fbbf24' }} /> : <MoonIcon fontSize="small" />}
+              </IconButton>
+              <IconButton onClick={() => setIsLogoutDialogOpen(true)} color="error" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }} title="Se déconnecter">
+                <LogoutIcon fontSize="small" />
+              </IconButton>
+              <IconButton onClick={() => setIsSidebarOpen(false)} color="inherit" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }} title="Masquer le menu">
+                <ChevronLeftIcon fontSize="small" />
+              </IconButton>
+            </>
+          )}
+          {isMobile && (
+            <MuiButton 
+              onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')} 
+              size="small" 
+              variant="outlined" 
+              sx={{ minWidth: 0, px: 1, py: 0.25, borderRadius: 2.5, borderColor: 'divider', color: 'text.secondary', '&:hover': { borderColor: 'primary.main', color: 'primary.main' } }}
+            >
+              {lang === 'fr' ? 'AR' : 'FR'}
+            </MuiButton>
+          )}
+        </Box>
+      </Box>
+
+
+
+      {/* Navigation Items */}
+      <Box sx={{ flex: 1, overflowY: 'auto', p: 2 }}>
+        <List sx={{ p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          {menuItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id || (item.id === 'SETTINGS' && activeTab === 'AUDIT');
+            return (
+              <React.Fragment key={item.id}>
+                <ListItem disablePadding>
+                  <ListItemButton
+                    onClick={() => {
+                      if (item.hasSub) {
+                        setSettingsOpen(!settingsOpen);
+                      } else {
+                        setActiveTab(item.id);
+                        if (isMobile) setIsMobileMenuOpen(false);
+                      }
+                    }}
+                    sx={{
+                      borderRadius: 3,
+                      py: 1.25,
+                      px: 2,
+                      bgcolor: isActive ? 'primary.main' : 'transparent',
+                      color: isActive ? 'primary.contrastText' : 'text.secondary',
+                      fontWeight: isActive ? 700 : 500,
+                      transition: 'all 0.2s',
+                      '&:hover': {
+                        bgcolor: isActive ? 'primary.dark' : 'action.hover',
+                        color: isActive ? 'primary.contrastText' : 'text.primary',
+                      },
+                      boxShadow: isActive ? '0 4px 12px rgba(0, 111, 238, 0.2)' : 'none',
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                      <Icon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText 
+                      primary={
+                        <Typography sx={{ 
+                          fontSize: '0.825rem', 
+                          fontWeight: isActive ? 700 : 600,
+                          letterSpacing: '0.01em'
+                        }}>
+                          {item.label}
+                        </Typography>
+                      } 
+                    />
+                    {item.hasSub && (settingsOpen ? <ExpandLess /> : <ExpandMore />)}
+                  </ListItemButton>
+                </ListItem>
+                {item.hasSub && (
+                  <Collapse in={settingsOpen} timeout="auto" unmountOnExit>
+                    <List component="div" disablePadding>
+                      <ListItemButton 
+                        sx={{ 
+                          pl: 6, 
+                          py: 1, 
+                          borderRadius: 3,
+                          mt: 0.5,
+                          bgcolor: activeTab === 'SETTINGS' ? 'primary.main' : 'transparent',
+                          color: activeTab === 'SETTINGS' ? 'primary.contrastText' : 'text.secondary',
+                          '&:hover': {
+                            bgcolor: activeTab === 'SETTINGS' ? 'primary.dark' : 'action.hover',
+                            color: activeTab === 'SETTINGS' ? 'primary.contrastText' : 'text.primary',
+                          }
+                        }}
+                        onClick={() => {
+                          setActiveTab('SETTINGS');
+                          if (isMobile) setIsMobileMenuOpen(false);
+                        }}
+                      >
+                        <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                          <SettingsIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'SETTINGS' ? 700 : 500 }}>Général</Typography>} />
+                      </ListItemButton>
+                      <ListItemButton 
+                        sx={{ 
+                          pl: 6, 
+                          py: 1, 
+                          borderRadius: 3,
+                          mt: 0.5,
+                          bgcolor: activeTab === 'AUDIT' ? 'primary.main' : 'transparent',
+                          color: activeTab === 'AUDIT' ? 'primary.contrastText' : 'text.secondary',
+                          '&:hover': {
+                            bgcolor: activeTab === 'AUDIT' ? 'primary.dark' : 'action.hover',
+                            color: activeTab === 'AUDIT' ? 'primary.contrastText' : 'text.primary',
+                          }
+                        }}
+                        onClick={() => {
+                          setActiveTab('AUDIT');
+                          if (isMobile) setIsMobileMenuOpen(false);
+                        }}
+                      >
+                        <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                          <HistoryIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'AUDIT' ? 700 : 500 }}>Journal d'Audit</Typography>} />
+                      </ListItemButton>
+                    </List>
+                  </Collapse>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </List>
+      </Box>
+
+      {/* Drawer Footer */}
+      <Box sx={{ p: 3, borderTop: 1, borderColor: 'divider' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+          <Box 
+            sx={{ 
+              width: 8, 
+              height: 8, 
+              borderRadius: '50%', 
+              bgcolor: syncStatus === 'synced' ? '#10b981' : syncStatus === 'syncing' ? '#3b82f6' : '#ef4444',
+              animation: syncStatus === 'syncing' ? 'pulse 1.5s infinite' : 'none',
+              '@keyframes pulse': {
+                '0%': { opacity: 0.4 },
+                '50%': { opacity: 1 },
+                '100%': { opacity: 0.4 },
+              }
+            }} 
+          />
+          <Typography variant="caption" sx={{ fontWeight: 600, color: syncStatus === 'error' ? 'error.main' : 'text.secondary', fontSize: '11px' }}>
+            {syncStatus === 'synced' 
+              ? `${t('app.synced')} (${lastSyncedAt})` 
+              : syncStatus === 'syncing' 
+                ? t('app.syncing') 
+                : t('app.sync_error')}
+          </Typography>
+        </Box>
+        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontFamily: 'monospace', fontSize: '10px' }}>
+          © 2026 Compta SCF Algérie
+        </Typography>
+        <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 700, fontSize: '10px' }}>
+          Propulsé par Material-UI
+        </Typography>
+      </Box>
+    </Box>
+  );
+
+  const uniqueCompaniesList = db?.companiesList ? db.companiesList.reduce<any[]>((acc, current) => {
+    const exists = acc.some(item => item.nom === current.nom);
+    if (!exists) {
+      acc.push(current);
+    }
+    return acc;
+  }, []) : [];
+
+  const availableExercices = db?.companiesList && db?.enterprise?.nom ? db.companiesList
+    .filter(c => c.nom === db.enterprise.nom)
+    .map(c => c.exercice)
+    .sort((a, b) => b.localeCompare(a)) : [];
+
+  return (
+    <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
+      <ThemeProvider theme={getMuiTheme(theme, direction)}>
+        <CssBaseline />
+        <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
+        {/* Mobile Header / AppBar */}
+        {isMobile && (
+          <MuiAppBar position="fixed" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+            <Toolbar sx={{ justifyContent: 'space-between' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Box sx={{
+                  px: 1,
+                  py: 0.5,
+                  bgcolor: 'primary.main',
+                  color: 'primary.contrastText',
+                  fontWeight: 900,
+                  fontFamily: 'monospace',
+                  borderRadius: 1.5,
+                  fontSize: '0.75rem',
+                }}>
+                  SCF
+                </Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Compta Algérie
+                </Typography>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <IconButton 
+                  onClick={() => syncDB(false)} 
+                  color={syncStatus === 'error' ? 'error' : 'inherit'} 
+                  size="small" 
+                  sx={{ 
+                    border: 1, 
+                    borderColor: 'divider', 
+                    borderRadius: 2,
+                    animation: syncStatus === 'syncing' ? 'spin 1.5s linear infinite' : 'none',
+                    '@keyframes spin': {
+                      '0%': { transform: 'rotate(0deg)' },
+                      '100%': { transform: 'rotate(360deg)' }
+                    }
+                  }}
+                  title={syncStatus === 'synced' ? `Synchronisé à ${lastSyncedAt}` : 'Synchroniser'}
+                >
+                  <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : syncStatus === 'error' ? '#ef4444' : 'inherit' }} />
+                </IconButton>
+                <InstallPWA />
+                <IconButton onClick={toggleTheme} color="inherit" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                  {theme === 'dark' ? <SunIcon fontSize="small" sx={{ color: '#fbbf24' }} /> : <MoonIcon fontSize="small" />}
+                </IconButton>
+                <IconButton onClick={() => setIsLogoutDialogOpen(true)} color="error" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                  <LogoutIcon fontSize="small" />
+                </IconButton>
+                <IconButton onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} color="inherit" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                  {isMobileMenuOpen ? <CloseIcon fontSize="small" /> : <MenuIcon fontSize="small" />}
+                </IconButton>
+              </Box>
+            </Toolbar>
+          </MuiAppBar>
+        )}
+
+        {/* Sidebar Container */}
+        <Box component="nav" sx={{ width: { md: isSidebarOpen ? drawerWidth : 0 }, shrink: { md: 0 }, transition: 'width 0.2s ease-in-out' }}>
+          {isMobile ? (
+            <MuiDrawer
+              variant="temporary"
+              open={isMobileMenuOpen}
+              onClose={() => setIsMobileMenuOpen(false)}
+              ModalProps={{ keepMounted: true }}
+              sx={{
+                '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth, borderRight: 1, borderColor: 'divider' },
+              }}
+            >
+              {drawerContent}
+            </MuiDrawer>
+          ) : (
+            <MuiDrawer
+              variant="permanent"
+              sx={{
+                display: { xs: 'none', md: isSidebarOpen ? 'block' : 'none' },
+                '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth, borderRight: 1, borderColor: 'divider' },
+              }}
+              open={isSidebarOpen}
+            >
+              {drawerContent}
+            </MuiDrawer>
+          )}
+        </Box>
+
+        {/* Main Content Pane */}
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            p: { xs: 2, md: 4 },
+            width: { md: `calc(100% - ${isSidebarOpen ? drawerWidth : 0}px)` },
+            mt: { xs: '64px', md: 0 },
+            display: 'flex',
+            flexDirection: 'column',
+            overflowX: 'hidden',
+            transition: 'width 0.2s ease-in-out'
+          }}
+        >
+          {/* Top Info Bar (Desktop only) */}
+          {!isMobile && (
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4, pb: 2, borderBottom: 1, borderColor: 'divider' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                {!isSidebarOpen && (
+                  <IconButton 
+                    onClick={() => setIsSidebarOpen(true)} 
+                    color="primary" 
+                    size="small" 
+                    sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5, mr: 1, bgcolor: 'background.paper' }}
+                    title="Afficher le menu"
+                  >
+                    <ChevronRightIcon fontSize="small" />
+                  </IconButton>
+                )}
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    px: 2,
+                    py: 1,
+                    bgcolor: theme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+                    borderRadius: 3,
+                    border: 1,
+                    borderColor: 'divider',
+                    borderLeft: '4px solid #007A3D', // Algerian Green Accent
+                    position: 'relative'
+                  }}
+                >
+                  <AlgerianFlagIcon />
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+                    {t('app.activeFolder')}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                    {db.enterprise.nom}
+                  </Typography>
+                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 16 }} />
+                  <Box sx={{
+                    px: 1,
+                    py: 0.25,
+                    bgcolor: 'rgba(0, 122, 61, 0.1)',
+                    color: 'primary.main',
+                    fontWeight: 800,
+                    borderRadius: 1.5,
+                    fontSize: '10px',
+                    border: '1px solid rgba(0, 122, 61, 0.2)'
+                  }}>
+                    {db.enterprise.regime}
+                  </Box>
+                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 16 }} />
+                  <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700, color: 'text.secondary' }}>
+                    {lang === 'fr' ? 'Ex.' : 'سنة'} {db.enterprise.exercice}
+                  </Typography>
+                </Paper>
+
+                {/* Switcher Dropdown Trigger Button */}
+                <MuiButton
+                  variant="outlined"
+                  color="primary"
+                  onClick={handleOpenCompanyMenu}
+                  endIcon={<ArrowDropDownIcon />}
+                  startIcon={<BuildingIcon />}
+                  sx={{
+                    borderRadius: 3,
+                    px: 2,
+                    py: 0.75,
+                    fontWeight: 700,
+                    fontSize: '0.75rem',
+                    textTransform: 'none',
+                    bgcolor: 'background.paper',
+                    borderColor: 'divider',
+                    color: 'text.primary',
+                    borderLeft: '3px solid #D21034', // Algerian Red Accent
+                    '&:hover': {
+                      borderColor: 'primary.main',
+                      bgcolor: 'rgba(0, 122, 61, 0.05)',
+                      boxShadow: '0 4px 12px rgba(0, 122, 61, 0.05)'
+                    }
+                  }}
+                >
+                  {t('app.switchFolder')}
+                </MuiButton>
+
+                {/* Exercice Year Dropdown Trigger Button */}
+                <MuiButton
+                  variant="outlined"
+                  color="primary"
+                  onClick={handleOpenExerciceMenu}
+                  endIcon={<ArrowDropDownIcon />}
+                  startIcon={<HistoryIcon />}
+                  sx={{
+                    borderRadius: 3,
+                    px: 2,
+                    py: 0.75,
+                    fontWeight: 700,
+                    fontSize: '0.75rem',
+                    textTransform: 'none',
+                    bgcolor: 'background.paper',
+                    borderColor: 'divider',
+                    color: 'text.primary',
+                    borderLeft: '3px solid #007A3D', // Algerian Green Accent
+                    '&:hover': {
+                      borderColor: 'primary.main',
+                      bgcolor: 'rgba(0, 122, 61, 0.05)',
+                      boxShadow: '0 4px 12px rgba(0, 122, 61, 0.05)'
+                    }
+                  }}
+                >
+                  {lang === 'fr' ? 'Exercice' : 'سنة مالية'} : {db.enterprise.exercice}
+                </MuiButton>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, color: 'text.secondary' }}>
+                <IconButton 
+                  onClick={() => syncDB(false)} 
+                  color="inherit" 
+                  size="small" 
+                  sx={{ 
+                    border: 1, 
+                    borderColor: 'divider', 
+                    borderRadius: 2.5,
+                    bgcolor: 'background.paper',
+                    animation: syncStatus === 'syncing' ? 'spin 1.5s linear infinite' : 'none',
+                    '@keyframes spin': {
+                      '0%': { transform: 'rotate(0deg)' },
+                      '100%': { transform: 'rotate(360deg)' }
+                    }
+                  }}
+                  title="Synchroniser maintenant"
+                >
+                  <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : 'inherit' }} />
+                </IconButton>
+              </Box>
+            </Box>
+          )}
+
+          {/* Render Active Component */}
+          <Box className="animate-fade-in" sx={{ position: 'relative' }}>
+            {renderActiveComponent()}
+          </Box>
+        </Box>
+      </Box>
+
+      {/* Global Company Switcher Dropdown Menu */}
+      <Menu
+        anchorEl={companyMenuAnchor}
+        open={isCompanyMenuOpen}
+        onClose={handleCloseCompanyMenu}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1.5,
+              width: 280,
+              borderRadius: 3.5,
+              border: '1px solid',
+              borderColor: 'divider',
+              boxShadow: '0 8px 30px rgba(0,0,0,0.15)',
+              p: 1,
+              bgcolor: 'background.paper',
+              backgroundImage: 'none'
+            }
+          }
+        }}
+        transformOrigin={{ horizontal: 'left', vertical: 'top' }}
+        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
+      >
+        <Box sx={{ px: 2, py: 1, borderBottom: '1px solid', borderColor: 'divider', mb: 1 }}>
+          <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '9px' }}>
+            {t('app.selectFolder')}
+          </Typography>
+        </Box>
+        
+        {uniqueCompaniesList.map((c) => {
+          const isSelected = c.nom === db?.enterprise?.nom;
+          return (
+            <MenuItem 
+              key={c.id} 
+              onClick={async () => {
+                handleCloseCompanyMenu();
+                // Find company record with same name and matching current exercise year, fallback to first available
+                const currentExercice = db?.enterprise?.exercice;
+                let targetCompany = (db?.companiesList || []).find(item => item.nom === c.nom && item.exercice === currentExercice);
+                if (!targetCompany) {
+                  targetCompany = (db?.companiesList || []).find(item => item.nom === c.nom);
+                }
+                if (targetCompany) {
+                  await handleSelectCompany(targetCompany.id);
+                }
+              }}
+              selected={isSelected}
+              sx={{
+                borderRadius: 2.5,
+                py: 1.25,
+                px: 1.5,
+                mb: 0.5,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'start',
+                borderLeft: isSelected ? '4px solid #007A3D' : '4px solid transparent',
+                bgcolor: isSelected ? 'rgba(0, 122, 61, 0.05)' : 'transparent',
+                '&:hover': {
+                  bgcolor: isSelected ? 'rgba(0, 122, 61, 0.08)' : 'action.hover'
+                }
+              }}
+            >
+              <Typography variant="body2" sx={{ fontWeight: isSelected ? 800 : 600, color: isSelected ? 'primary.main' : 'text.primary', lineClamp: 1, textOverflow: 'ellipsis', overflow: 'hidden', width: '100%' }}>
+                {c.nom}
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.25 }}>
+                <Typography variant="caption" sx={{ color: isSelected ? 'primary.main' : 'text.secondary', fontSize: '9px', fontWeight: 800 }}>
+                  {c.regime}
+                </Typography>
+              </Box>
+            </MenuItem>
+          );
+        })}
+
+        <Divider sx={{ my: 1 }} />
+        
+        <MenuItem 
+          onClick={() => {
+            handleCloseCompanyMenu();
+            setActiveTab('COMPANIES');
+          }}
+          sx={{
+            borderRadius: 2,
+            py: 1,
+            color: 'primary.main',
+            fontWeight: 700,
+            fontSize: '0.8rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            '&:hover': {
+              bgcolor: 'rgba(0, 122, 61, 0.05)'
+            }
+          }}
+        >
+          <AddIcon fontSize="small" />
+          {t('app.manageFolders')}
+        </MenuItem>
+      </Menu>
+
+      {/* Global Exercice Switcher Dropdown Menu */}
+      <Menu
+        anchorEl={exerciceMenuAnchor}
+        open={isExerciceMenuOpen}
+        onClose={handleCloseExerciceMenu}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1.5,
+              width: 180,
+              borderRadius: 3.5,
+              border: '1px solid',
+              borderColor: 'divider',
+              boxShadow: '0 8px 30px rgba(0,0,0,0.15)',
+              p: 1,
+              bgcolor: 'background.paper',
+              backgroundImage: 'none'
+            }
+          }
+        }}
+        transformOrigin={{ horizontal: 'left', vertical: 'top' }}
+        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
+      >
+        <Box sx={{ px: 2, py: 1, borderBottom: '1px solid', borderColor: 'divider', mb: 1 }}>
+          <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '9px' }}>
+            {lang === 'fr' ? 'Année d\'exercice' : 'السنة المالية'}
+          </Typography>
+        </Box>
+        
+        {availableExercices.map((ex) => {
+          const isSelected = ex === db?.enterprise?.exercice;
+          return (
+            <MenuItem 
+              key={ex} 
+              onClick={async () => {
+                handleCloseExerciceMenu();
+                const targetCompany = (db?.companiesList || []).find(item => item.nom === db?.enterprise?.nom && item.exercice === ex);
+                if (targetCompany) {
+                  await handleSelectCompany(targetCompany.id);
+                }
+              }}
+              selected={isSelected}
+              sx={{
+                borderRadius: 2,
+                py: 1,
+                px: 1.5,
+                mb: 0.5,
+                fontWeight: isSelected ? 800 : 500,
+                color: isSelected ? 'primary.main' : 'text.primary',
+                bgcolor: isSelected ? 'rgba(0, 122, 61, 0.05)' : 'transparent',
+                '&:hover': {
+                  bgcolor: isSelected ? 'rgba(0, 122, 61, 0.08)' : 'action.hover'
+                }
+              }}
+            >
+              <Typography variant="body2" sx={{ fontWeight: isSelected ? 800 : 600, fontFamily: 'monospace' }}>
+                {ex}
+              </Typography>
+            </MenuItem>
+          );
+        })}
+      </Menu>
+
+      {/* Dialogue de déconnexion */}
+      <Dialog
+        open={isLogoutDialogOpen}
+        onClose={() => setIsLogoutDialogOpen(false)}
+        aria-labelledby="logout-dialog-title"
+        aria-describedby="logout-dialog-description"
+        sx={{
+          '& .MuiPaper-root': {
+            borderRadius: 3,
+            p: 1,
+            bgcolor: 'background.paper',
+            backgroundImage: 'none',
+          }
+        }}
+      >
+        <DialogTitle id="logout-dialog-title" sx={{ fontWeight: 800, pb: 1 }}>
+          {lang === 'ar' ? 'تسجيل الخروج' : 'Se déconnecter'}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="logout-dialog-description" sx={{ color: 'text.secondary', fontSize: '0.9rem' }}>
+            {lang === 'ar' 
+              ? 'هل أنت متأكد أنك تريد تسجيل الخروج؟' 
+              : 'Voulez-vous vraiment vous déconnecter de votre compte ?'}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
+          <MuiButton 
+            onClick={() => setIsLogoutDialogOpen(false)} 
+            variant="outlined"
+            color="inherit"
+            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+          >
+            {lang === 'ar' ? 'إلغاء' : 'Annuler'}
+          </MuiButton>
+          <MuiButton 
+            onClick={() => {
+              setIsLogoutDialogOpen(false);
+              logout();
+            }} 
+            variant="contained"
+            color="error"
+            autoFocus
+            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+          >
+            {lang === 'ar' ? 'تسجيل الخروج' : 'Se déconnecter'}
+          </MuiButton>
+        </DialogActions>
+      </Dialog>
+    </ThemeProvider>
+    </CacheProvider>
+  );
+}

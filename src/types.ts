@@ -1,0 +1,144 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+export interface Compte {
+  numero: string; // e.g. "101", "411", "707"
+  libelle: string; // e.g. "Capital", "Clients", "Ventes"
+  classe: number; // 1 to 7
+}
+
+export interface EcritureLigne {
+  compteNumero: string;
+  debit: number;
+  credit: number;
+}
+
+export interface Ecriture {
+  id: string;
+  date: string;
+  pieceRef: string;
+  libelle: string;
+  journal: 'ACHAT' | 'VENTE' | 'BANQUE' | 'CAISSE' | 'OD';
+  lignes: EcritureLigne[];
+}
+
+export interface FactureItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  tvaRate: number; // 0, 9, or 19
+}
+
+export interface Facture {
+  id: string;
+  numero: string;
+  type: 'ACHAT' | 'VENTE';
+  date: string;
+  tiersNom: string; // client or supplier name
+  tiersNIF?: string;
+  tiersNIS?: string;
+  tiersRC?: string;
+  tiersAI?: string;
+  items: FactureItem[];
+  paymentMethod: 'CASH' | 'BANK' | 'CREDIT';
+  timbre: number; // 1% stamp duty if CASH, max 10000, min 100 in Algeria
+  totalHT: number;
+  totalTVA: number;
+  totalTTC: number;
+  isAccounted: boolean;
+  journalEntryId?: string;
+  paymentJournalEntryId?: string;
+}
+
+export interface EnterpriseInfo {
+  nom: string;
+  adresse: string;
+  wilaya?: string;
+  daira?: string;
+  commune?: string;
+  codesActivite?: string;
+  nif: string;
+  nis: string;
+  rc: string;
+  ai: string;
+  exercice: string;
+  regime: 'REEL' | 'IFU'; // Réel is G50, IFU is G12
+  ifuRate: number; // e.g. 5 for sales, 12 for services
+  googleAuthEnabled?: boolean;
+  googleAuthAutoCreate?: boolean;
+  googleAuthDefaultRole?: 'ADMIN' | 'ACCOUNTANT' | 'VIEWER';
+}
+
+export interface CompanyListItem {
+  id: string;
+  nom: string;
+  nif: string;
+  regime: 'REEL' | 'IFU';
+  exercice: string;
+}
+
+export type UserRole = 'ADMIN' | 'ACCOUNTANT' | 'VIEWER';
+
+export interface User {
+  id: string;
+  email: string;
+  passwordHash: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+  googleEmail?: string;
+}
+
+export interface DatabaseState {
+  comptes: Compte[];
+  ecritures: Ecriture[];
+  factures: Facture[];
+  enterprise: EnterpriseInfo;
+  declarationsG50?: DeclarationG50[];
+  activeCompanyId?: string;
+  companiesList?: CompanyListItem[];
+  users?: Omit<User, 'passwordHash'>[];
+}
+
+export interface DeclarationG50 {
+  id: string;
+  month: string;
+  dateDeclaration: string;
+  chiffreAffaire: number;
+  tap: number;
+  tvaCollectee: number;
+  tvaDeductible: number;
+  tvaAPayer: number;
+  irgSalaires: number;
+  totalAPayer: number;
+  status: 'DRAFT' | 'FINAL';
+}
+
+export interface AuditLog {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userName: string;
+  companyId: string;
+  action: "CREATE" | "UPDATE" | "DELETE";
+  entityType: "FACTURE" | "ECRITURE";
+  entityId: string;
+  details: string;
+  previousState?: any;
+  newState?: any;
+}
+
+export interface DeclarationG12 {
+  id: string;
+  year: string;
+  dateDeclaration: string;
+  salesTurnover: number;
+  servicesTurnover: number;
+  salesTax: number;
+  servicesTax: number;
+  totalTax: number;
+  status: 'FINAL';
+}

@@ -1,0 +1,1299 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from 'react';
+import { Facture, FactureItem, Compte } from '../types';
+import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText } from 'lucide-react';
+
+interface FacturesProps {
+  factures: Facture[];
+  comptes: Compte[];
+  onAddOrUpdateFacture: (facture: Facture) => Promise<boolean>;
+  onComptabiliserFacture: (id: string) => Promise<boolean>;
+  onDeleteFacture: (id: string) => Promise<boolean>;
+}
+
+export default function Factures({ factures, comptes, onAddOrUpdateFacture, onComptabiliserFacture, onDeleteFacture }: FacturesProps) {
+  const [activeTab, setActiveTab] = useState<'VENTE' | 'ACHAT'>('VENTE');
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedFacture, setSelectedFacture] = useState<Facture | null>(null);
+
+  // Form states
+  const [numero, setNumero] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [tiersNom, setTiersNom] = useState('');
+  const [tiersNIF, setTiersNIF] = useState('');
+  const [tiersNIS, setTiersNIS] = useState('');
+  const [tiersRC, setTiersRC] = useState('');
+  const [tiersAI, setTiersAI] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK' | 'CREDIT'>('CREDIT');
+  const [items, setItems] = useState<FactureItem[]>([]);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [isAccountedForm, setIsAccountedForm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isProcessingComptabiliser, setIsProcessingComptabiliser] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    confirmBtnClass?: string;
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    confirmBtnClass: 'bg-red-600 hover:bg-red-700',
+    onConfirm: () => {},
+  });
+
+  // AI Invoice Scanner states & handler
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const [scanSuccess, setScanSuccess] = useState('');
+
+  const triggerMockScan = () => {
+    setIsScanning(true);
+    setScanError('');
+    setScanSuccess('');
+    
+    setTimeout(() => {
+      setNumero("FACT-2026-089");
+      setDate("2026-07-08");
+      setTiersNom("Sarl Al-Djazair Equipement");
+      setTiersNIF("001516091000234");
+      setTiersNIS("198816110009988");
+      setTiersRC("16/00-1234567B15");
+      setTiersAI("16010023445");
+      setPaymentMethod("CREDIT");
+      
+      const mockItems = [
+        {
+          id: 'it-scan-' + Date.now() + '-0',
+          description: "Ordinateur Portable de Bureau Pro",
+          quantity: 2,
+          unitPrice: 120000,
+          tvaRate: 19
+        },
+        {
+          id: 'it-scan-' + Date.now() + '-1',
+          description: "Imprimante Laser Multifonction",
+          quantity: 1,
+          unitPrice: 45000,
+          tvaRate: 19
+        }
+      ];
+      setItems(mockItems);
+      setIsScanning(false);
+      setScanSuccess("Simulation réussie ! Les informations d'une facture d'équipement type ont été pré-remplies.");
+    }, 1000);
+  };
+
+  const handleFileScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isImage = file.type.startsWith('image/');
+    const isPdf = file.type === 'application/pdf';
+    if (!isImage && !isPdf) {
+      setScanError("Veuillez sélectionner un fichier image valide (JPEG, PNG) ou un document PDF.");
+      return;
+    }
+
+    setIsScanning(true);
+    setScanError('');
+    setScanSuccess('');
+
+    try {
+      let fileToSend: File | Blob = file;
+
+      if (isImage) {
+        // Compress image using Canvas
+        const bitmap = await createImageBitmap(file);
+        const canvas = document.createElement('canvas');
+        let width = bitmap.width;
+        let height = bitmap.height;
+        const maxDim = 1200;
+
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(bitmap, 0, 0, width, height);
+          const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+          if (blob) {
+            fileToSend = blob;
+          }
+        }
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileToSend, file.name);
+
+      const token = localStorage.getItem('token');
+      const response = await fetch('/api/factures/scan', {
+        method: 'POST',
+        headers: {
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: formData
+      });
+
+      let resData;
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          resData = await response.json();
+        } else {
+          const text = await response.text();
+          resData = { success: false, error: text || "Une erreur est survenue lors du scannage de la facture." };
+        }
+        if (!response.ok || !resData.success) {
+          throw new Error(resData.error || "Une erreur est survenue lors du scannage de la facture.");
+        }
+
+        const data = resData.data;
+
+        // Populate fields with fallback to current state if empty/null
+        if (data.numero) setNumero(data.numero);
+        if (data.date) setDate(data.date);
+        if (data.tiersNom) setTiersNom(data.tiersNom);
+        if (data.tiersNIF) setTiersNIF(data.tiersNIF);
+        if (data.tiersNIS) setTiersNIS(data.tiersNIS);
+        if (data.tiersRC) setTiersRC(data.tiersRC);
+        if (data.tiersAI) setTiersAI(data.tiersAI);
+        if (data.paymentMethod) {
+          const method = data.paymentMethod.toUpperCase();
+          if (method === 'CASH' || method === 'BANK' || method === 'CREDIT') {
+            setPaymentMethod(method as any);
+          }
+        }
+
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          const parsedItems = data.items.map((it: any, index: number) => ({
+            id: 'it-scan-' + Date.now() + '-' + index,
+            description: it.description || "Article scanné",
+            quantity: typeof it.quantity === 'number' && it.quantity > 0 ? it.quantity : 1,
+            unitPrice: typeof it.unitPrice === 'number' && it.unitPrice >= 0 ? it.unitPrice : 0,
+            tvaRate: [0, 9, 19].includes(it.tvaRate) ? it.tvaRate : 19
+          }));
+          setItems(parsedItems);
+        }
+
+        setScanSuccess("Analyse réussie ! Les informations de la facture ont été extraites avec succès.");
+      } catch (err: any) {
+        console.error("Scan error:", err);
+        setScanError(err.message || "Erreur de communication avec le serveur d'intelligence artificielle.");
+      } finally {
+        setIsScanning(false);
+      }
+  };
+
+  // Item form state
+  const [itemDesc, setItemDesc] = useState('');
+  const [itemQty, setItemQty] = useState(1);
+  const [itemPrice, setItemPrice] = useState(0);
+  const [itemTva, setItemTva] = useState(19);
+
+  // Totals calculations
+  const [totalHT, setTotalHT] = useState(0);
+  const [totalTVA, setTotalTVA] = useState(0);
+  const [timbre, setTimbre] = useState(0);
+  const [totalTTC, setTotalTTC] = useState(0);
+
+  // Re-calculate totals when items or payment method change
+  useEffect(() => {
+    let ht = 0;
+    let tva = 0;
+    items.forEach(it => {
+      const qty = it.quantity !== undefined ? it.quantity : ((it as any).quantite !== undefined ? (it as any).quantite : 0);
+      const price = it.unitPrice !== undefined ? it.unitPrice : ((it as any).prixUnitaire !== undefined ? (it as any).prixUnitaire : 0);
+      const rate = it.tvaRate !== undefined ? it.tvaRate : ((it as any).tva !== undefined ? (it as any).tva : 19);
+      const lineHT = (qty || 0) * (price || 0);
+      const lineTVA = lineHT * (rate / 100);
+      ht += lineHT;
+      tva += lineTVA;
+    });
+
+    // Timbre fiscal (stamp duty) rule in Algeria:
+    // If payment is CASH, timbre is 1% of total TTC (HT + TVA).
+    // Min timbre is 100 DA, Max timbre is 10,000 DA.
+    // If payment is BANK or CREDIT, timbre is 0.
+    let stamp = 0;
+    const ttcBeforeStamp = ht + tva;
+    if (paymentMethod === 'CASH' && ttcBeforeStamp > 0) {
+      stamp = Math.round(ttcBeforeStamp * 0.01);
+      if (stamp < 100) stamp = 100;
+      if (stamp > 10000) stamp = 10000;
+    }
+
+    setTotalHT(ht);
+    setTotalTVA(tva);
+    setTimbre(stamp);
+    setTotalTTC(ttcBeforeStamp + stamp);
+  }, [items, paymentMethod]);
+
+  const handleOpenNew = () => {
+    setNumero(`FAC-${activeTab}-${new Date().getFullYear()}-${String(factures.length + 1).padStart(3, '0')}`);
+    setDate(new Date().toISOString().split('T')[0]);
+    setTiersNom('');
+    setTiersNIF('');
+    setTiersNIS('');
+    setTiersRC('');
+    setTiersAI('');
+    setPaymentMethod('CREDIT');
+    setItems([]);
+    setErrorMsg('');
+    setSuccessMsg('');
+    setIsAccountedForm(false);
+    setIsFormOpen(true);
+    setSelectedFacture(null);
+  };
+
+  const handleEditClick = (facture: Facture) => {
+    setSelectedFacture(facture);
+    setNumero(facture.numero);
+    setDate(facture.date);
+    setTiersNom(facture.tiersNom);
+    setTiersNIF(facture.tiersNIF || '');
+    setTiersNIS(facture.tiersNIS || '');
+    setTiersRC(facture.tiersRC || '');
+    setTiersAI(facture.tiersAI || '');
+    setPaymentMethod(facture.paymentMethod);
+    setItems(facture.items);
+    setErrorMsg('');
+    setSuccessMsg('');
+    setIsAccountedForm(facture.isAccounted);
+    setIsFormOpen(true);
+  };
+
+  const handleAddItem = () => {
+    if (!itemDesc.trim()) {
+      setErrorMsg('La description de la ligne est requise.');
+      return;
+    }
+    if (itemQty <= 0 || itemPrice <= 0) {
+      setErrorMsg('La quantité et le prix unitaire doivent être supérieurs à 0.');
+      return;
+    }
+
+    const newItem: FactureItem = {
+      id: 'it-' + Date.now() + Math.random().toString(36).substr(2, 4),
+      description: itemDesc.trim(),
+      quantity: itemQty,
+      unitPrice: itemPrice,
+      tvaRate: itemTva
+    };
+
+    setItems([...items, newItem]);
+    setItemDesc('');
+    setItemQty(1);
+    setItemPrice(0);
+    setErrorMsg('');
+  };
+
+  const handleRemoveItem = (id: string) => {
+    setItems(items.filter(it => it.id !== id));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    if (!numero.trim()) {
+      setErrorMsg('Le numéro de facture est obligatoire.');
+      return;
+    }
+    if (!tiersNom.trim()) {
+      setErrorMsg('Le nom du tiers (client/fournisseur) est obligatoire.');
+      return;
+    }
+    if (items.length === 0) {
+      setErrorMsg('Veuillez ajouter au moins un produit ou service à la facture.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const newFacture: Facture = {
+      id: selectedFacture ? selectedFacture.id : 'f-' + Date.now(),
+      numero: numero.trim(),
+      type: activeTab,
+      date,
+      tiersNom: tiersNom.trim(),
+      tiersNIF: tiersNIF.trim() || undefined,
+      tiersNIS: tiersNIS.trim() || undefined,
+      tiersRC: tiersRC.trim() || undefined,
+      tiersAI: tiersAI.trim() || undefined,
+      items,
+      paymentMethod,
+      timbre,
+      totalHT,
+      totalTVA,
+      totalTTC,
+      isAccounted: isAccountedForm,
+      journalEntryId: selectedFacture ? selectedFacture.journalEntryId : undefined
+    };
+
+    try {
+      const success = await onAddOrUpdateFacture(newFacture);
+      if (success) {
+        setSuccessMsg('Facture enregistrée avec succès !');
+        setTimeout(() => {
+          setIsFormOpen(false);
+          setSuccessMsg('');
+          setSelectedFacture(null);
+          setIsSubmitting(false);
+        }, 1000);
+      } else {
+        setErrorMsg('Erreur lors de l\'enregistrement de la facture.');
+        setIsSubmitting(false);
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('Une erreur s\'est produite.');
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleComptabiliser = (id: string) => {
+    if (isProcessingComptabiliser) return;
+
+    setConfirmState({
+      isOpen: true,
+      title: 'Comptabiliser la facture',
+      message: 'Êtes-vous sûr de vouloir comptabiliser cette facture ? Cela va générer automatiquement les écritures de débit/crédit correspondantes dans le journal SCF.',
+      confirmBtnClass: 'bg-emerald-600 hover:bg-emerald-700',
+      onConfirm: async () => {
+        setErrorMsg('');
+        setIsProcessingComptabiliser(id);
+        try {
+          const success = await onComptabiliserFacture(id);
+          if (success) {
+            setSuccessMsg('Facture comptabilisée et écritures SCF générées avec succès !');
+            setTimeout(() => setSuccessMsg(''), 3000);
+          } else {
+            setErrorMsg('Une erreur s\'est produite lors de la comptabilisation.');
+          }
+        } catch (err) {
+          console.error(err);
+          setErrorMsg('Une erreur s\'est produite.');
+        } finally {
+          setIsProcessingComptabiliser(null);
+        }
+      }
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    setConfirmState({
+      isOpen: true,
+      title: 'Supprimer la facture',
+      message: 'Êtes-vous sûr de vouloir supprimer cette facture ? Si elle est comptabilisée, les écritures associées seront également supprimées.',
+      confirmBtnClass: 'bg-red-600 hover:bg-red-700',
+      onConfirm: async () => {
+        setErrorMsg('');
+        const success = await onDeleteFacture(id);
+        if (success) {
+          setSuccessMsg('Facture supprimée avec succès.');
+          if (selectedFacture && selectedFacture.id === id) {
+            setSelectedFacture(null);
+          }
+          setTimeout(() => setSuccessMsg(''), 2000);
+        } else {
+          setErrorMsg('Erreur de suppression.');
+        }
+      }
+    });
+  };
+
+  const filteredFactures = factures.filter(f => f.type === activeTab);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+            <FileText className="w-7 h-7 text-primary" />
+            Facturation de l'Exercice
+          </h1>
+          <p className="text-sm text-zinc-400 font-medium">
+            Saisissez vos factures de ventes et d'achats, calculez le timbre fiscal algérien, et comptabilisez-les en un clic.
+          </p>
+        </div>
+        <button
+          onClick={handleOpenNew}
+          className="inline-flex items-center justify-center px-5 py-2.5 bg-primary hover:bg-primary/90 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-primary/20 gap-2 cursor-pointer active:scale-95"
+        >
+          <Plus className="w-4 h-4" />
+          Saisir une Facture
+        </button>
+      </div>
+
+      {errorMsg && (
+        <div className="p-4 bg-danger/10 text-danger rounded-2xl text-xs font-bold border border-danger/20 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="p-4 bg-success/10 text-success rounded-2xl text-xs font-bold border border-success/20 flex items-center gap-3">
+          <Check className="w-5 h-5 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/60 w-fit">
+        <button
+          onClick={() => { setActiveTab('VENTE'); setIsFormOpen(false); }}
+          className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+            activeTab === 'VENTE'
+              ? 'bg-zinc-900 text-emerald-400 shadow-lg border border-zinc-800/80 shadow-emerald-500/5'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          Factures de Vente (Clients)
+        </button>
+        <button
+          onClick={() => { setActiveTab('ACHAT'); setIsFormOpen(false); }}
+          className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+            activeTab === 'ACHAT'
+              ? 'bg-zinc-900 text-emerald-400 shadow-lg border border-zinc-800/80 shadow-emerald-500/5'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          Factures d'Achat (Fournisseurs)
+        </button>
+      </div>
+
+      {/* New Invoice Form */}
+      {isFormOpen && (
+        <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-2xl overflow-hidden">
+          <div className="bg-zinc-950 px-6 py-4.5 flex justify-between items-center text-white border-b border-zinc-800/60">
+            <h3 className="font-black text-sm uppercase tracking-wider text-zinc-100">
+              {selectedFacture ? `Modifier : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'} N° ${selectedFacture.numero}` : `Nouveau Document : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'}`}
+            </h3>
+            <button onClick={() => { setIsFormOpen(false); setSelectedFacture(null); }} className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-850 transition-colors cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            {selectedFacture?.isAccounted && (
+              <div className={`p-4 rounded-2xl border text-xs flex gap-3 items-start transition-colors ${
+                isAccountedForm 
+                  ? 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20' 
+                  : 'bg-warning/10 text-warning border-warning/20'
+              }`}>
+                {isAccountedForm ? (
+                  <CheckCircle className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-1">
+                  <span className="font-black uppercase tracking-widest text-[10px] block">
+                    {isAccountedForm 
+                      ? 'Facture comptabilisée (Synchronisation active)' 
+                      : 'Facture repassée en brouillon (Annulation comptable)'
+                    }
+                  </span>
+                  <p className="leading-relaxed text-zinc-400">
+                    {isAccountedForm 
+                      ? "Cette facture est intégrée dans votre journal d'écritures du SCF. Toute modification apportée ici sera automatiquement synchronisée avec l'écriture de journal correspondante (comptes 411, 700, 4457, 447, etc.)."
+                      : "Vous avez choisi de repasser cette facture en brouillon. Lors de l'enregistrement, l'écriture de journal SCF correspondante sera automatiquement supprimée de vos livres."
+                    }
+                  </p>
+                </div>
+              </div>
+            )}
+            {/* Scan intelligent par IA */}
+            <div id="ai-scan-container" className="bg-gradient-to-b from-[#007A3D]/10 via-[#007A3D]/5 to-transparent p-6 rounded-3xl border border-[#007A3D]/25 space-y-5 shadow-2xl relative overflow-hidden">
+              <div className="absolute -right-16 -top-16 w-32 h-32 bg-[#007A3D]/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#007A3D]/15 text-[#10b981] border border-[#007A3D]/30 shadow-md">
+                    <Sparkles className="w-5.5 h-5.5" />
+                  </span>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-zinc-100 uppercase tracking-wider flex items-center gap-2">
+                      Scan Intelligent par IA <span className="text-[10px] bg-[#007A3D]/20 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-mono">GEMINI</span>
+                    </h4>
+                    <p className="text-xs text-zinc-400 mt-0.5 font-medium leading-relaxed">Importez un scan ou un PDF pour pré-remplir instantanément la facture.</p>
+                  </div>
+                </div>
+                {isScanning && (
+                  <div className="flex items-center gap-2 text-xs font-black text-primary">
+                    <span className="inline-block animate-spin rounded-full h-3.5 w-3.5 border-2 border-primary border-t-transparent" />
+                    Extraction IA...
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                <div className="relative border-2 border-dashed border-zinc-800/80 hover:border-emerald-500/40 bg-zinc-950/45 hover:bg-zinc-900/40 rounded-2xl p-6 text-center cursor-pointer transition-all duration-300 group hover:shadow-xl hover:shadow-[#007A3D]/5 flex flex-col justify-center min-h-[180px]">
+                  <input
+                    id="ai-scan-file-input"
+                    type="file"
+                    accept="image/*,application/pdf"
+                    onChange={handleFileScan}
+                    disabled={isScanning}
+                    className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                  />
+                  <div className="space-y-3.5 relative z-0">
+                    <div className="mx-auto h-12 w-12 rounded-2xl bg-zinc-900/90 border border-zinc-800/80 flex items-center justify-center text-zinc-400 group-hover:text-emerald-400 group-hover:border-emerald-500/30 group-hover:bg-emerald-500/5 group-hover:shadow-lg group-hover:shadow-[#007A3D]/10 transition-all duration-300">
+                      <Upload className="w-5 h-5 group-hover:scale-110 transition-transform duration-300" />
+                    </div>
+                    <div className="text-xs font-bold text-zinc-200 group-hover:text-white transition-colors">
+                      Glissez-déposez ou cliquez pour importer
+                    </div>
+                    <p className="text-[10px] text-zinc-500">PNG, JPG, PDF jusqu'à 10 Mo</p>
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerMockScan();
+                        }}
+                        className="relative z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/10 hover:bg-[#007A3D]/25 text-emerald-400 border border-[#007A3D]/30 hover:border-emerald-500/40 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 active:scale-95"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Simulation de démo IA
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col justify-between bg-zinc-950/25 border border-zinc-900 rounded-2xl p-5 space-y-4">
+                  <p className="font-extrabold text-zinc-400 uppercase tracking-widest text-[9px] leading-none">Champs extraits automatiquement :</p>
+                  
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div>
+                        <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Facturation</p>
+                        <p className="text-[9px] text-zinc-500 mt-0.5">Numéro & Date</p>
+                      </div>
+                    </div>
+                    
+                    <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div>
+                        <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Tiers & NIF</p>
+                        <p className="text-[9px] text-zinc-500 mt-0.5">NIS, RC & AI</p>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div>
+                        <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Règlement</p>
+                        <p className="text-[9px] text-zinc-500 mt-0.5">CASH, BANK, etc.</p>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div>
+                        <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Lignes d'articles</p>
+                        <p className="text-[9px] text-zinc-500 mt-0.5">Qte, Prix & TVA</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-[10px] text-zinc-500 leading-relaxed font-medium">
+                    Une fois le document analysé par l'IA, l'intégralité des champs sera complétée avec précision.
+                  </p>
+                </div>
+              </div>
+
+              {scanError && (
+                <div id="ai-scan-error" className="p-3 bg-danger/10 text-danger rounded-xl text-xs border border-danger/20 flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{scanError}</span>
+                  </div>
+                  <div className="border-t border-danger/20 pt-2 flex items-center justify-between">
+                    <p className="text-[10px] text-zinc-500 font-medium">Les serveurs de Google peuvent être momentanément surchargés.</p>
+                    <button
+                      type="button"
+                      onClick={triggerMockScan}
+                      className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-100 font-black rounded-lg text-[10px] uppercase tracking-wide transition-colors"
+                    >
+                      ⚡ Charger un exemple type (DÉMO)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {scanSuccess && (
+                <div id="ai-scan-success" className="p-3 bg-success/10 text-success rounded-xl text-xs border border-success/20 flex items-center gap-2.5">
+                  <CheckCircle className="w-4 h-4 shrink-0 text-success" />
+                  <span>{scanSuccess}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Numéro de Facture</label>
+                <input
+                  type="text"
+                  required
+                  value={numero}
+                  onChange={(e) => setNumero(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Date Facture</label>
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Mode de Règlement</label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value as any)}
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold"
+                >
+                  <option value="CREDIT">Crédit (Compte 401/411)</option>
+                  <option value="BANK">Chèque / Virement (Compte 512)</option>
+                  <option value="CASH">Espèces (Caisse 53 + Timbre 1%)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* État de la Facture et Intégration SCF */}
+            <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-zinc-850/60">
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+                    État de la facture & Comptabilisation SCF
+                  </h4>
+                  <p className="text-[10px] text-zinc-500 font-medium">
+                    Déterminez si cette facture doit générer automatiquement ses écritures comptables dans le journal.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border ${isAccountedForm ? 'bg-success-500/10 text-success border-success-500/20' : 'bg-warning/10 text-warning border-warning/20'}`}>
+                    {isAccountedForm ? (
+                      <>
+                        <CheckCircle className="w-3.5 h-3.5 text-success" />
+                        Comptabilisée
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="w-3.5 h-3.5 text-warning" />
+                        Brouillon (Non comptabilisée)
+                      </>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsAccountedForm(false)}
+                  className={`flex flex-col items-start p-3.5 rounded-xl border text-start transition-all cursor-pointer ${
+                    !isAccountedForm
+                      ? 'bg-zinc-900 border-warning ring-1 ring-warning shadow-md shadow-warning/5'
+                      : 'bg-zinc-950/40 border-zinc-800 hover:border-zinc-700'
+                  }`}
+                >
+                  <span className="text-xs font-black text-zinc-200">Brouillon / Non comptabilisée</span>
+                  <span className="text-[10px] text-zinc-500 mt-1 font-medium">La facture est stockée sans affecter le Grand Livre ni les journaux.</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAccountedForm(true)}
+                  className={`flex flex-col items-start p-3.5 rounded-xl border text-start transition-all cursor-pointer ${
+                    isAccountedForm
+                      ? 'bg-zinc-900 border-primary ring-1 ring-primary shadow-md shadow-primary/5'
+                      : 'bg-zinc-950/40 border-zinc-800 hover:border-zinc-700'
+                  }`}
+                >
+                  <span className="text-xs font-black text-zinc-200 flex items-center gap-1">
+                    Comptabiliser immédiatement
+                    <Sparkles className="w-3.5 h-3.5 text-primary animate-pulse" />
+                  </span>
+                  <span className="text-[10px] text-zinc-500 mt-1 font-medium">Génère automatiquement les écritures SCF au débit/crédit correspondantes.</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Partner Details */}
+            <div className="bg-zinc-950/40 p-4.5 rounded-2xl border border-zinc-850 space-y-4">
+              <h4 className="text-xs font-black uppercase tracking-widest text-zinc-500">
+                Informations du Tiers ({activeTab === 'VENTE' ? 'Client' : 'Fournisseur'})
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Dénomination ou Nom Complet</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: SARL West Distribution"
+                    value={tiersNom}
+                    onChange={(e) => setTiersNom(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIF (Identifiant Fiscal)</label>
+                  <input
+                    type="text"
+                    placeholder="15 chiffres"
+                    value={tiersNIF}
+                    onChange={(e) => setTiersNIF(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold font-mono"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIS</label>
+                  <input
+                    type="text"
+                    placeholder="N° Statistique"
+                    value={tiersNIS}
+                    onChange={(e) => setTiersNIS(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Registre de Commerce (RC)</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: 16/00-098877B15"
+                    value={tiersRC}
+                    onChange={(e) => setTiersRC(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Article d'Imposition (AI)</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: 16010098765"
+                    value={tiersAI}
+                    onChange={(e) => setTiersAI(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Line Items Manager */}
+            <div className="space-y-4">
+              <h4 className="text-xs font-black uppercase tracking-widest text-zinc-500">Lignes d'Articles / Prestations</h4>
+              
+              {/* Item Adder Form */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end p-4 bg-zinc-950/40 border border-zinc-850 rounded-2xl">
+                <div className="md:col-span-5">
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Désignation</label>
+                  <input
+                    type="text"
+                    placeholder="Description de l'article"
+                    value={itemDesc}
+                    onChange={(e) => setItemDesc(e.target.value)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Quantité</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={itemQty}
+                    onChange={(e) => setItemQty(parseInt(e.target.value) || 1)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Prix Unitaire (DA)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={itemPrice}
+                    onChange={(e) => setItemPrice(parseFloat(e.target.value) || 0)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Taux TVA (%)</label>
+                  <select
+                    value={itemTva}
+                    onChange={(e) => setItemTva(parseInt(e.target.value))}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
+                  >
+                    <option value="19">19% (Standard)</option>
+                    <option value="9">9% (Réduit)</option>
+                    <option value="0">0% (Exonéré)</option>
+                  </select>
+                </div>
+                <div className="md:col-span-1">
+                  <button
+                    type="button"
+                    onClick={handleAddItem}
+                    className="w-full bg-primary hover:bg-primary/90 text-white p-2 rounded-xl text-xs font-black flex items-center justify-center transition-all h-9 cursor-pointer shadow-md shadow-primary/10"
+                    title="Ajouter la ligne"
+                  >
+                    <PlusCircle className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Items List Table */}
+              <div className="border border-zinc-850 rounded-2xl overflow-hidden bg-zinc-950/20">
+                <table className="w-full border-collapse text-start text-xs text-zinc-300">
+                  <thead className="bg-zinc-900/50 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-850 tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3">Désignation</th>
+                      <th className="px-4 py-3 text-center">Quantité</th>
+                      <th className="px-4 py-3 text-end">Prix Unitaire</th>
+                      <th className="px-4 py-3 text-center">TVA</th>
+                      <th className="px-4 py-3 text-end">Montant HT</th>
+                      <th className="px-4 py-3 text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/40">
+                    {items.length > 0 ? (
+                      items.map((it, idx) => {
+                        const desc = it.description || (it as any).libelle || "Article sans nom";
+                        const qty = it.quantity !== undefined ? it.quantity : ((it as any).quantite !== undefined ? (it as any).quantite : 0);
+                        const price = it.unitPrice !== undefined ? it.unitPrice : ((it as any).prixUnitaire !== undefined ? (it as any).prixUnitaire : 0);
+                        const tva = it.tvaRate !== undefined ? it.tvaRate : ((it as any).tva !== undefined ? (it as any).tva : 19);
+                        return (
+                          <tr key={it.id || idx} className="hover:bg-zinc-800/20 transition-colors">
+                            <td className="px-4 py-3 text-zinc-100 font-bold">{desc}</td>
+                            <td className="px-4 py-3 text-center font-mono font-semibold">{qty}</td>
+                            <td className="px-4 py-3 text-end font-mono">{(price || 0)?.toLocaleString()} DA</td>
+                            <td className="px-4 py-3 text-center">
+                              <span className="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700/50 text-zinc-400 font-mono text-[10px] font-bold">
+                                {tva}%
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-end font-mono font-bold text-zinc-100">
+                              {((qty || 0) * (price || 0))?.toLocaleString()} DA
+                            </td>
+                            <td className="px-4 py-3 text-end">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(it.id)}
+                                className="text-danger hover:text-danger/80 p-1.5 rounded-lg hover:bg-zinc-800/50 transition-all cursor-pointer"
+                              >
+                                <Trash className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-zinc-500 font-bold">
+                          Aucun article saisi. Ajoutez des lignes ci-dessus.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Calculations & Totals Panel */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-5 border-t border-zinc-800/60">
+              <div className="text-[11px] text-zinc-500 space-y-2.5 font-medium leading-relaxed">
+                <h5 className="font-black uppercase tracking-wider text-zinc-400 text-xs">Réglementations & Règles Algériennes</h5>
+                <p>
+                  <strong className="text-zinc-400 font-bold">Timbre Fiscal (Espèces) :</strong> Conformément au code des impôts algérien, les paiements en espèces sont soumis à un droit de timbre de 1% calculé sur le TTC. Le minimum est fixé à 100 DA et le maximum à 10 000 DA.
+                </p>
+                <p>
+                  <strong className="text-zinc-400 font-bold">Taux de TVA standard :</strong> 19% pour les marchandises et services généraux. 9% pour les produits de première nécessité, services de transport ou de télécommunication agréés.
+                </p>
+              </div>
+
+              <div className="bg-zinc-950/40 p-5 rounded-2xl border border-zinc-800/80 space-y-3 shadow-inner">
+                <div className="flex justify-between text-xs font-bold text-zinc-400">
+                  <span>Total HT :</span>
+                  <span className="font-mono text-zinc-100 text-sm">{totalHT?.toLocaleString()} DA</span>
+                </div>
+                <div className="flex justify-between text-xs font-bold text-zinc-400">
+                  <span>Montant TVA :</span>
+                  <span className="font-mono text-zinc-100 text-sm">{totalTVA?.toLocaleString()} DA</span>
+                </div>
+                {paymentMethod === 'CASH' && (
+                  <div className="flex justify-between text-xs font-black text-warning bg-warning/5 border border-warning/10 p-2 rounded-xl">
+                    <span className="flex items-center gap-1">
+                      <Percent className="w-3.5 h-3.5" />
+                      Timbre fiscal (1% CASH) :
+                    </span>
+                    <span className="font-mono font-black">+{timbre?.toLocaleString()} DA</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm font-black text-white pt-2.5 border-t border-zinc-800">
+                  <span>Total TTC {paymentMethod === 'CASH' ? 'avec Timbre' : ''} :</span>
+                  <span className="font-mono text-base text-success font-black">{(totalTTC)?.toLocaleString()} DA</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Form actions */}
+            <div className="flex justify-end gap-3 pt-5 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => { setIsFormOpen(false); setSelectedFacture(null); }}
+                className="px-5 py-2.5 bg-zinc-850 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className={`px-5 py-2.5 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer ${
+                  isSubmitting 
+                    ? 'bg-success/50 cursor-not-allowed opacity-80 shadow-none' 
+                    : 'bg-success hover:bg-success/90 shadow-success/15'
+                }`}
+              >
+                {isSubmitting ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Enregistrement...
+                  </>
+                ) : (
+                  'Enregistrer la Facture'
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Invoice Detail Visualizer */}
+      {selectedFacture && !isFormOpen && (
+        <div className="bg-zinc-900/50 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-2xl p-6 space-y-6 relative print:border-none print:shadow-none animate-scale-in">
+          <button
+            onClick={() => setSelectedFacture(null)}
+            className="absolute end-4 top-4 text-zinc-500 hover:text-white p-1.5 hover:bg-zinc-800 rounded-lg transition-all cursor-pointer print:hidden"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div className="flex flex-col sm:flex-row justify-between border-b border-zinc-800/60 pb-5">
+            <div>
+              <div className="text-[10px] font-black text-primary uppercase tracking-widest mb-1.5">Facture de {selectedFacture.type === 'VENTE' ? 'Vente' : 'Achat'}</div>
+              <h3 className="text-xl font-black text-white font-mono">{selectedFacture.numero}</h3>
+              <p className="text-xs text-zinc-500 font-bold mt-1">Date d'émission : {selectedFacture.date}</p>
+            </div>
+            <div className="mt-4 sm:mt-0 text-start sm:text-end text-xs space-y-2">
+              <div className="font-bold text-zinc-400 text-[10px] uppercase tracking-wider">Mode de règlement :</div>
+              <div className="bg-zinc-950 border border-zinc-800 text-zinc-300 px-3 py-1.5 rounded-lg inline-block font-mono font-black text-xs">
+                {selectedFacture.paymentMethod === 'CASH' ? 'CASH (ESPÈCES)' : selectedFacture.paymentMethod === 'BANK' ? 'BANQUE' : 'CRÉDIT'}
+              </div>
+              <div className="pt-1">
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide border ${
+                  selectedFacture.isAccounted ? 'bg-success-500/10 text-success border-success-500/20' : 'bg-warning/10 text-warning border-warning/20'
+                }`}>
+                  {selectedFacture.isAccounted ? 'Comptabilisé SCF' : 'Brouillon'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-zinc-950/40 p-5 rounded-2xl border border-zinc-850 text-sm">
+            <div>
+              <h4 className="text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-2">Tiers ({selectedFacture.type === 'VENTE' ? 'Acheteur' : 'Vendeur'})</h4>
+              <div className="font-extrabold text-zinc-100 text-base mb-2">{selectedFacture.tiersNom}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-zinc-400 font-mono">
+                {selectedFacture.tiersNIF && <div><span className="font-bold text-zinc-600 uppercase tracking-wider text-[9px] me-1">NIF:</span>{selectedFacture.tiersNIF}</div>}
+                {selectedFacture.tiersNIS && <div><span className="font-bold text-zinc-600 uppercase tracking-wider text-[9px] me-1">NIS:</span>{selectedFacture.tiersNIS}</div>}
+                {selectedFacture.tiersRC && <div><span className="font-bold text-zinc-600 uppercase tracking-wider text-[9px] me-1">RC:</span>{selectedFacture.tiersRC}</div>}
+                {selectedFacture.tiersAI && <div><span className="font-bold text-zinc-600 uppercase tracking-wider text-[9px] me-1">AI:</span>{selectedFacture.tiersAI}</div>}
+              </div>
+            </div>
+            <div className="space-y-1.5 text-start md:text-end flex flex-col justify-end">
+              <div className="text-[10px] text-zinc-500 font-black uppercase tracking-widest mb-1">Calcul du timbre fiscal d'Algérie</div>
+              <div className="text-xs text-zinc-400 font-bold">
+                HT: <span className="font-mono font-medium text-zinc-200">{(selectedFacture.totalHT || 0)?.toLocaleString()} DA</span>
+              </div>
+              <div className="text-xs text-zinc-400 font-bold">
+                TVA: <span className="font-mono font-medium text-zinc-200">{(selectedFacture.totalTVA || 0)?.toLocaleString()} DA</span>
+              </div>
+              {selectedFacture.timbre > 0 && (
+                <div className="text-xs text-warning font-bold">
+                  Timbre (1%): <span className="font-mono">+{(selectedFacture.timbre || 0)?.toLocaleString()} DA</span>
+                </div>
+              )}
+              <div className="text-base font-black text-white pt-1.5 border-t border-zinc-850/60 mt-1">
+                Net à payer: <span className="font-mono text-success">{((selectedFacture.totalTTC) || 0)?.toLocaleString()} DA</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="border border-zinc-850 rounded-2xl overflow-hidden bg-zinc-950/20">
+            <table className="w-full text-start text-xs">
+              <thead className="bg-zinc-900/50 text-[10px] font-black uppercase tracking-wider text-zinc-400 border-b border-zinc-850">
+                <tr>
+                  <th className="px-4 py-3">Description</th>
+                  <th className="px-4 py-3 text-center">Quantité</th>
+                  <th className="px-4 py-3 text-end">Prix Unitaire</th>
+                  <th className="px-4 py-3 text-center">Taux TVA</th>
+                  <th className="px-4 py-3 text-end">Montant HT</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/40 text-zinc-300">
+                {selectedFacture.items.map((it, i) => {
+                  const desc = it.description || (it as any).libelle || "Article sans nom";
+                  const qty = it.quantity !== undefined ? it.quantity : ((it as any).quantite !== undefined ? (it as any).quantite : 0);
+                  const price = it.unitPrice !== undefined ? it.unitPrice : ((it as any).prixUnitaire !== undefined ? (it as any).prixUnitaire : 0);
+                  const tva = it.tvaRate !== undefined ? it.tvaRate : ((it as any).tva !== undefined ? (it as any).tva : 19);
+                  return (
+                    <tr key={it.id || i} className="hover:bg-zinc-800/20 transition-all">
+                      <td className="px-4 py-3 text-zinc-100 font-bold">{desc}</td>
+                      <td className="px-4 py-3 text-center font-mono font-semibold">{qty}</td>
+                      <td className="px-4 py-3 text-end font-mono">{(price || 0)?.toLocaleString()} DA</td>
+                      <td className="px-4 py-3 text-center font-mono text-zinc-400">{tva}%</td>
+                      <td className="px-4 py-3 text-end font-mono font-bold text-zinc-100">
+                        {((qty || 0) * (price || 0))?.toLocaleString()} DA
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex justify-between items-center pt-4 border-t border-zinc-800/60 print:hidden">
+            <div className="flex gap-2">
+              <button
+                onClick={() => window.print()}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                Imprimer
+              </button>
+              <button
+                onClick={() => handleDelete(selectedFacture.id)}
+                className="px-4 py-2 bg-danger/10 hover:bg-danger/20 border border-danger/20 text-danger rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                Supprimer
+              </button>
+            </div>
+            
+            {!selectedFacture.isAccounted ? (
+              <button
+                onClick={() => handleComptabiliser(selectedFacture.id)}
+                disabled={!!isProcessingComptabiliser}
+                className={`px-5 py-2 bg-warning text-zinc-950 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-warning/10 transition-all cursor-pointer hover:bg-warning/90 ${
+                  isProcessingComptabiliser 
+                    ? 'opacity-80 cursor-not-allowed shadow-none' 
+                    : ''
+                }`}
+              >
+                {isProcessingComptabiliser === selectedFacture.id ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 text-zinc-950" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Comptabilisation...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="w-4 h-4" />
+                    Comptabiliser en Écritures SCF
+                  </>
+                )}
+              </button>
+            ) : (
+              <div className="flex flex-col items-end gap-1.5">
+                <span className="text-success text-xs font-black uppercase tracking-wide flex items-center gap-1.5 bg-success-500/10 px-3 py-2 rounded-xl border border-success-500/20 shadow-md">
+                  <Check className="w-4 h-4" />
+                  Comptabilisée {selectedFacture.type === 'VENTE' ? 'VENTE' : 'ACHAT'}
+                </span>
+                {selectedFacture.paymentMethod !== 'CREDIT' && (
+                  <span className="text-primary text-[10px] font-black uppercase tracking-wide flex items-center gap-1.5 bg-primary/10 px-3 py-1.5 rounded-lg border border-primary/20 shadow-sm">
+                    <Check className="w-3.5 h-3.5" />
+                    {selectedFacture.type === 'VENTE' ? 'Encaissement Auto généré' : 'Décaissement Auto généré'} ({selectedFacture.paymentMethod === 'CASH' ? 'Caisse 53' : 'Banque 512'})
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Invoices List Table */}
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl overflow-hidden">
+        <div className="px-6 py-4.5 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-900/20">
+          <h3 className="font-black text-white text-xs uppercase tracking-widest flex items-center gap-2">
+            Registre des Factures de {activeTab === 'VENTE' ? 'Vente' : 'Achat'} ({filteredFactures.length})
+          </h3>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-start text-xs text-zinc-300">
+            <thead className="bg-zinc-900/50 text-[10px] font-black uppercase tracking-widest text-zinc-400 border-b border-zinc-800/80">
+              <tr>
+                <th scope="col" className="px-6 py-4">N° Facture</th>
+                <th scope="col" className="px-6 py-4">Date</th>
+                <th scope="col" className="px-6 py-4">Tiers / Partenaire</th>
+                <th scope="col" className="px-6 py-4 text-end">Total HT</th>
+                <th scope="col" className="px-6 py-4 text-end">Total TTC</th>
+                <th scope="col" className="px-6 py-4 text-center">Règlement</th>
+                <th scope="col" className="px-6 py-4 text-center">Statut</th>
+                <th scope="col" className="px-6 py-4 text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/40">
+              {filteredFactures.length > 0 ? (
+                filteredFactures.map((facture) => (
+                  <tr key={facture.id} className="hover:bg-zinc-800/30 transition-all border-b border-zinc-800/40 text-zinc-300">
+                    <td className="px-6 py-4 font-mono text-zinc-100 font-bold">{facture.numero}</td>
+                    <td className="px-6 py-4 text-zinc-400 font-medium">{facture.date}</td>
+                    <td className="px-6 py-4 font-extrabold text-zinc-200">{facture.tiersNom}</td>
+                    <td className="px-6 py-4 text-end font-mono text-zinc-300">{(facture.totalHT || 0)?.toLocaleString()} DA</td>
+                    <td className="px-6 py-4 text-end font-mono font-black text-white">{(facture.totalTTC || 0)?.toLocaleString()} DA</td>
+                    <td className="px-6 py-4 text-center">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-850 border border-zinc-800 px-2.5 py-1 text-[10px] font-black text-zinc-300 font-mono uppercase tracking-wide">
+                        {facture.paymentMethod}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-wide border ${
+                          facture.isAccounted ? 'bg-success-500/10 text-success border-success-500/20' : 'bg-warning/10 text-warning border-warning/20'
+                        }`}>
+                          {facture.isAccounted ? 'Comptabilisé' : 'Brouillon'}
+                        </span>
+                        {facture.isAccounted && facture.paymentMethod !== 'CREDIT' && (
+                          <span className="inline-flex items-center gap-0.5 text-[8px] bg-primary/10 text-primary font-black uppercase tracking-wider px-2 py-0.5 rounded-lg border border-primary/20">
+                            {facture.type === 'VENTE' ? 'Encaissé auto' : 'Décaissé auto'}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-end">
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          onClick={() => { setSelectedFacture(facture); setIsFormOpen(false); }}
+                          className="p-1.5 hover:text-primary hover:bg-zinc-800 rounded-lg transition-colors text-zinc-500 flex items-center gap-0.5 cursor-pointer"
+                          title="Visualiser l'original / imprimer"
+                        >
+                          <Eye className="w-4.5 h-4.5" />
+                        </button>
+                        <button
+                          onClick={() => handleEditClick(facture)}
+                          className="p-1.5 hover:text-success hover:bg-zinc-800 rounded-lg transition-colors text-zinc-500 flex items-center gap-0.5 cursor-pointer"
+                          title="Modifier les données de la facture"
+                        >
+                          <Pencil className="w-4.5 h-4.5" />
+                        </button>
+                        {!facture.isAccounted && (
+                          <button
+                            onClick={() => handleComptabiliser(facture.id)}
+                            disabled={isProcessingComptabiliser === facture.id}
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                              isProcessingComptabiliser === facture.id 
+                                ? 'text-warning cursor-not-allowed opacity-60' 
+                                : 'text-warning hover:bg-zinc-800'
+                            }`}
+                            title="Comptabiliser automatiquement"
+                          >
+                            {isProcessingComptabiliser === facture.id ? (
+                              <svg className="animate-spin h-4.5 w-4.5 text-warning" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                              </svg>
+                            ) : (
+                              <CheckCircle className="w-4.5 h-4.5" />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleDelete(facture.id)}
+                          className="p-1.5 hover:text-danger hover:bg-zinc-800 rounded-lg transition-colors text-zinc-500 cursor-pointer"
+                          title="Supprimer la facture"
+                        >
+                          <Trash2 className="w-4.5 h-4.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={8} className="px-6 py-12 text-center text-zinc-500 font-bold">
+                    Aucune facture enregistrée dans cette catégorie.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {confirmState.isOpen && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+            <div className="p-6">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-warning/10 rounded-xl text-warning shrink-0 border border-warning/20">
+                  <AlertCircle className="w-6 h-6 animate-pulse" />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-black text-white uppercase tracking-wider">{confirmState.title}</h3>
+                  <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-zinc-950 px-6 py-4.5 flex justify-end gap-3 border-t border-zinc-850">
+              <button
+                type="button"
+                onClick={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                className="px-4.5 py-2.5 border border-zinc-800 bg-zinc-900 hover:bg-zinc-850 rounded-xl text-xs font-black uppercase tracking-wider text-zinc-300 hover:text-white cursor-pointer transition-all"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmState(prev => ({ ...prev, isOpen: false }));
+                  confirmState.onConfirm();
+                }}
+                className={`px-4.5 py-2.5 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg cursor-pointer transition-all ${confirmState.confirmBtnClass === 'bg-emerald-600 hover:bg-emerald-700' ? 'bg-success hover:bg-success/90 shadow-success/15' : 'bg-danger hover:bg-danger/90 shadow-danger/15'}`}
+              >
+                Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,303 @@
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+:root {
+  --background: #09090b;
+  --foreground: #fafafa;
+  
+  --zinc-50: #fafafa;
+  --zinc-100: #f4f4f5;
+  --zinc-200: #e4e4e7;
+  --zinc-300: #d4d4d8;
+  --zinc-350: #b8b8bc;
+  --zinc-400: #a1a1aa;
+  --zinc-450: #8b8b90;
+  --zinc-500: #71717a;
+  --zinc-600: #52525b;
+  --zinc-700: #3f3f46;
+  --zinc-750: #353538;
+  --zinc-800: #27272a;
+  --zinc-850: #202024;
+  --zinc-900: #18181b;
+  --zinc-950: #09090b;
+  
+  --content1: #18181b;
+  --content2: #27272a;
+  --content3: #3f3f46;
+  --content4: #52525b;
+}
+
+:root.light {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  
+  /* Swapped zinc values for high-contrast light mode */
+  --zinc-50: #020617;
+  --zinc-100: #09090b;
+  --zinc-200: #0f172a;
+  --zinc-300: #1e293b;
+  --zinc-350: #334155;
+  --zinc-400: #475569;
+  --zinc-450: #64748b;
+  --zinc-500: #64748b;
+  --zinc-600: #cbd5e1;
+  --zinc-700: #cbd5e1;
+  --zinc-750: #cbd5e1;
+  --zinc-800: #e2e8f0;
+  --zinc-850: #e2e8f0;
+  --zinc-900: #f1f5f9;
+  --zinc-950: #ffffff;
+  
+  --content1: #f1f5f9;
+  --content2: #cbd5e1;
+  --content3: #cbd5e1;
+  --content4: #94a3b8;
+}
+
+@theme {
+  --font-sans: "Lato", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* HeroUI Signature Colors and Tokens mapping to dynamic CSS variables */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  
+  --color-zinc-50: var(--zinc-50);
+  --color-zinc-100: var(--zinc-100);
+  --color-zinc-200: var(--zinc-200);
+  --color-zinc-300: var(--zinc-300);
+  --color-zinc-350: var(--zinc-350);
+  --color-zinc-400: var(--zinc-400);
+  --color-zinc-450: var(--zinc-450);
+  --color-zinc-500: var(--zinc-500);
+  --color-zinc-600: var(--zinc-600);
+  --color-zinc-700: var(--zinc-700);
+  --color-zinc-750: var(--zinc-750);
+  --color-zinc-800: var(--zinc-800);
+  --color-zinc-850: var(--zinc-850);
+  --color-zinc-900: var(--zinc-900);
+  --color-zinc-950: var(--zinc-950);
+  
+  --color-content1: var(--content1);
+  --color-content2: var(--content2);
+  --color-content3: var(--content3);
+  --color-content4: var(--content4);
+
+  --color-primary: #007A3D;
+  --color-primary-50: #eafbf0;
+  --color-primary-100: #cef6da;
+  --color-primary-200: #9dedb4;
+  --color-primary-300: #62df8a;
+  --color-primary-400: #29cc61;
+  --color-primary-500: #007A3D;
+  --color-primary-600: #006b35;
+  --color-primary-700: #00562b;
+  --color-primary-800: #003d1e;
+  --color-primary-900: #002512;
+
+  --color-success: #10b981;
+  --color-success-50: #e8faf0;
+  --color-success-100: #d1f7c4;
+  --color-success-200: #a2f1fc; /* adjusted */
+  --color-success-500: #10b981;
+
+  --color-warning: #f5a524;
+  --color-danger: #D21034;
+
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Light Mode Overrides for general high contrast headings & text */
+.light h1, .light h2:not(.text-white-keep), .light h3, .light h4, .light h5 {
+  color: var(--zinc-50) !important;
+}
+
+/* Intelligent text-white utility override in Light Mode to keep readability inside light cards, 
+   except inside colored primary containers or buttons */
+.light .text-white:not(.bg-primary *, .bg-success *, .bg-danger *, .bg-warning *, .bg-gradient-to-r *, button, button *, .bg-primary, .bg-emerald-500 *, .text-white-keep, .bg-success, .bg-danger, .bg-warning) {
+  color: var(--zinc-50) !important;
+}
+
+/* Ensure white elements inside primary gradient or primary background elements stay pure white */
+.light .bg-gradient-to-r h2,
+.light .bg-gradient-to-r p,
+.light .bg-gradient-to-r span,
+.light .bg-primary h2,
+.light .bg-primary p,
+.light .bg-primary span {
+  color: #ffffff !important;
+}
+
+/* Keep select option backgrounds legible in Light mode */
+.light select option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Enhance shadow depth in light mode */
+.light .shadow-md, .light .shadow-lg, .light .shadow-xl {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Table styling updates for light mode */
+.light thead th {
+  color: var(--zinc-450) !important;
+}
+
+
+/* --- Official High-Fidelity Printing Rules for G50 Form --- */
+@media print {
+
+
+  /* Hide unnecessary UI wrappers, drawer/sidebar navigation, headers, inputs, buttons, and decorative elements */
+  nav, 
+  aside, 
+  header, 
+  footer, 
+  .MuiDrawer-root, 
+  .MuiAppBar-root, 
+  .MuiToolbar-root, 
+  .MuiBackdrop-root,
+  .print\:hidden, 
+  button {
+    display: none !important;
+  }
+  input, select {
+    background: transparent !important;
+    border: none !important;
+    color: black !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    box-shadow: none !important;
+  
+  }
+
+  /* Reset all background colors, gradients, and shadows to enable clean ink-friendly printing on A4 paper */
+
+
+  /* Override explicit light-theme white text rules to ensure crisp contrast on print */
+  .light h1, .light h2, .light h3, .light h4, .light h5, .light span, .light div, .light td, .light p {
+    color: #000000 !important;
+  }
+
+  /* Ensure container takes 100% of printable space without margins, clipping, or offsets */
+  html, 
+  body, 
+  #root, 
+  main, 
+  [component="main"] {
+    background-color: #ffffff !important;
+    margin: 0 !important;
+  
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    position: static !important;
+    transform: none !important;
+  }
+
+  /* Eliminate sidebar offsets and custom desktop padding */
+  [component="main"], 
+  main {
+    margin: 0 !important;
+    padding: 0.5in !important; /* Perfect margins for A4 paper */
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Optimize layout blocks for print */
+  .print\:block {
+    display: block !important;
+  }
+
+  .print\:grid-cols-2 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* Ensure tables render correctly with visible borders in monochrome print */
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  th, td {
+    border: 1px solid #164e8c !important;
+    padding: 2px 4px !important; font-size: 8px !important; line-height: 1.1 !important;
+  }
+
+  /* Add signature block on print */
+  .print-signature {
+    display: block !important;
+    margin-top: 30px;
+    border-top: 1px dashed #a1a1aa;
+    padding-top: 15px;
+  }
+}
+
+
+/* Explicit export mode for dom-to-image-more to match print styles */
+.pdf-export-mode {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+.pdf-export-mode .print\:hidden,
+.pdf-export-mode button {
+  display: none !important;
+}
+.pdf-export-mode input,
+.pdf-export-mode select {
+  background: transparent !important;
+  border: none !important;
+  color: black !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  box-shadow: none !important;
+
+}
+.pdf-export-mode .border-zinc-800\/80, .pdf-export-mode .border-zinc-850\/60 {
+  border: none !important;
+}
+.pdf-export-mode .rounded-2xl {
+  border-radius: 0 !important;
+}
+.pdf-export-mode table {
+  border-collapse: collapse !important;
+  width: 100% !important;
+  border: 1px solid #000000 !important;
+}
+.pdf-export-mode th,
+.pdf-export-mode td {
+  border: 1px solid #000000 !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+}
+.pdf-export-mode thead, .pdf-export-mode th {
+  background-color: transparent !important;
+  color: #000000 !important;
+  font-weight: bold !important;
+}
+.pdf-export-mode .rounded-2xl, .pdf-export-mode .rounded-3xl {
+  border-radius: 0 !important;
+}
+.pdf-export-mode .border-zinc-800\/80 {
+  border: none !important;
+}
+.pdf-export-mode .overflow-hidden {
+  border: none !important;
+  border-radius: 0 !important;
+}
+.pdf-export-mode * {
+  color: #000000 !important;
+}
