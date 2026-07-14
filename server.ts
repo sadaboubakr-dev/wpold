@@ -69,7 +69,7 @@ import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURE
 import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types';
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
 
 app.use(express.json({ limit: '50mb' }));
@@ -550,15 +550,42 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB> {
   }
 }
 
+function initializeDBFromFile(): MultiCompanyDB {
+  try {
+    if (fs.existsSync(DB_FILE_PATH)) {
+      const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+      cachedDb = JSON.parse(raw);
+      console.log(`Loaded database state from ${DB_FILE_PATH}`);
+      return cachedDb!;
+    }
+  } catch (error) {
+    console.error('Error loading database from database.json:', error);
+  }
+  
+  const defState = createDefaultState();
+  cachedDb = defState;
+  saveStateToFile(defState);
+  return defState;
+}
+
+function saveStateToFile(state: MultiCompanyDB) {
+  try {
+    const raw = JSON.stringify(state, null, 2);
+    const tempPath = DB_FILE_PATH + '.tmp';
+    fs.writeFileSync(tempPath, raw, 'utf-8');
+    fs.renameSync(tempPath, DB_FILE_PATH);
+    console.log(`Successfully saved state to ${DB_FILE_PATH}`);
+  } catch (error) {
+    console.error('Error saving database to database.json:', error);
+  }
+}
+
 // Helper to read multi-company database with backwards compatibility / migration
 function readFullDB(): MultiCompanyDB {
   if (cachedDb) {
     return cachedDb;
   }
-  // If not yet loaded, return a quick default (it should have been loaded asynchronously during boot)
-  const defState = createDefaultState();
-  cachedDb = defState;
-  return defState;
+  return initializeDBFromFile();
 }
 
 // Debounce timer for async writing to prevent excessive I/O during rapid operations
@@ -579,9 +606,7 @@ function writeFullDB(state: MultiCompanyDB) {
   // Debounce the physical database flushes slightly (100ms) to coalesce rapid sequential edits
   writeTimeout = setTimeout(() => {
     writeTimeout = null;
-    saveStateToPostgres(state).catch(err => {
-      console.error('Failed to save state to PostgreSQL in background', err);
-    });
+    saveStateToFile(state);
   }, 100);
 }
 
@@ -2084,15 +2109,13 @@ async function startServer() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
     
-    // Warm up the database cache asynchronously in the background
-    console.log('Initializing database cache from PostgreSQL in the background...');
-    initializeDBFromPostgres()
-      .then(() => {
-        console.log('Database cache warmed up successfully from PostgreSQL.');
-      })
-      .catch((err) => {
-        console.error('Failed to initialize database from PostgreSQL:', err);
-      });
+    console.log('Initializing database cache from database.json...');
+    try {
+      initializeDBFromFile();
+      console.log('Database cache warmed up successfully from database.json.');
+    } catch (err) {
+      console.error('Failed to initialize database from database.json:', err);
+    }
   });
 }
 

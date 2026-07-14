@@ -1,9 +1,10 @@
 {
-    apiKey: "AIzaSyCaNgUoCXL0gp2Vb1e6ijoJjWVwHy5bCIY",
-    authDomain: "scfdz-6a876.firebaseapp.com",
-    projectId: "scfdz-6a876",
-    storageBucket: "scfdz-6a876.firebasestorage.app",
-    messagingSenderId: "129669217589",
-    appId: "1:129669217589:web:5795710b5726c69a14607c",
-    measurementId: "G-WYBCY2PY31"
-  };
+  "projectId": "effortless-constant-vgtt6",
+  "appId": "1:453358386052:web:dee382785199ed0551fbd1",
+  "apiKey": "AIzaSyDc_P0hnlgR3P3Prccnxf3TsNjp1wtw64w",
+  "authDomain": "effortless-constant-vgtt6.firebaseapp.com",
+  "storageBucket": "effortless-constant-vgtt6.firebasestorage.app",
+  "messagingSenderId": "453358386052",
+  "measurementId": "",
+  "oAuthClientId": "453358386052-jtbb6jrlcf09ql7vhcd4jf8gfdduet9v.apps.googleusercontent.com"
+}
