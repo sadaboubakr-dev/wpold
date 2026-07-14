@@ -954,7 +954,7 @@ app.use('/api', (req: any, res: any, next: any) => {
     
     if (userRole === 'ACCOUNTANT') {
       // Accountants cannot manage enterprise info, companies, reset, or backup imports
-      if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset' || req.path === '/db/import') {
+      if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset' || req.path === '/db/import' || req.path === '/db/import-json') {
         return res.status(400).json({ error: 'Action réservée aux administrateurs.' });
       }
       return next();
@@ -1058,6 +1058,29 @@ app.post('/api/db/import', upload.single('file'), (req: any, res) => {
     res.json({ success: true, message: 'La base de données a été restaurée avec succès.' });
   } catch (error: any) {
     console.error('Erreur lors de l\'import de la sauvegarde:', error);
+    res.status(500).json({ error: 'Échec de la restauration de la sauvegarde : ' + error.message });
+  }
+});
+
+app.post('/api/db/import-json', (req: any, res) => {
+  try {
+    const { backupData } = req.body;
+    if (!backupData) {
+      return res.status(400).json({ error: 'Données de sauvegarde manquantes.' });
+    }
+
+    // Basic structure validation
+    if (typeof backupData !== 'object') {
+      return res.status(400).json({ error: 'Format de fichier de sauvegarde invalide (non-objet).' });
+    }
+    if (!backupData.companies || typeof backupData.companies !== 'object' || !backupData.users || !Array.isArray(backupData.users)) {
+      return res.status(400).json({ error: 'Fichier de sauvegarde invalide : structure manquante (entreprises ou utilisateurs).' });
+    }
+
+    writeFullDB(backupData);
+    res.json({ success: true, message: 'La base de données a été restaurée avec succès.' });
+  } catch (error: any) {
+    console.error('Erreur lors de la restauration JSON:', error);
     res.status(500).json({ error: 'Échec de la restauration de la sauvegarde : ' + error.message });
   }
 });

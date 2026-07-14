@@ -1,21 +1,12 @@
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyCDUXf-v0AXPML9iDRdoiX-eTpWZmRgtgo",
-  authDomain: "sedscf-13a4c.firebaseapp.com",
-  projectId: "sedscf-13a4c",
-  storageBucket: "sedscf-13a4c.firebasestorage.app",
-  messagingSenderId: "719803767545",
-  appId: "1:719803767545:web:c4eb686371e7ebfaf5e028",
-  measurementId: "G-N3RRCXPLCY"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+{
+  "projectId": "effortless-constant-vgtt6",
+  "appId": "1:453358386052:web:dee382785199ed0551fbd1",
+  "apiKey": "AIzaSyDc_P0hnlgR3P3Prccnxf3TsNjp1wtw64w",
+  "authDomain": "effortless-constant-vgtt6.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-comptabilitscfal-e09bddc0-adea-4b49-8187-59ec2eef149d",
+  "storageBucket": "effortless-constant-vgtt6.firebasestorage.app",
+  "messagingSenderId": "453358386052",
+  "measurementId": "",
+  "oAuthClientId": "453358386052-jtbb6jrlcf09ql7vhcd4jf8gfdduet9v.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
+}

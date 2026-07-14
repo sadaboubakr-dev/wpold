@@ -4,11 +4,12 @@
  */
 
 import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDairaId } from 'algeria-locations';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { EnterpriseInfo } from '../types';
-import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload } from 'lucide-react';
+import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { googleSignIn } from '../utils/firebaseAuth';
+import { googleSignIn, db } from '../utils/firebaseAuth';
+import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
 
 interface SettingsProps {
   enterprise: EnterpriseInfo;
@@ -62,6 +63,155 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
     message: '',
     onConfirm: () => {},
   });
+
+  // Cloud Backup State
+  const [isCloudExporting, setIsCloudExporting] = useState(false);
+  const [isCloudImporting, setIsCloudImporting] = useState(false);
+  const [isCloudLoading, setIsCloudLoading] = useState(false);
+  const [cloudBackups, setCloudBackups] = useState<any[]>([]);
+
+  const loadCloudBackups = React.useCallback(async () => {
+    setIsCloudLoading(true);
+    try {
+      const q = query(collection(db, 'backups'), orderBy('timestamp', 'desc'));
+      const querySnapshot = await getDocs(q);
+      const backupsList: any[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        backupsList.push({
+          id: doc.id,
+          filename: data.filename,
+          timestamp: data.timestamp,
+          size: data.size,
+          createdBy: data.createdBy
+        });
+      });
+      setCloudBackups(backupsList);
+    } catch (err) {
+      console.error("Erreur lors du chargement des sauvegardes Cloud:", err);
+    } finally {
+      setIsCloudLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      loadCloudBackups();
+    }
+  }, [user, loadCloudBackups]);
+
+  const handleCreateCloudBackup = async () => {
+    setIsCloudExporting(true);
+    setErrorMsg('');
+    setSaveSuccess(false);
+    try {
+      // 1. Get the current database export
+      const res = await fetch('/api/db/export', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!res.ok) throw new Error('Impossible de récupérer la base de données actuelle.');
+      const backupObj = await res.json();
+      const backupString = JSON.stringify(backupObj);
+
+      // 2. Upload to Firestore
+      const backupDoc = {
+        filename: `scf_sauvegarde_${enterprise.nom.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${new Date().toISOString().slice(0, 10)}.json`,
+        timestamp: new Date().toISOString(),
+        size: backupString.length,
+        data: backupString,
+        createdBy: user?.email || 'Admin'
+      };
+
+      await addDoc(collection(db, 'backups'), backupDoc);
+      
+      setSaveSuccess(true);
+      await loadCloudBackups();
+    } catch (err: any) {
+      console.error(err);
+      setErrorMsg(err.message || "Erreur lors de la création de la sauvegarde Cloud.");
+    } finally {
+      setIsCloudExporting(false);
+    }
+  };
+
+  const handleRestoreCloudBackup = async (backupId: string, filename: string) => {
+    setConfirmState({
+      isOpen: true,
+      title: 'Restaurer une sauvegarde Cloud',
+      message: `Êtes-vous sûr de vouloir restaurer la base de données à partir de la sauvegarde Cloud "${filename}" ? Toutes les données actuelles de toutes les sociétés et utilisateurs seront écrasées. Cette action est irréversible.`,
+      onConfirm: async () => {
+        setConfirmState(prev => ({ ...prev, isOpen: false }));
+        setIsCloudImporting(true);
+        setErrorMsg('');
+        setSaveSuccess(false);
+
+        try {
+          // 1. Fetch document from firestore to get the data field
+          const q = query(collection(db, 'backups'));
+          const querySnapshot = await getDocs(q);
+          let backupString = '';
+          querySnapshot.forEach((doc) => {
+            if (doc.id === backupId) {
+              backupString = doc.data().data;
+            }
+          });
+
+          if (!backupString) {
+            throw new Error('Fichier de sauvegarde introuvable dans le Cloud.');
+          }
+
+          const parsedObj = JSON.parse(backupString);
+
+          const res = await fetch('/api/db/import-json', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ backupData: parsedObj })
+          });
+          const data = await res.json();
+          if (data.success) {
+            setSaveSuccess(true);
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+          } else {
+            setErrorMsg(data.error || 'Erreur lors de la restauration.');
+          }
+        } catch (err: any) {
+          console.error(err);
+          setErrorMsg(err.message || 'Erreur lors de la restauration de la sauvegarde Cloud.');
+        } finally {
+          setIsCloudImporting(false);
+        }
+      }
+    });
+  };
+
+  const handleDeleteCloudBackup = async (backupId: string, filename: string) => {
+    setConfirmState({
+      isOpen: true,
+      title: 'Supprimer une sauvegarde Cloud',
+      message: `Êtes-vous sûr de vouloir supprimer définitivement la sauvegarde Cloud "${filename}" ? Cette action est irréversible.`,
+      onConfirm: async () => {
+        setConfirmState(prev => ({ ...prev, isOpen: false }));
+        setErrorMsg('');
+        setSaveSuccess(false);
+
+        try {
+          await deleteDoc(doc(db, 'backups', backupId));
+          setSaveSuccess(true);
+          await loadCloudBackups();
+        } catch (err: any) {
+          console.error(err);
+          setErrorMsg("Erreur lors de la suppression de la sauvegarde Cloud.");
+        }
+      }
+    });
+  };
 
   const handleLinkGoogle = async () => {
     setIsLinking(true);
@@ -752,6 +902,117 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           </div>
         </div>
       </div>
+
+      {/* Sauvegarde Cloud (Firebase Firestore) Card */}
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
+          <CloudLightning className="w-5 h-5 text-primary" />
+          <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+            Sauvegarde Cloud (Firebase Firestore)
+          </h3>
+        </div>
+
+        <p className="text-xs text-zinc-400 font-medium leading-relaxed">
+          Sécurisez vos données en créant des instantanés directement dans votre base de données cloud Firebase Firestore. Tous les administrateurs peuvent consulter, restaurer ou supprimer ces points de restauration à tout moment.
+        </p>
+
+        <div className="flex flex-col gap-4">
+          {/* Action button */}
+          <div className="flex items-center justify-between p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60">
+            <div className="space-y-0.5">
+              <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                <CloudUpload className="w-4 h-4 text-primary" />
+                Créer un Instantané Cloud
+              </h4>
+              <p className="text-[11px] text-zinc-500 font-medium">
+                Enregistre l'état actuel de toutes les entreprises et écritures dans Firestore.
+              </p>
+            </div>
+            {user?.role === 'ADMIN' ? (
+              <button
+                type="button"
+                disabled={isCloudExporting}
+                onClick={handleCreateCloudBackup}
+                className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-lg shadow-primary/10 transition-all cursor-pointer disabled:opacity-50"
+              >
+                <CloudUpload className="w-4 h-4" />
+                {isCloudExporting ? 'Sauvegarde...' : 'Sauvegarder dans le Cloud'}
+              </button>
+            ) : (
+              <div className="px-4 py-2.5 bg-zinc-900/60 text-zinc-500 text-[10px] font-black uppercase tracking-wider rounded-xl border border-zinc-850 select-none flex items-center gap-1.5">
+                <Lock className="w-4 h-4" />
+                Admin uniquement
+              </div>
+            )}
+          </div>
+
+          {/* List of Backups */}
+          <div className="space-y-3">
+            <h4 className="text-[10px] font-black text-zinc-400 uppercase tracking-wider">
+              Points de restauration disponibles ({cloudBackups.length})
+            </h4>
+
+            {isCloudLoading ? (
+              <div className="flex items-center justify-center py-6 text-xs text-zinc-500 gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin text-primary" />
+                Chargement des sauvegardes Cloud...
+              </div>
+            ) : cloudBackups.length === 0 ? (
+              <div className="text-center py-8 bg-zinc-950/20 border border-dashed border-zinc-850 rounded-2xl text-[11px] text-zinc-500 font-medium">
+                Aucun point de restauration trouvé dans Firebase Firestore.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {cloudBackups.map((bk) => (
+                  <div key={bk.id} className="p-3 bg-zinc-950/40 rounded-xl border border-zinc-850/40 flex items-center justify-between gap-3 text-xs">
+                    <div className="space-y-1 min-w-0">
+                      <div className="font-semibold text-zinc-200 truncate" title={bk.filename}>
+                        {bk.filename}
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-zinc-500 font-medium">
+                        <span>Créé le : {new Date(bk.timestamp).toLocaleString('fr-FR')}</span>
+                        <span>•</span>
+                        <span>Taille : {(bk.size / 1024).toFixed(1)} KB</span>
+                        <span>•</span>
+                        <span>Par : {bk.createdBy}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {user?.role === 'ADMIN' ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isCloudImporting}
+                            onClick={() => handleRestoreCloudBackup(bk.id, bk.filename)}
+                            className="p-2 bg-zinc-800 hover:bg-zinc-750 text-zinc-200 hover:text-white rounded-lg transition-all cursor-pointer"
+                            title="Restaurer cet instantané"
+                          >
+                            <CloudDownload className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCloudBackup(bk.id, bk.filename)}
+                            className="p-2 bg-zinc-900 hover:bg-danger/10 text-zinc-500 hover:text-danger rounded-lg transition-all cursor-pointer border border-transparent hover:border-danger/20"
+                            title="Supprimer définitivement"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      ) : (
+                        <div className="text-[10px] text-zinc-500 bg-zinc-900/40 px-2.5 py-1 rounded-md border border-zinc-850">
+                          Lecture seule
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
 
       {/* Confirmation Modal */}
       {confirmState.isOpen && (

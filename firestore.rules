@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global helper: check if user is authenticated
+    function isAuth() {
+      return request.auth != null;
+    }
+    
+    // Global helper: check if document ID is valid (ID poisoning protection)
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    // Check if the current user has ADMIN role
+    function isAdmin() {
+      return isAuth() && 
+        (request.auth.token.role == 'ADMIN' || 
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'));
+    }
+
+    // Helper to validate a user profile document
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'name', 'role']) &&
+             data.email is string && data.email.size() <= 256 &&
+             data.name is string && data.name.size() <= 256 &&
+             data.role is string && (data.role == 'ADMIN' || data.role == 'ACCOUNTANT' || data.role == 'VIEWER');
+    }
+
+    // Helper to validate a backup document
+    function isValidBackup(data) {
+      return data.keys().hasAll(['filename', 'timestamp', 'data', 'createdBy']) &&
+             data.filename is string && data.filename.size() <= 256 &&
+             data.timestamp is string &&
+             data.data is string && data.data.size() <= 10485760 &&
+             data.createdBy is string;
+    }
+
+    // Users Collection rules
+    match /users/{userId} {
+      allow read: if isAuth() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isAuth() && (request.auth.uid == userId || isAdmin()) && isValidId(userId) && isValidUser(request.resource.data);
+      allow delete: if isAuth() && isAdmin() && isValidId(userId);
+    }
+
+    // Backups Collection rules - admin only
+    match /backups/{backupId} {
+      allow read: if isAuth() && isAdmin();
+      allow create, update: if isAuth() && isAdmin() && isValidId(backupId) && isValidBackup(request.resource.data);
+      allow delete: if isAuth() && isAdmin() && isValidId(backupId);
+    }
+  }
+}
