@@ -69,7 +69,7 @@ import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURE
 import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types';
 
 const app = express();
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
 
 app.use(express.json({ limit: '50mb' }));
@@ -550,42 +550,15 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB> {
   }
 }
 
-function initializeDBFromFile(): MultiCompanyDB {
-  try {
-    if (fs.existsSync(DB_FILE_PATH)) {
-      const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
-      cachedDb = JSON.parse(raw);
-      console.log(`Loaded database state from ${DB_FILE_PATH}`);
-      return cachedDb!;
-    }
-  } catch (error) {
-    console.error('Error loading database from database.json:', error);
-  }
-  
-  const defState = createDefaultState();
-  cachedDb = defState;
-  saveStateToFile(defState);
-  return defState;
-}
-
-function saveStateToFile(state: MultiCompanyDB) {
-  try {
-    const raw = JSON.stringify(state, null, 2);
-    const tempPath = DB_FILE_PATH + '.tmp';
-    fs.writeFileSync(tempPath, raw, 'utf-8');
-    fs.renameSync(tempPath, DB_FILE_PATH);
-    console.log(`Successfully saved state to ${DB_FILE_PATH}`);
-  } catch (error) {
-    console.error('Error saving database to database.json:', error);
-  }
-}
-
 // Helper to read multi-company database with backwards compatibility / migration
 function readFullDB(): MultiCompanyDB {
   if (cachedDb) {
     return cachedDb;
   }
-  return initializeDBFromFile();
+  // If not yet loaded, return a quick default (it should have been loaded asynchronously during boot)
+  const defState = createDefaultState();
+  cachedDb = defState;
+  return defState;
 }
 
 // Debounce timer for async writing to prevent excessive I/O during rapid operations
@@ -606,7 +579,9 @@ function writeFullDB(state: MultiCompanyDB) {
   // Debounce the physical database flushes slightly (100ms) to coalesce rapid sequential edits
   writeTimeout = setTimeout(() => {
     writeTimeout = null;
-    saveStateToFile(state);
+    saveStateToPostgres(state).catch(err => {
+      console.error('Failed to save state to PostgreSQL in background', err);
+    });
   }, 100);
 }
 
@@ -978,8 +953,8 @@ app.use('/api', (req: any, res: any, next: any) => {
     if (userRole === 'ADMIN') return next(); // Admin can do everything
     
     if (userRole === 'ACCOUNTANT') {
-      // Accountants cannot manage enterprise info, companies, or reset
-      if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset') {
+      // Accountants cannot manage enterprise info, companies, reset, or backup imports
+      if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset' || req.path === '/db/import') {
         return res.status(400).json({ error: 'Action réservée aux administrateurs.' });
       }
       return next();
@@ -1049,6 +1024,42 @@ app.get('/api/db', (req: any, res) => {
       exercice: c.enterprise.exercice
     }))
   });
+});
+
+app.get('/api/db/export', (req: any, res) => {
+  try {
+    const fullDb = readFullDB();
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename=scf_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`);
+    res.json(fullDb);
+  } catch (error: any) {
+    console.error('Erreur lors de l\'export de la sauvegarde:', error);
+    res.status(500).json({ error: 'Erreur lors de l\'export de la base de données.' });
+  }
+});
+
+app.post('/api/db/import', upload.single('file'), (req: any, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Aucun fichier fourni.' });
+    }
+    const rawData = req.file.buffer.toString('utf-8');
+    const importedDb = JSON.parse(rawData);
+
+    // Basic structure validation
+    if (!importedDb || typeof importedDb !== 'object') {
+      return res.status(400).json({ error: 'Format de fichier de sauvegarde invalide (non-objet).' });
+    }
+    if (!importedDb.companies || typeof importedDb.companies !== 'object' || !importedDb.users || !Array.isArray(importedDb.users)) {
+      return res.status(400).json({ error: 'Fichier de sauvegarde invalide : structure manquante (entreprises ou utilisateurs).' });
+    }
+
+    writeFullDB(importedDb);
+    res.json({ success: true, message: 'La base de données a été restaurée avec succès.' });
+  } catch (error: any) {
+    console.error('Erreur lors de l\'import de la sauvegarde:', error);
+    res.status(500).json({ error: 'Échec de la restauration de la sauvegarde : ' + error.message });
+  }
 });
 
 // Update Enterprise Info (Per-Company)
@@ -2088,6 +2099,14 @@ app.use('/api', (err: any, req: any, res: any, next: any) => {
 
 
 async function startServer() {
+  console.log('Initializing database cache from PostgreSQL...');
+  try {
+    await initializeDBFromPostgres();
+    console.log('Database cache warmed up successfully from PostgreSQL.');
+  } catch (err) {
+    console.error('Failed to initialize database from PostgreSQL:', err);
+  }
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -2108,18 +2127,10 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
-    
-    console.log('Initializing database cache from database.json...');
-    try {
-      initializeDBFromFile();
-      console.log('Database cache warmed up successfully from database.json.');
-    } catch (err) {
-      console.error('Failed to initialize database from database.json:', err);
-    }
   });
 }
 
-if (process.env.NETLIFY !== "true" && process.env.VERCEL !== "1") {
+if (process.env.NETLIFY !== "true") {
   startServer();
 }
 export default app;

@@ -6,7 +6,7 @@
 import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDairaId } from 'algeria-locations';
 import React, { useState } from 'react';
 import { EnterpriseInfo } from '../types';
-import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2 } from 'lucide-react';
+import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { googleSignIn } from '../utils/firebaseAuth';
 
@@ -46,6 +46,9 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   // Confirmation dialog state
   const [confirmState, setConfirmState] = useState<{
@@ -208,6 +211,79 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         } catch (e) {
           console.error(e);
           window.location.reload();
+        }
+      }
+    });
+  };
+
+  const handleExportBackup = async () => {
+    setIsExporting(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/db/export', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!res.ok) throw new Error('Échec du téléchargement de la sauvegarde.');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scf_sauvegarde_${enterprise.nom.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      console.error(err);
+      setErrorMsg(err.message || "Erreur lors de l'exportation de la sauvegarde.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setConfirmState({
+      isOpen: true,
+      title: 'Restaurer une sauvegarde',
+      message: `Êtes-vous sûr de vouloir restaurer la base de données à partir du fichier "${file.name}" ? Toutes les données actuelles de toutes les sociétés et tous les utilisateurs seront écrasés. Cette action est irréversible.`,
+      onConfirm: async () => {
+        setConfirmState(prev => ({ ...prev, isOpen: false }));
+        setIsImporting(true);
+        setErrorMsg('');
+        setSaveSuccess(false);
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+          const res = await fetch('/api/db/import', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`
+            },
+            body: formData
+          });
+          const data = await res.json();
+          if (data.success) {
+            setSaveSuccess(true);
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+          } else {
+            setErrorMsg(data.error || 'Erreur lors de la restauration de la sauvegarde.');
+          }
+        } catch (err: any) {
+          console.error(err);
+          setErrorMsg('Erreur réseau lors de la restauration de la sauvegarde.');
+        } finally {
+          setIsImporting(false);
+          // Reset file input value
+          e.target.value = '';
         }
       }
     });
@@ -603,6 +679,75 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 </svg>
                 {isLinking ? 'Liaison...' : 'Associer mon compte Google'}
               </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Sauvegarde & Restauration Card */}
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
+          <Database className="w-5 h-5 text-primary" />
+          <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+            Sauvegarde & Restauration de la Base de Données
+          </h3>
+        </div>
+
+        <p className="text-xs text-zinc-400 font-medium leading-relaxed">
+          Exportez l'intégralité de vos sociétés, écritures comptables, factures, comptes et utilisateurs dans un fichier JSON sécurisé pour archivage. Vous pouvez à tout moment restaurer ce fichier pour retrouver vos données à l'état exact de la sauvegarde.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Export card */}
+          <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-3">
+            <div className="space-y-1">
+              <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Download className="w-4 h-4 text-emerald-500" />
+                Exporter une Sauvegarde
+              </h4>
+              <p className="text-[11px] text-zinc-500 font-medium">
+                Générez et téléchargez un fichier de sauvegarde contenant l'intégralité des données de l'application.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={handleExportBackup}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-lg shadow-emerald-500/10 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              {isExporting ? 'Génération...' : 'Télécharger la Sauvegarde'}
+            </button>
+          </div>
+
+          {/* Import card */}
+          <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-3">
+            <div className="space-y-1">
+              <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Upload className="w-4 h-4 text-primary" />
+                Restaurer une Sauvegarde (Admin)
+              </h4>
+              <p className="text-[11px] text-zinc-500 font-medium">
+                Sélectionnez un fichier de sauvegarde JSON pour écraser la base de données actuelle et restaurer son état.
+              </p>
+            </div>
+            {user?.role === 'ADMIN' ? (
+              <label className="relative inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-zinc-800 hover:bg-zinc-750 border border-zinc-700 text-zinc-200 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer disabled:opacity-50 text-center">
+                <Upload className="w-4 h-4" />
+                {isImporting ? 'Restauration...' : 'Sélectionner & Restaurer'}
+                <input
+                  type="file"
+                  accept=".json"
+                  disabled={isImporting}
+                  onChange={handleImportBackup}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div className="px-4 py-2.5 bg-zinc-900/60 text-zinc-500 text-[10px] font-black uppercase tracking-wider rounded-xl border border-zinc-850 text-center select-none flex items-center justify-center gap-2">
+                <Lock className="w-4 h-4" />
+                Réservé aux Administrateurs
+              </div>
             )}
           </div>
         </div>
