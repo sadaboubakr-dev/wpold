@@ -69,7 +69,7 @@ import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURE
 import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types';
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
 
 app.use(express.json({ limit: '50mb' }));
