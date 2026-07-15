@@ -74,6 +74,74 @@ const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-
 
 app.use(express.json({ limit: '50mb' }));
 
+let pendingWrites: Promise<any>[] = [];
+let isDBInitialized = false;
+let dbInitializationPromise: Promise<MultiCompanyDB> | null = null;
+
+async function ensureDBInitialized() {
+  if (isDBInitialized && cachedDb) {
+    return cachedDb;
+  }
+  if (!dbInitializationPromise) {
+    dbInitializationPromise = initializeDBFromPostgres().then((db) => {
+      isDBInitialized = true;
+      return db;
+    });
+  }
+  return dbInitializationPromise;
+}
+
+// 1. Lazy DB Warmup Middleware
+app.use(async (req: any, res: any, next: any) => {
+  try {
+    await ensureDBInitialized();
+    next();
+  } catch (err) {
+    console.error('Failed to ensure DB is initialized:', err);
+    next();
+  }
+});
+
+// 2. Serverless Write-Awaiter Middleware
+app.use((req: any, res: any, next: any) => {
+  const originalJson = res.json;
+  const originalSend = res.send;
+
+  res.json = function (body: any) {
+    if (pendingWrites.length > 0) {
+      const currentWrites = [...pendingWrites];
+      pendingWrites = [];
+      Promise.all(currentWrites).then(() => {
+        originalJson.call(res, body);
+      }).catch((err) => {
+        console.error('Error awaiting pending database writes:', err);
+        originalJson.call(res, body);
+      });
+    } else {
+      originalJson.call(res, body);
+    }
+    return res;
+  };
+
+  res.send = function (body: any) {
+    if (pendingWrites.length > 0) {
+      const currentWrites = [...pendingWrites];
+      pendingWrites = [];
+      Promise.all(currentWrites).then(() => {
+        originalSend.call(res, body);
+      }).catch((err) => {
+        console.error('Error awaiting pending database writes:', err);
+        originalSend.call(res, body);
+      });
+    } else {
+      originalSend.call(res, body);
+    }
+    return res;
+  };
+
+  next();
+});
+
 const isESM = typeof require === 'undefined';
 const isProduction = process.env.NODE_ENV === 'production' || !isESM;
 if (isProduction) {
@@ -572,17 +640,24 @@ function writeFullDB(state: MultiCompanyDB) {
   // Broadcast update to all connected SSE clients
   broadcastDbUpdate(state);
 
-  if (writeTimeout) {
-    clearTimeout(writeTimeout);
-  }
-
-  // Debounce the physical database flushes slightly (100ms) to coalesce rapid sequential edits
-  writeTimeout = setTimeout(() => {
-    writeTimeout = null;
-    saveStateToPostgres(state).catch(err => {
-      console.error('Failed to save state to PostgreSQL in background', err);
+  if (process.env.NETLIFY === "true") {
+    const p = saveStateToPostgres(state).catch(err => {
+      console.error('Failed to save state to PostgreSQL on Netlify:', err);
     });
-  }, 100);
+    pendingWrites.push(p);
+  } else {
+    if (writeTimeout) {
+      clearTimeout(writeTimeout);
+    }
+
+    // Debounce the physical database flushes slightly (100ms) to coalesce rapid sequential edits
+    writeTimeout = setTimeout(() => {
+      writeTimeout = null;
+      saveStateToPostgres(state).catch(err => {
+        console.error('Failed to save state to PostgreSQL in background', err);
+      });
+    }, 100);
+  }
 }
 
 // Ensure database file is initialized at startup
