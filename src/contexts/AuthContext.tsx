@@ -18,6 +18,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (token) {
+      if (token === 'demo-token-12345') {
+        setUser({
+          id: 'demo-admin',
+          name: 'Utilisateur Démo',
+          email: 'demo@accounting.local',
+          passwordHash: '',
+          role: 'ADMIN',
+          createdAt: new Date().toISOString()
+        });
+        setIsLoading(false);
+        return;
+      }
       fetch('/api/auth/me', {
         headers: { 'Authorization': `Bearer ${token}` }
       })

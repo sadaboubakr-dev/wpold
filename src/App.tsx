@@ -105,6 +105,7 @@ import Tiers from './components/Tiers';
 import InstallPWA from './components/InstallPWA';
 import { useI18n } from './i18n';
 import { useAuth } from './contexts/AuthContext';
+import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './defaultData';
 
 // Emotion / RTL Imports
 import { CacheProvider } from '@emotion/react';
@@ -264,10 +265,260 @@ const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
     },
   });
 
+interface DemoDB {
+  activeCompanyId: string;
+  users: any[];
+  companies: {
+    [id: string]: {
+      id: string;
+      enterprise: any;
+      comptes: any[];
+      ecritures: any[];
+      factures: any[];
+    };
+  };
+}
+
+const getDemoDB = (): DemoDB => {
+  const stored = localStorage.getItem('accounting_demo_db');
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch (e) {
+      console.error('Error parsing demo DB', e);
+    }
+  }
+  const initial: DemoDB = {
+    activeCompanyId: 'default',
+    users: [{
+      id: 'demo-admin',
+      name: 'Utilisateur Démo',
+      email: 'demo@accounting.local',
+      role: 'ADMIN',
+      createdAt: new Date().toISOString()
+    }],
+    companies: {
+      default: {
+        id: 'default',
+        enterprise: DEFAULT_ENTERPRISE,
+        comptes: DEFAULT_COMPTES,
+        ecritures: DEFAULT_ECRITURES,
+        factures: DEFAULT_FACTURES
+      }
+    }
+  };
+  localStorage.setItem('accounting_demo_db', JSON.stringify(initial));
+  return initial;
+};
+
+const saveDemoDB = (db: DemoDB) => {
+  localStorage.setItem('accounting_demo_db', JSON.stringify(db));
+};
+
+const handleDemoRequest = async (urlStr: string, init?: RequestInit): Promise<Response> => {
+  const method = init?.method?.toUpperCase() || 'GET';
+  const db = getDemoDB();
+  const activeCompany = db.companies[db.activeCompanyId] || Object.values(db.companies)[0];
+  
+  let body: any = {};
+  if (init?.body) {
+    try {
+      if (typeof init.body === 'string') {
+        body = JSON.parse(init.body);
+      }
+    } catch (e) {}
+  }
+
+  let responseData: any = null;
+  let status = 200;
+
+  if (urlStr.includes('/api/auth/me')) {
+    responseData = {
+      success: true,
+      user: {
+        id: 'demo-admin',
+        name: 'Utilisateur Démo',
+        email: 'demo@accounting.local',
+        role: 'ADMIN',
+        createdAt: new Date().toISOString()
+      }
+    };
+  } else if (urlStr.includes('/api/db')) {
+    responseData = {
+      comptes: activeCompany.comptes,
+      enterprise: activeCompany.enterprise,
+      factures: activeCompany.factures,
+      ecritures: activeCompany.ecritures,
+      activeCompanyId: db.activeCompanyId,
+      companiesList: Object.values(db.companies).map(c => ({
+        id: c.id,
+        nom: c.enterprise.nom,
+        nif: c.enterprise.nif,
+        regime: c.enterprise.regime,
+        exercice: c.enterprise.exercice
+      }))
+    };
+  } else if (urlStr.includes('/api/enterprise')) {
+    if (method === 'POST') {
+      activeCompany.enterprise = { ...activeCompany.enterprise, ...body };
+      saveDemoDB(db);
+    }
+    responseData = activeCompany.enterprise;
+  } else if (urlStr.includes('/api/comptes')) {
+    const parts = urlStr.split('/');
+    const lastPart = parts[parts.length - 1];
+    const isSingleCompte = lastPart !== 'comptes' && lastPart !== '';
+    
+    if (isSingleCompte) {
+      const numero = lastPart.split('?')[0];
+      if (method === 'DELETE') {
+        activeCompany.comptes = activeCompany.comptes.filter(c => c.numero !== numero);
+        saveDemoDB(db);
+        responseData = { success: true };
+      } else if (method === 'PUT') {
+        activeCompany.comptes = activeCompany.comptes.map(c => c.numero === numero ? { ...c, ...body } : c);
+        saveDemoDB(db);
+        responseData = { success: true, compte: body };
+      } else {
+        responseData = activeCompany.comptes.find(c => c.numero === numero) || null;
+      }
+    } else {
+      if (method === 'POST') {
+        const exist = activeCompany.comptes.some(c => c.numero === body.numero);
+        if (exist) {
+          status = 400;
+          responseData = { error: 'Compte existant.' };
+        } else {
+          activeCompany.comptes.push(body);
+          saveDemoDB(db);
+          responseData = { success: true, compte: body };
+        }
+      } else {
+        responseData = activeCompany.comptes;
+      }
+    }
+  } else if (urlStr.includes('/api/ecritures')) {
+    const parts = urlStr.split('/');
+    const lastPart = parts[parts.length - 1];
+    const isSingleEcriture = lastPart !== 'ecritures' && lastPart !== '';
+    
+    if (isSingleEcriture) {
+      const id = lastPart.split('?')[0];
+      if (method === 'DELETE') {
+        activeCompany.ecritures = activeCompany.ecritures.filter(e => e.id !== id);
+        saveDemoDB(db);
+        responseData = { success: true };
+      } else if (method === 'PUT') {
+        activeCompany.ecritures = activeCompany.ecritures.map(e => e.id === id ? { ...e, ...body } : e);
+        saveDemoDB(db);
+        responseData = { success: true, ecriture: body };
+      } else {
+        responseData = activeCompany.ecritures.find(e => e.id === id) || null;
+      }
+    } else {
+      if (method === 'POST') {
+        const newEcriture = { ...body, id: body.id || Math.random().toString(36).substr(2, 9) };
+        activeCompany.ecritures.push(newEcriture);
+        saveDemoDB(db);
+        responseData = { success: true, ecriture: newEcriture };
+      } else {
+        responseData = activeCompany.ecritures;
+      }
+    }
+  } else if (urlStr.includes('/api/factures')) {
+    const parts = urlStr.split('/');
+    const lastPart = parts[parts.length - 1];
+    
+    if (urlStr.includes('/comptabiliser')) {
+      const id = parts[parts.indexOf('factures') + 1];
+      const facture = activeCompany.factures.find(f => f.id === id);
+      if (facture) {
+        facture.comptabilisee = true;
+        saveDemoDB(db);
+        responseData = { success: true, facture };
+      } else {
+        status = 404;
+        responseData = { error: 'Facture non trouvée' };
+      }
+    } else {
+      const isSingleFacture = lastPart !== 'factures' && lastPart !== '';
+      if (isSingleFacture) {
+        const id = lastPart.split('?')[0];
+        if (method === 'DELETE') {
+          activeCompany.factures = activeCompany.factures.filter(f => f.id !== id);
+          saveDemoDB(db);
+          responseData = { success: true };
+        } else if (method === 'PUT') {
+          activeCompany.factures = activeCompany.factures.map(f => f.id === id ? { ...f, ...body } : f);
+          saveDemoDB(db);
+          responseData = { success: true, facture: body };
+        } else {
+          responseData = activeCompany.factures.find(f => f.id === id) || null;
+        }
+      } else {
+        if (method === 'POST') {
+          const newFacture = { ...body, id: body.id || Math.random().toString(36).substr(2, 9) };
+          activeCompany.factures.push(newFacture);
+          saveDemoDB(db);
+          responseData = { success: true, facture: newFacture };
+        } else {
+          responseData = activeCompany.factures;
+        }
+      }
+    }
+  } else if (urlStr.includes('/api/companies/select')) {
+    db.activeCompanyId = body.companyId;
+    saveDemoDB(db);
+    responseData = { success: true };
+  } else if (urlStr.includes('/api/companies')) {
+    if (method === 'POST') {
+      const newId = body.id || Math.random().toString(36).substr(2, 9);
+      db.companies[newId] = {
+        id: newId,
+        enterprise: {
+          nom: body.nom,
+          nif: body.nif || '',
+          regime: body.regime || 'REEL',
+          exercice: body.exercice || new Date().getFullYear().toString(),
+          adresse: '',
+          nis: '',
+          rc: '',
+          ai: '',
+          telephone: '',
+          email: ''
+        },
+        comptes: DEFAULT_COMPTES,
+        ecritures: [],
+        factures: []
+      };
+      db.activeCompanyId = newId;
+      saveDemoDB(db);
+      responseData = { success: true, companyId: newId };
+    } else {
+      responseData = Object.values(db.companies);
+    }
+  } else if (urlStr.includes('/api/reset')) {
+    localStorage.removeItem('accounting_demo_db');
+    responseData = { success: true };
+  } else {
+    responseData = { success: true };
+  }
+
+  return new Response(JSON.stringify(responseData), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  });
+};
+
 export default function App() {
   const { token, logout, user } = useAuth();
 
   const fetchWithAuth = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const urlStr = typeof input === 'string' ? input : (input as any).url || '';
+    if (token === 'demo-token-12345') {
+      return handleDemoRequest(urlStr, init);
+    }
+
     const headers = new Headers(init?.headers);
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
