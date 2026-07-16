@@ -276,8 +276,11 @@ export default function App() {
     if (response.status === 401 || response.status === 403) {
       const cloned = response.clone();
       try {
-        const data = await cloned.json();
-        if (data.error) alert(data.error);
+        const contentType = cloned.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          const data = await cloned.json();
+          if (data.error) alert(data.error);
+        }
       } catch (e) {}
       if (response.status === 401) {
         logout();

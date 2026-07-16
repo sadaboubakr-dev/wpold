@@ -21,9 +21,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fetch('/api/auth/me', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      .then(res => res.json())
+      .then(async res => {
+        const contentType = res.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return res.json();
+        }
+        throw new Error('Response is not JSON');
+      })
       .then(data => {
-        if (data.success) {
+        if (data && data.success) {
           setUser(data.user);
         } else {
           logout();
