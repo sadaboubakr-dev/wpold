@@ -83,7 +83,7 @@ async function ensureDBInitialized() {
     return cachedDb;
   }
   if (!dbInitializationPromise) {
-    dbInitializationPromise = initializeDBFromFirestore().then((db) => {
+    dbInitializationPromise = initializeDBFromJson().then((db) => {
       isDBInitialized = true;
       return db;
     });
@@ -277,104 +277,69 @@ const getFirestoreDb = () => {
   return getFirestore(databaseId);
 };
 
-async function saveStateToFirestore(state: MultiCompanyDB) {
+async function saveStateToJson(state: MultiCompanyDB) {
   try {
-    const fdb = getFirestoreDb();
-    
-    // Save global settings, users, and audit logs
-    const globalRef = fdb.collection('accounting_state').doc('global');
-    await globalRef.set({
-      activeCompanyId: state.activeCompanyId || 'default',
-      users: state.users || [],
-      auditLogs: state.auditLogs || []
-    });
-
-    // Save each company under 'accounting_companies' collection
-    const companiesColl = fdb.collection('accounting_companies');
-    
-    // Delete companies that no longer exist in memory
-    const existingCompanies = Object.keys(state.companies);
-    const snapshot = await companiesColl.get();
-    for (const doc of snapshot.docs) {
-      if (!existingCompanies.includes(doc.id)) {
-        await doc.ref.delete();
-      }
-    }
-
-    // Save/update existing companies
-    for (const companyId of existingCompanies) {
-      const companyData = state.companies[companyId];
-      await companiesColl.doc(companyId).set(companyData);
-    }
-
-    console.log('Successfully saved state to Firestore.');
+    const data = JSON.stringify(state, null, 2);
+    await fs.promises.writeFile(DB_FILE_PATH, data, 'utf-8');
+    console.log('Successfully saved state to database.json.');
   } catch (error) {
-    console.error('Error saving state to Firestore:', error);
+    console.error('Error saving state to database.json:', error);
   }
 }
 
-async function initializeDBFromFirestore(): Promise<MultiCompanyDB> {
+async function initializeDBFromJson(): Promise<MultiCompanyDB> {
   try {
-    const fdb = getFirestoreDb();
-    const globalRef = fdb.collection('accounting_state').doc('global');
-    const globalDoc = await globalRef.get();
-
-    if (!globalDoc.exists) {
-      console.log('No state found in Firestore. Seeding defaults...');
-      let initialDB: MultiCompanyDB = createDefaultState();
-      
-      // Seed with local database.json if it exists
-      if (fs.existsSync(DB_FILE_PATH)) {
-        try {
-          const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
-          initialDB = JSON.parse(raw);
-          console.log('Seeding Firestore with existing database.json...');
-        } catch (e) {
-          console.error('Failed to read database.json for seeding', e);
-        }
-      }
-
-      await saveStateToFirestore(initialDB);
-      
-      // Clean up legacy files
-      try {
-        if (fs.existsSync(DB_FILE_PATH)) {
-          fs.unlinkSync(DB_FILE_PATH);
-        }
-        const minPath = path.join(APP_ROOT, 'database.min.json');
-        if (fs.existsSync(minPath)) {
-          fs.unlinkSync(minPath);
-        }
-      } catch (_) {}
-
-      cachedDb = initialDB;
-      return initialDB;
+    if (fs.existsSync(DB_FILE_PATH)) {
+      const raw = await fs.promises.readFile(DB_FILE_PATH, 'utf-8');
+      const loadedDB = JSON.parse(raw);
+      console.log('Loaded database from database.json');
+      cachedDb = loadedDB;
+      return loadedDB;
     }
 
-    const globalData = globalDoc.data() || {};
-    const activeCompanyId = globalData.activeCompanyId || 'default';
-    const users = globalData.users || [];
-    const auditLogs = globalData.auditLogs || [];
+    console.log('database.json not found. Checking if there is Firestore data to migrate...');
+    try {
+      const fdb = getFirestoreDb();
+      const globalRef = fdb.collection('accounting_state').doc('global');
+      const globalDoc = await globalRef.get();
 
-    const companiesObj: { [id: string]: CompanyData } = {};
-    const companiesColl = fdb.collection('accounting_companies');
-    const companiesSnapshot = await companiesColl.get();
-    
-    companiesSnapshot.forEach((doc: any) => {
-      companiesObj[doc.id] = doc.data() as CompanyData;
-    });
+      if (globalDoc.exists) {
+        console.log('Firestore data found! Migrating to database.json...');
+        const globalData = globalDoc.data() || {};
+        const activeCompanyId = globalData.activeCompanyId || 'default';
+        const users = globalData.users || [];
+        const auditLogs = globalData.auditLogs || [];
 
-    const loadedDB: MultiCompanyDB = {
-      activeCompanyId,
-      users,
-      auditLogs,
-      companies: companiesObj
-    };
+        const companiesObj: { [id: string]: CompanyData } = {};
+        const companiesColl = fdb.collection('accounting_companies');
+        const companiesSnapshot = await companiesColl.get();
+        
+        companiesSnapshot.forEach((doc: any) => {
+          companiesObj[doc.id] = doc.data() as CompanyData;
+        });
 
-    cachedDb = loadedDB;
-    return loadedDB;
+        const migratedDB: MultiCompanyDB = {
+          activeCompanyId,
+          users,
+          auditLogs,
+          companies: companiesObj
+        };
+
+        await saveStateToJson(migratedDB);
+        cachedDb = migratedDB;
+        return migratedDB;
+      }
+    } catch (firestoreErr: any) {
+      console.log('Firestore migration checked but skipped or failed:', firestoreErr.message);
+    }
+
+    console.log('No database.json and no Firestore data found. Creating default state...');
+    const defState = createDefaultState();
+    await saveStateToJson(defState);
+    cachedDb = defState;
+    return defState;
   } catch (error) {
-    console.error('Error loading database from Firestore:', error);
+    console.error('Error loading database from database.json:', error);
     if (cachedDb) return cachedDb;
     const defState = createDefaultState();
     cachedDb = defState;
@@ -404,8 +369,8 @@ function writeFullDB(state: MultiCompanyDB) {
   // Broadcast update to all connected SSE clients
   broadcastDbUpdate(state);
 
-  const p = saveStateToFirestore(state).catch(err => {
-    console.error('Failed to save state to Firestore:', err);
+  const p = saveStateToJson(state).catch(err => {
+    console.error('Failed to save state to database.json:', err);
   });
   pendingWrites.push(p);
 }
@@ -1947,12 +1912,12 @@ app.use('/api', (err: any, req: any, res: any, next: any) => {
 
 
 async function startServer() {
-  console.log('Initializing database cache from Firestore...');
+  console.log('Initializing database cache from database.json...');
   try {
-    await initializeDBFromFirestore();
-    console.log('Database cache warmed up successfully from Firestore.');
+    await initializeDBFromJson();
+    console.log('Database cache warmed up successfully from database.json.');
   } catch (err) {
-    console.error('Failed to initialize database from Firestore:', err);
+    console.error('Failed to initialize database from database.json:', err);
   }
 
   if (!isProduction) {
