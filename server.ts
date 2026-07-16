@@ -297,6 +297,19 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
       return loadedDB;
     }
 
+    if (DB_FILE_PATH !== INITIAL_DB_PATH && fs.existsSync(INITIAL_DB_PATH)) {
+      try {
+        console.log('Copying initial database.json to writable location:', DB_FILE_PATH);
+        const raw = await fs.promises.readFile(INITIAL_DB_PATH, 'utf-8');
+        const loadedDB = JSON.parse(raw);
+        await saveStateToJson(loadedDB);
+        cachedDb = loadedDB;
+        return loadedDB;
+      } catch (copyErr) {
+        console.error('Failed to copy initial database.json:', copyErr);
+      }
+    }
+
     console.log('database.json not found. Checking if there is Firestore data to migrate...');
     try {
       const fdb = getFirestoreDb();
@@ -1943,7 +1956,7 @@ async function startServer() {
   });
 }
 
-if (process.env.NETLIFY !== "true") {
+if (process.env.NETLIFY !== "true" && process.env.VERCEL !== "true") {
   startServer();
 }
 export default app;
