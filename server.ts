@@ -261,7 +261,21 @@ const getFirestoreDb = () => {
   if (getApps().length === 0) {
     let projectId = 'oauth-aa0ae';
     try {
-      const configPath = path.join(APP_ROOT, 'firebase-applet-config.json');
+      let configPath = path.join(APP_ROOT, 'firebase-applet-config.json');
+      if (!fs.existsSync(configPath)) {
+        const fallbackPaths = [
+          path.join(process.cwd(), 'firebase-applet-config.json'),
+          path.join(process.cwd(), 'api', 'firebase-applet-config.json'),
+          path.join(__dirname, 'firebase-applet-config.json'),
+          path.join(__dirname, '..', 'firebase-applet-config.json')
+        ];
+        for (const p of fallbackPaths) {
+          if (fs.existsSync(p)) {
+            configPath = p;
+            break;
+          }
+        }
+      }
       if (fs.existsSync(configPath)) {
         const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
         if (config.projectId) projectId = config.projectId;
@@ -297,10 +311,26 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
       return loadedDB;
     }
 
-    if (DB_FILE_PATH !== INITIAL_DB_PATH && fs.existsSync(INITIAL_DB_PATH)) {
+    let initialDbPathToUse = INITIAL_DB_PATH;
+    if (!fs.existsSync(initialDbPathToUse)) {
+      const fallbackPaths = [
+        path.join(process.cwd(), 'database.json'),
+        path.join(process.cwd(), 'api', 'database.json'),
+        path.join(__dirname, 'database.json'),
+        path.join(__dirname, '..', 'database.json')
+      ];
+      for (const p of fallbackPaths) {
+        if (fs.existsSync(p)) {
+          initialDbPathToUse = p;
+          break;
+        }
+      }
+    }
+
+    if (DB_FILE_PATH !== initialDbPathToUse && fs.existsSync(initialDbPathToUse)) {
       try {
         console.log('Copying initial database.json to writable location:', DB_FILE_PATH);
-        const raw = await fs.promises.readFile(INITIAL_DB_PATH, 'utf-8');
+        const raw = await fs.promises.readFile(initialDbPathToUse, 'utf-8');
         const loadedDB = JSON.parse(raw);
         await saveStateToJson(loadedDB);
         cachedDb = loadedDB;
@@ -310,40 +340,44 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
       }
     }
 
-    console.log('database.json not found. Checking if there is Firestore data to migrate...');
-    try {
-      const fdb = getFirestoreDb();
-      const globalRef = fdb.collection('accounting_state').doc('global');
-      const globalDoc = await globalRef.get();
+    if (process.env.VERCEL !== "true" && process.env.NETLIFY !== "true") {
+      console.log('database.json not found. Checking if there is Firestore data to migrate...');
+      try {
+        const fdb = getFirestoreDb();
+        const globalRef = fdb.collection('accounting_state').doc('global');
+        const globalDoc = await globalRef.get();
 
-      if (globalDoc.exists) {
-        console.log('Firestore data found! Migrating to database.json...');
-        const globalData = globalDoc.data() || {};
-        const activeCompanyId = globalData.activeCompanyId || 'default';
-        const users = globalData.users || [];
-        const auditLogs = globalData.auditLogs || [];
+        if (globalDoc.exists) {
+          console.log('Firestore data found! Migrating to database.json...');
+          const globalData = globalDoc.data() || {};
+          const activeCompanyId = globalData.activeCompanyId || 'default';
+          const users = globalData.users || [];
+          const auditLogs = globalData.auditLogs || [];
 
-        const companiesObj: { [id: string]: CompanyData } = {};
-        const companiesColl = fdb.collection('accounting_companies');
-        const companiesSnapshot = await companiesColl.get();
-        
-        companiesSnapshot.forEach((doc: any) => {
-          companiesObj[doc.id] = doc.data() as CompanyData;
-        });
+          const companiesObj: { [id: string]: CompanyData } = {};
+          const companiesColl = fdb.collection('accounting_companies');
+          const companiesSnapshot = await companiesColl.get();
+          
+          companiesSnapshot.forEach((doc: any) => {
+            companiesObj[doc.id] = doc.data() as CompanyData;
+          });
 
-        const migratedDB: MultiCompanyDB = {
-          activeCompanyId,
-          users,
-          auditLogs,
-          companies: companiesObj
-        };
+          const migratedDB: MultiCompanyDB = {
+            activeCompanyId,
+            users,
+            auditLogs,
+            companies: companiesObj
+          };
 
-        await saveStateToJson(migratedDB);
-        cachedDb = migratedDB;
-        return migratedDB;
+          await saveStateToJson(migratedDB);
+          cachedDb = migratedDB;
+          return migratedDB;
+        }
+      } catch (firestoreErr: any) {
+        console.log('Firestore migration checked but skipped or failed:', firestoreErr.message);
       }
-    } catch (firestoreErr: any) {
-      console.log('Firestore migration checked but skipped or failed:', firestoreErr.message);
+    } else {
+      console.log('Running in serverless cloud environment (Vercel/Netlify): skipping Firestore lookup.');
     }
 
     console.log('No database.json and no Firestore data found. Creating default state...');
