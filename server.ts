@@ -11,9 +11,9 @@ import { fileURLToPath } from 'url';
 import archiver from 'archiver';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { eq, notInArray } from 'drizzle-orm';
 import multer from 'multer';
-import { db, schema } from './src/db/index.ts';
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -83,7 +83,7 @@ async function ensureDBInitialized() {
     return cachedDb;
   }
   if (!dbInitializationPromise) {
-    dbInitializationPromise = initializeDBFromPostgres().then((db) => {
+    dbInitializationPromise = initializeDBFromFirestore().then((db) => {
       isDBInitialized = true;
       return db;
     });
@@ -257,360 +257,124 @@ function createDefaultState(): MultiCompanyDB {
   };
 }
 
-async function saveStateToPostgres(state: MultiCompanyDB) {
+const getFirestoreDb = () => {
+  if (getApps().length === 0) {
+    let projectId = 'oauth-aa0ae';
+    try {
+      const configPath = path.join(APP_ROOT, 'firebase-applet-config.json');
+      if (fs.existsSync(configPath)) {
+        const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+        if (config.projectId) projectId = config.projectId;
+      }
+    } catch (e) {
+      console.error('Error reading project ID:', e);
+    }
+    initializeApp({
+      projectId: projectId,
+    });
+  }
+  const databaseId = 'ai-studio-comptabilitscfal-e09bddc0-adea-4b49-8187-59ec2eef149d';
+  return getFirestore(databaseId);
+};
+
+async function saveStateToFirestore(state: MultiCompanyDB) {
   try {
-    const currentCompanyIds = Object.keys(state.companies);
-
-    // 1. Delete companies from the database that no longer exist in memory
-    if (currentCompanyIds.length > 0) {
-      await db.delete(schema.companies).where(notInArray(schema.companies.id, currentCompanyIds));
-    } else {
-      await db.delete(schema.companies);
-    }
-
-    // 2. Insert or update existing companies
-    for (const companyId of currentCompanyIds) {
-      const comp = state.companies[companyId];
-      const ent = comp.enterprise;
-      const compValues = {
-        id: companyId,
-        nom: ent.nom,
-        adresse: ent.adresse,
-        wilaya: ent.wilaya || null,
-        daira: ent.daira || null,
-        commune: ent.commune || null,
-        codesActivite: ent.codesActivite || null,
-        nif: ent.nif,
-        nis: ent.nis,
-        rc: ent.rc,
-        ai: ent.ai,
-        exercice: ent.exercice,
-        regime: ent.regime || 'REEL',
-        ifuRate: ent.ifuRate || 0,
-        googleAuthEnabled: ent.googleAuthEnabled || false,
-        googleAuthAutoCreate: ent.googleAuthAutoCreate || false,
-        googleAuthDefaultRole: ent.googleAuthDefaultRole || 'ADMIN',
-        declarationsG50: comp.declarationsG50 ? JSON.stringify(comp.declarationsG50) : null,
-        declarationsG12: comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null,
-      };
-
-      await db.insert(schema.companies)
-        .values(compValues)
-        .onConflictDoUpdate({
-          target: schema.companies.id,
-          set: compValues
-        });
-
-      // 3. Comptes
-      await db.delete(schema.comptes).where(eq(schema.comptes.companyId, companyId));
-      if (comp.comptes && comp.comptes.length > 0) {
-        await db.insert(schema.comptes).values(comp.comptes.map(c => ({
-          numero: c.numero,
-          libelle: c.libelle,
-          classe: Number(c.classe),
-          companyId: companyId,
-        })));
-      }
-
-      // 4. Ecritures and EcritureLignes (cascaded delete)
-      await db.delete(schema.ecritures).where(eq(schema.ecritures.companyId, companyId));
-      if (comp.ecritures && comp.ecritures.length > 0) {
-        for (const e of comp.ecritures) {
-          await db.insert(schema.ecritures).values({
-            id: e.id,
-            date: e.date,
-            pieceRef: e.pieceRef,
-            libelle: e.libelle,
-            journal: e.journal,
-            companyId: companyId,
-          });
-
-          if (e.lignes && e.lignes.length > 0) {
-            await db.insert(schema.ecritureLignes).values(e.lignes.map(l => ({
-              ecritureId: e.id,
-              compteNumero: l.compteNumero,
-              debit: l.debit || 0,
-              credit: l.credit || 0,
-            })));
-          }
-        }
-      }
-
-      // 5. Factures and FactureItems (cascaded delete)
-      await db.delete(schema.factures).where(eq(schema.factures.companyId, companyId));
-      if (comp.factures && comp.factures.length > 0) {
-        for (const f of comp.factures) {
-          await db.insert(schema.factures).values({
-            id: f.id,
-            numero: f.numero,
-            type: f.type,
-            date: f.date,
-            tiersNom: f.tiersNom,
-            tiersNIF: f.tiersNIF || null,
-            tiersNIS: f.tiersNIS || null,
-            tiersRC: f.tiersRC || null,
-            tiersAI: f.tiersAI || null,
-            paymentMethod: f.paymentMethod || 'CASH',
-            timbre: f.timbre || 0,
-            totalHT: f.totalHT || 0,
-            totalTVA: f.totalTVA || 0,
-            totalTTC: f.totalTTC || 0,
-            isAccounted: f.isAccounted || false,
-            journalEntryId: f.journalEntryId || null,
-            paymentJournalEntryId: f.paymentJournalEntryId || null,
-            companyId: companyId,
-          });
-
-          if (f.items && f.items.length > 0) {
-            await db.insert(schema.factureItems).values(f.items.map(it => ({
-              id: it.id,
-              factureId: f.id,
-              description: it.description,
-              quantity: it.quantity || 1,
-              unitPrice: it.unitPrice || 0,
-              tvaRate: it.tvaRate || 0,
-            })));
-          }
-        }
-      }
-    }
-
-    // 6. Users
-    await db.delete(schema.users);
-    if (state.users && state.users.length > 0) {
-      await db.insert(schema.users).values(state.users.map(u => ({
-        id: (u.id && !isNaN(Number(u.id))) ? Number(u.id) : undefined,
-        uid: u.email, // Use email as unique uid
-        email: u.email,
-        name: u.name,
-        role: u.role,
-        passwordHash: u.passwordHash,
-        googleEmail: u.googleEmail || null,
-        createdAt: u.createdAt || null,
-      })));
-    }
-
-    // 7. Audit Logs
-    await db.delete(schema.auditLogs);
-    if (state.auditLogs && state.auditLogs.length > 0) {
-      const logs = state.auditLogs;
-      const chunkSize = 100;
-      for (let i = 0; i < logs.length; i += chunkSize) {
-        const chunk = logs.slice(i, i + chunkSize);
-        await db.insert(schema.auditLogs).values(chunk.map(log => ({
-          id: log.id,
-          timestamp: log.timestamp,
-          userId: log.userId,
-          userName: log.userName,
-          companyId: log.companyId,
-          action: log.action,
-          entityType: log.entityType,
-          entityId: log.entityId,
-          details: log.details || '',
-          previousState: log.previousState ? JSON.parse(JSON.stringify(log.previousState)) : null,
-          newState: log.newState ? JSON.parse(JSON.stringify(log.newState)) : null,
-        })));
-      }
-    }
-
-    // 8. Active Company ID
-    await db.insert(schema.globalSettings).values({
-      key: 'activeCompanyId',
-      value: state.activeCompanyId || 'default',
-    }).onConflictDoUpdate({
-      target: schema.globalSettings.key,
-      set: { value: state.activeCompanyId || 'default' }
+    const fdb = getFirestoreDb();
+    
+    // Save global settings, users, and audit logs
+    const globalRef = fdb.collection('accounting_state').doc('global');
+    await globalRef.set({
+      activeCompanyId: state.activeCompanyId || 'default',
+      users: state.users || [],
+      auditLogs: state.auditLogs || []
     });
 
+    // Save each company under 'accounting_companies' collection
+    const companiesColl = fdb.collection('accounting_companies');
+    
+    // Delete companies that no longer exist in memory
+    const existingCompanies = Object.keys(state.companies);
+    const snapshot = await companiesColl.get();
+    for (const doc of snapshot.docs) {
+      if (!existingCompanies.includes(doc.id)) {
+        await doc.ref.delete();
+      }
+    }
+
+    // Save/update existing companies
+    for (const companyId of existingCompanies) {
+      const companyData = state.companies[companyId];
+      await companiesColl.doc(companyId).set(companyData);
+    }
+
+    console.log('Successfully saved state to Firestore.');
   } catch (error) {
-    console.error('Error in saveStateToPostgres:', error);
+    console.error('Error saving state to Firestore:', error);
   }
 }
 
-async function initializeDBFromPostgres(): Promise<MultiCompanyDB> {
+async function initializeDBFromFirestore(): Promise<MultiCompanyDB> {
   try {
-    const dbCompanies = await db.select().from(schema.companies);
+    const fdb = getFirestoreDb();
+    const globalRef = fdb.collection('accounting_state').doc('global');
+    const globalDoc = await globalRef.get();
 
-    if (dbCompanies.length === 0) {
-      let initialDB: MultiCompanyDB;
+    if (!globalDoc.exists) {
+      console.log('No state found in Firestore. Seeding defaults...');
+      let initialDB: MultiCompanyDB = createDefaultState();
+      
+      // Seed with local database.json if it exists
       if (fs.existsSync(DB_FILE_PATH)) {
         try {
           const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
           initialDB = JSON.parse(raw);
-          console.log('Seeding PostgreSQL with existing database.json...');
+          console.log('Seeding Firestore with existing database.json...');
         } catch (e) {
           console.error('Failed to read database.json for seeding', e);
-          initialDB = createDefaultState();
         }
-      } else {
-        initialDB = createDefaultState();
       }
 
-      await saveStateToPostgres(initialDB);
-
+      await saveStateToFirestore(initialDB);
+      
+      // Clean up legacy files
       try {
         if (fs.existsSync(DB_FILE_PATH)) {
           fs.unlinkSync(DB_FILE_PATH);
-          console.log('Deleted database.json after seeding PostgreSQL.');
         }
         const minPath = path.join(APP_ROOT, 'database.min.json');
         if (fs.existsSync(minPath)) {
           fs.unlinkSync(minPath);
-          console.log('Deleted database.min.json after seeding PostgreSQL.');
         }
-      } catch (err) {
-        console.error('Failed to delete legacy files', err);
-      }
+      } catch (_) {}
 
       cachedDb = initialDB;
       return initialDB;
     }
 
-    const dbComptes = await db.select().from(schema.comptes);
-    const dbEcritures = await db.select().from(schema.ecritures);
-    const dbLignes = await db.select().from(schema.ecritureLignes);
-    const dbFactures = await db.select().from(schema.factures);
-    const dbFactureItems = await db.select().from(schema.factureItems);
-    const dbUsers = await db.select().from(schema.users);
-    const dbAuditLogs = await db.select().from(schema.auditLogs);
-    const activeCompSetting = await db.select().from(schema.globalSettings).where(eq(schema.globalSettings.key, 'activeCompanyId'));
+    const globalData = globalDoc.data() || {};
+    const activeCompanyId = globalData.activeCompanyId || 'default';
+    const users = globalData.users || [];
+    const auditLogs = globalData.auditLogs || [];
 
-    const activeCompanyId = activeCompSetting[0]?.value || dbCompanies[0].id;
-
-    const usersList: User[] = dbUsers.map(u => ({
-      id: String(u.id),
-      email: u.email,
-      name: u.name,
-      role: u.role as 'ADMIN' | 'ACCOUNTANT' | 'VIEWER',
-      passwordHash: u.passwordHash,
-      googleEmail: u.googleEmail || undefined,
-      createdAt: u.createdAt || new Date().toISOString(),
-    }));
-
-    const auditLogsList = dbAuditLogs.map(log => ({
-      id: log.id,
-      timestamp: log.timestamp,
-      userId: log.userId,
-      userName: log.userName,
-      companyId: log.companyId,
-      action: log.action as 'CREATE' | 'UPDATE' | 'DELETE',
-      entityType: log.entityType as 'FACTURE' | 'ECRITURE',
-      entityId: log.entityId,
-      details: log.details,
-      previousState: log.previousState || undefined,
-      newState: log.newState || undefined,
-    }));
-
-    const companiesObj: { [companyId: string]: CompanyData } = {};
-
-    for (const c of dbCompanies) {
-      const companyComptes = dbComptes.filter(cp => cp.companyId === c.id).map(cp => ({
-        id: cp.id,
-        numero: cp.numero,
-        libelle: cp.libelle,
-        classe: cp.classe,
-      }));
-
-      const companyEcritures = dbEcritures.filter(e => e.companyId === c.id).map(e => {
-        const lignes = dbLignes.filter(l => l.ecritureId === e.id).map(l => ({
-          compteNumero: l.compteNumero,
-          debit: l.debit,
-          credit: l.credit,
-        }));
-        return {
-          id: e.id,
-          date: e.date,
-          pieceRef: e.pieceRef,
-          libelle: e.libelle,
-          journal: e.journal as any,
-          lignes,
-        };
-      });
-
-      const companyFactures = dbFactures.filter(f => f.companyId === c.id).map(f => {
-        const items = dbFactureItems.filter(it => it.factureId === f.id).map(it => ({
-          id: it.id,
-          description: it.description,
-          quantity: it.quantity,
-          unitPrice: it.unitPrice,
-          tvaRate: it.tvaRate,
-        }));
-        return {
-          id: f.id,
-          numero: f.numero,
-          type: f.type as 'ACHAT' | 'VENTE',
-          date: f.date,
-          tiersNom: f.tiersNom,
-          tiersNIF: f.tiersNIF || undefined,
-          tiersNIS: f.tiersNIS || undefined,
-          tiersRC: f.tiersRC || undefined,
-          tiersAI: f.tiersAI || undefined,
-          paymentMethod: f.paymentMethod as any,
-          timbre: f.timbre,
-          totalHT: f.totalHT,
-          totalTVA: f.totalTVA,
-          totalTTC: f.totalTTC,
-          isAccounted: f.isAccounted,
-          journalEntryId: f.journalEntryId || undefined,
-          paymentJournalEntryId: f.paymentJournalEntryId || undefined,
-          items,
-        };
-      });
-
-      const declarationsG50 = c.declarationsG50 ? JSON.parse(c.declarationsG50) : [];
-      const declarationsG12 = c.declarationsG12 ? JSON.parse(c.declarationsG12) : [];
-
-      companiesObj[c.id] = {
-        id: c.id,
-        enterprise: {
-          nom: c.nom,
-          adresse: c.adresse,
-          wilaya: c.wilaya || undefined,
-          daira: c.daira || undefined,
-          commune: c.commune || undefined,
-          codesActivite: c.codesActivite || undefined,
-          nif: c.nif,
-          nis: c.nis,
-          rc: c.rc,
-          ai: c.ai,
-          exercice: c.exercice,
-          regime: c.regime as 'REEL' | 'IFU',
-          ifuRate: c.ifuRate,
-          googleAuthEnabled: c.googleAuthEnabled || undefined,
-          googleAuthAutoCreate: c.googleAuthAutoCreate || undefined,
-          googleAuthDefaultRole: c.googleAuthDefaultRole as any || undefined,
-        },
-        comptes: companyComptes,
-        ecritures: companyEcritures,
-        factures: companyFactures,
-        declarationsG50,
-        declarationsG12,
-      };
-    }
+    const companiesObj: { [id: string]: CompanyData } = {};
+    const companiesColl = fdb.collection('accounting_companies');
+    const companiesSnapshot = await companiesColl.get();
+    
+    companiesSnapshot.forEach((doc: any) => {
+      companiesObj[doc.id] = doc.data() as CompanyData;
+    });
 
     const loadedDB: MultiCompanyDB = {
       activeCompanyId,
-      users: usersList,
-      auditLogs: auditLogsList,
-      companies: companiesObj,
+      users,
+      auditLogs,
+      companies: companiesObj
     };
-
-    try {
-      if (fs.existsSync(DB_FILE_PATH)) {
-        fs.unlinkSync(DB_FILE_PATH);
-        console.log('Deleted database.json after successful load.');
-      }
-      const minPath = path.join(APP_ROOT, 'database.min.json');
-      if (fs.existsSync(minPath)) {
-        fs.unlinkSync(minPath);
-        console.log('Deleted database.min.json after successful load.');
-      }
-    } catch (_) {}
 
     cachedDb = loadedDB;
     return loadedDB;
   } catch (error) {
-    console.error('Error loading database from PostgreSQL:', error);
+    console.error('Error loading database from Firestore:', error);
     if (cachedDb) return cachedDb;
     const defState = createDefaultState();
     cachedDb = defState;
@@ -640,24 +404,10 @@ function writeFullDB(state: MultiCompanyDB) {
   // Broadcast update to all connected SSE clients
   broadcastDbUpdate(state);
 
-  if (process.env.NETLIFY === "true") {
-    const p = saveStateToPostgres(state).catch(err => {
-      console.error('Failed to save state to PostgreSQL on Netlify:', err);
-    });
-    pendingWrites.push(p);
-  } else {
-    if (writeTimeout) {
-      clearTimeout(writeTimeout);
-    }
-
-    // Debounce the physical database flushes slightly (100ms) to coalesce rapid sequential edits
-    writeTimeout = setTimeout(() => {
-      writeTimeout = null;
-      saveStateToPostgres(state).catch(err => {
-        console.error('Failed to save state to PostgreSQL in background', err);
-      });
-    }, 100);
-  }
+  const p = saveStateToFirestore(state).catch(err => {
+    console.error('Failed to save state to Firestore:', err);
+  });
+  pendingWrites.push(p);
 }
 
 // Ensure database file is initialized at startup
@@ -2197,12 +1947,12 @@ app.use('/api', (err: any, req: any, res: any, next: any) => {
 
 
 async function startServer() {
-  console.log('Initializing database cache from PostgreSQL...');
+  console.log('Initializing database cache from Firestore...');
   try {
-    await initializeDBFromPostgres();
-    console.log('Database cache warmed up successfully from PostgreSQL.');
+    await initializeDBFromFirestore();
+    console.log('Database cache warmed up successfully from Firestore.');
   } catch (err) {
-    console.error('Failed to initialize database from PostgreSQL:', err);
+    console.error('Failed to initialize database from Firestore:', err);
   }
 
   if (!isProduction) {
