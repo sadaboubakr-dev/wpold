@@ -20,8 +20,8 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 
 // Safe global wrappers for robust handling of rate limit (Rate exceeded) text responses on server-side
 if (typeof global !== 'undefined' && typeof global.fetch === 'function') {
   const originalFetch = global.fetch;
-  global.fetch = async function (...args) {
-    const response = await originalFetch(...args);
+  global.fetch = async function (input: any, init?: any) {
+    const response = await originalFetch(input, init);
     const contentType = response.headers.get('content-type');
     if (!contentType || !contentType.includes('application/json') || response.status >= 400) {
       const cloned = response.clone();
