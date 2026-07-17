@@ -14,6 +14,8 @@ import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import pg from 'pg';
+const { Pool } = pg;
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -291,6 +293,491 @@ const getFirestoreDb = () => {
   return getFirestore(databaseId);
 };
 
+// --- SUPABASE POSTGRESQL CONNECTION & OPERATIONS ---
+const SUPABASE_CONFIG = {
+  host: process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co',
+  port: process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : 5432,
+  database: process.env.SUPABASE_DB_NAME || 'postgres',
+  user: process.env.SUPABASE_DB_USER || 'postgres',
+  password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
+  ssl: { rejectUnauthorized: false }
+};
+
+let pgPoolInstance: any = null;
+function getPgPool() {
+  if (!pgPoolInstance) {
+    pgPoolInstance = new Pool(SUPABASE_CONFIG);
+  }
+  return pgPoolInstance;
+}
+
+async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
+  console.log('Seeding/updating Supabase Postgres database...');
+  await client.query('BEGIN');
+  try {
+    // 1. Users
+    if (state.users && state.users.length > 0) {
+      for (const u of state.users) {
+        await client.query(`
+          INSERT INTO users (id, name, email, password_hash, role, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          ON CONFLICT (id) DO UPDATE SET
+            name = EXCLUDED.name,
+            email = EXCLUDED.email,
+            password_hash = EXCLUDED.password_hash,
+            role = EXCLUDED.role,
+            created_at = EXCLUDED.created_at;
+        `, [u.id, u.name, u.email, u.passwordHash, u.role, u.createdAt]);
+      }
+    }
+
+    // 2. Global settings (activeCompanyId)
+    await client.query(`
+      INSERT INTO global_settings (key, value)
+      VALUES ($1, $2)
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+    `, ['activeCompanyId', state.activeCompanyId || 'default']);
+
+    // 3. Audit logs
+    if (state.auditLogs && state.auditLogs.length > 0) {
+      for (const log of state.auditLogs) {
+        await client.query(`
+          INSERT INTO audit_logs (id, timestamp, user_id, user_name, company_id, action, entity_type, entity_id, details, previous_state, new_state)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          ON CONFLICT (id) DO NOTHING;
+        `, [
+          log.id,
+          log.timestamp,
+          log.userId,
+          log.userName,
+          log.companyId,
+          log.action,
+          log.entityType,
+          log.entityId,
+          log.details,
+          log.previousState ? JSON.stringify(log.previousState) : null,
+          log.newState ? JSON.stringify(log.newState) : null
+        ]);
+      }
+    }
+
+    // 4. Companies & elements
+    const companyIds = Object.keys(state.companies || {});
+    for (const companyId of companyIds) {
+      const comp = state.companies[companyId];
+      const ent: any = comp.enterprise || {};
+      
+      await client.query(`
+        INSERT INTO companies (
+          id, nom, adresse, wilaya, daira, commune, codes_activite,
+          nif, nis, rc, ai, exercice, regime, ifu_rate,
+          google_auth_enabled, google_auth_auto_create, google_auth_default_role,
+          declarations_g50, declarations_g12
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+        ON CONFLICT (id) DO UPDATE SET
+          nom = EXCLUDED.nom,
+          adresse = EXCLUDED.adresse,
+          wilaya = EXCLUDED.wilaya,
+          daira = EXCLUDED.daira,
+          commune = EXCLUDED.commune,
+          codes_activite = EXCLUDED.codes_activite,
+          nif = EXCLUDED.nif,
+          nis = EXCLUDED.nis,
+          rc = EXCLUDED.rc,
+          ai = EXCLUDED.ai,
+          exercice = EXCLUDED.exercice,
+          regime = EXCLUDED.regime,
+          ifu_rate = EXCLUDED.ifu_rate,
+          google_auth_enabled = EXCLUDED.google_auth_enabled,
+          google_auth_auto_create = EXCLUDED.google_auth_auto_create,
+          google_auth_default_role = EXCLUDED.google_auth_default_role,
+          declarations_g50 = EXCLUDED.declarations_g50,
+          declarations_g12 = EXCLUDED.declarations_g12;
+      `, [
+        companyId,
+        ent.nom || 'Sans Nom',
+        ent.adresse || '',
+        ent.wilaya || '',
+        ent.daira || '',
+        ent.commune || '',
+        ent.codesActivite || '',
+        ent.nif || '',
+        ent.nis || '',
+        ent.rc || '',
+        ent.ai || '',
+        ent.exercice || '',
+        ent.regime || 'REEL',
+        ent.ifuRate !== undefined ? ent.ifuRate : null,
+        ent.googleAuthEnabled || false,
+        ent.googleAuthAutoCreate || false,
+        ent.googleAuthDefaultRole || 'VIEWER',
+        comp.declarationsG50 ? JSON.stringify(comp.declarationsG50) : null,
+        comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null
+      ]);
+
+      // Comptes
+      if (comp.comptes && comp.comptes.length > 0) {
+        for (const c of comp.comptes) {
+          await client.query(`
+            INSERT INTO comptes (company_id, numero, libelle, classe)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (company_id, numero) DO UPDATE SET
+              libelle = EXCLUDED.libelle,
+              classe = EXCLUDED.classe;
+          `, [companyId, c.numero, c.libelle, c.classe]);
+        }
+      }
+
+      // Factures
+      if (comp.factures && comp.factures.length > 0) {
+        for (const f of comp.factures) {
+          await client.query(`
+            INSERT INTO factures (
+              id, company_id, numero, type, date, tiers_nom, tiers_nif, tiers_nis, tiers_rc, tiers_ai,
+              payment_method, timbre, total_ht, total_tva, total_ttc, is_accounted,
+              journal_entry_id, payment_journal_entry_id, items
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+            ON CONFLICT (id) DO UPDATE SET
+              numero = EXCLUDED.numero,
+              type = EXCLUDED.type,
+              date = EXCLUDED.date,
+              tiers_nom = EXCLUDED.tiers_nom,
+              tiers_nif = EXCLUDED.tiers_nif,
+              tiers_nis = EXCLUDED.tiers_nis,
+              tiers_rc = EXCLUDED.tiers_rc,
+              tiers_ai = EXCLUDED.tiers_ai,
+              payment_method = EXCLUDED.payment_method,
+              timbre = EXCLUDED.timbre,
+              total_ht = EXCLUDED.total_ht,
+              total_tva = EXCLUDED.total_tva,
+              total_ttc = EXCLUDED.total_ttc,
+              is_accounted = EXCLUDED.is_accounted,
+              journal_entry_id = EXCLUDED.journal_entry_id,
+              payment_journal_entry_id = EXCLUDED.payment_journal_entry_id,
+              items = EXCLUDED.items;
+          `, [
+            f.id,
+            companyId,
+            f.numero,
+            f.type,
+            f.date,
+            f.tiersNom || 'Client/Fournisseur',
+            f.tiersNIF || '',
+            f.tiersNIS || '',
+            f.tiersRC || '',
+            f.tiersAI || '',
+            f.paymentMethod || 'CASH',
+            f.timbre !== undefined ? f.timbre : 0,
+            f.totalHT !== undefined ? f.totalHT : 0,
+            f.totalTVA !== undefined ? f.totalTVA : 0,
+            f.totalTTC !== undefined ? f.totalTTC : 0,
+            f.isAccounted || false,
+            f.journalEntryId || null,
+            f.paymentJournalEntryId || null,
+            f.items ? JSON.stringify(f.items) : null
+          ]);
+        }
+      }
+
+      // Ecritures
+      if (comp.ecritures && comp.ecritures.length > 0) {
+        for (const e of comp.ecritures) {
+          await client.query(`
+            INSERT INTO ecritures (id, company_id, date, piece_ref, libelle, journal, lignes)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            ON CONFLICT (id) DO UPDATE SET
+              date = EXCLUDED.date,
+              piece_ref = EXCLUDED.piece_ref,
+              libelle = EXCLUDED.libelle,
+              journal = EXCLUDED.journal,
+              lignes = EXCLUDED.lignes;
+          `, [
+            e.id,
+            companyId,
+            e.date,
+            e.pieceRef || '',
+            e.libelle || '',
+            e.journal || 'OD',
+            e.lignes ? JSON.stringify(e.lignes) : null
+          ]);
+        }
+      }
+    }
+
+    await client.query('COMMIT');
+    console.log('Successfully completed Supabase seed/update transaction.');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Failed to complete Supabase seed/update transaction:', err);
+    throw err;
+  }
+}
+
+async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
+  const pool = getPgPool();
+  try {
+    console.log('Attempting to connect to Supabase PostgreSQL...');
+    const client = await pool.connect();
+    console.log('Connected to Supabase PostgreSQL successfully!');
+    
+    // Ensure all tables exist with robust definitions
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS companies (
+        id TEXT PRIMARY KEY,
+        nom TEXT NOT NULL,
+        adresse TEXT,
+        wilaya TEXT,
+        daira TEXT,
+        commune TEXT,
+        codes_activite TEXT,
+        nif TEXT,
+        nis TEXT,
+        rc TEXT,
+        ai TEXT,
+        exercice TEXT,
+        regime TEXT,
+        ifu_rate NUMERIC,
+        google_auth_enabled BOOLEAN,
+        google_auth_auto_create BOOLEAN,
+        google_auth_default_role TEXT,
+        declarations_g50 JSONB,
+        declarations_g12 JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS comptes (
+        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+        numero TEXT NOT NULL,
+        libelle TEXT NOT NULL,
+        classe INTEGER NOT NULL,
+        PRIMARY KEY (company_id, numero)
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS factures (
+        id TEXT PRIMARY KEY,
+        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+        numero TEXT NOT NULL,
+        type TEXT,
+        date DATE,
+        tiers_nom TEXT NOT NULL,
+        tiers_nif TEXT,
+        tiers_nis TEXT,
+        tiers_rc TEXT,
+        tiers_ai TEXT,
+        payment_method TEXT,
+        timbre NUMERIC,
+        total_ht NUMERIC,
+        total_tva NUMERIC,
+        total_ttc NUMERIC,
+        is_accounted BOOLEAN,
+        journal_entry_id TEXT,
+        payment_journal_entry_id TEXT,
+        items JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS ecritures (
+        id TEXT PRIMARY KEY,
+        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+        date DATE,
+        piece_ref TEXT,
+        libelle TEXT,
+        journal TEXT,
+        lignes JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        timestamp TIMESTAMP WITH TIME ZONE,
+        user_id TEXT,
+        user_name TEXT,
+        company_id TEXT,
+        action TEXT,
+        entity_type TEXT,
+        entity_id TEXT,
+        details TEXT,
+        previous_state JSONB,
+        new_state JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS global_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT
+      );
+    `);
+
+    // Check user count to determine if DB is completely fresh
+    const userCountResult = await client.query('SELECT COUNT(*) FROM users');
+    const userCount = parseInt(userCountResult.rows[0].count, 10);
+    
+    if (userCount === 0) {
+      console.log('Supabase DB is empty. Preparing to seed/migrate from local database.json...');
+      let localDb: MultiCompanyDB;
+      if (fs.existsSync(DB_FILE_PATH)) {
+        try {
+          const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+          localDb = JSON.parse(raw);
+          console.log('Loaded local database for migration to Supabase.');
+        } catch (e) {
+          console.error('Failed to parse local database, creating default state to seed Supabase.');
+          localDb = createDefaultState();
+        }
+      } else {
+        localDb = createDefaultState();
+      }
+      
+      await seedPostgresWithState(client, localDb);
+      client.release();
+      console.log('Seeding of Supabase Postgres completed successfully!');
+      return localDb;
+    }
+
+    // Load full state from Postgres tables
+    console.log('Loading state from Supabase PostgreSQL tables...');
+    
+    // 1. Users
+    const usersRes = await client.query('SELECT * FROM users');
+    const users: User[] = usersRes.rows.map(row => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      passwordHash: row.password_hash,
+      role: row.role as UserRole,
+      createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
+    }));
+
+    // 2. Global settings
+    const activeCompRes = await client.query('SELECT value FROM global_settings WHERE key = $1', ['activeCompanyId']);
+    const activeCompanyId = activeCompRes.rows.length > 0 ? activeCompRes.rows[0].value : 'default';
+
+    // 3. Audit logs
+    const auditRes = await client.query('SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 1000');
+    const auditLogs: AuditLog[] = auditRes.rows.map(row => ({
+      id: row.id,
+      timestamp: row.timestamp ? new Date(row.timestamp).toISOString() : new Date().toISOString(),
+      userId: row.user_id || 'system',
+      userName: row.user_name || 'Système',
+      companyId: row.company_id || 'default',
+      action: row.action as any,
+      entityType: row.entity_type as any,
+      entityId: row.entity_id,
+      details: row.details || '',
+      previousState: typeof row.previous_state === 'string' ? JSON.parse(row.previous_state) : row.previous_state,
+      newState: typeof row.new_state === 'string' ? JSON.parse(row.new_state) : row.new_state
+    }));
+
+    // 4. Companies, Comptes, Factures, Ecritures
+    const companiesRes = await client.query('SELECT * FROM companies');
+    const companies: { [id: string]: CompanyData } = {};
+
+    for (const compRow of companiesRes.rows) {
+      const companyId = compRow.id;
+      
+      // Load accounts (comptes)
+      const comptesRes = await client.query('SELECT * FROM comptes WHERE company_id = $1', [companyId]);
+      const comptes: Compte[] = comptesRes.rows.map(row => ({
+        numero: row.numero,
+        libelle: row.libelle,
+        classe: row.classe
+      }));
+
+      // Load invoices (factures)
+      const facturesRes = await client.query('SELECT * FROM factures WHERE company_id = $1', [companyId]);
+      const factures: Facture[] = facturesRes.rows.map(row => ({
+        id: row.id,
+        numero: row.numero,
+        type: row.type as any,
+        date: row.date ? new Date(row.date).toISOString().slice(0, 10) : '',
+        tiersNom: row.tiers_nom,
+        tiersNIF: row.tiers_nif || undefined,
+        tiersNIS: row.tiers_nis || undefined,
+        tiersRC: row.tiers_rc || undefined,
+        tiersAI: row.tiers_ai || undefined,
+        paymentMethod: row.payment_method as any,
+        timbre: parseFloat(row.timbre || '0'),
+        totalHT: parseFloat(row.total_ht || '0'),
+        totalTVA: parseFloat(row.total_tva || '0'),
+        totalTTC: parseFloat(row.total_ttc || '0'),
+        isAccounted: row.is_accounted || false,
+        journalEntryId: row.journal_entry_id || undefined,
+        paymentJournalEntryId: row.payment_journal_entry_id || undefined,
+        items: typeof row.items === 'string' ? JSON.parse(row.items) : row.items || []
+      }));
+
+      // Load journal entries (ecritures)
+      const ecrituresRes = await client.query('SELECT * FROM ecritures WHERE company_id = $1', [companyId]);
+      const ecritures: Ecriture[] = ecrituresRes.rows.map(row => ({
+        id: row.id,
+        date: row.date ? new Date(row.date).toISOString().slice(0, 10) : '',
+        pieceRef: row.piece_ref || '',
+        libelle: row.libelle || '',
+        journal: row.journal as any,
+        lignes: typeof row.lignes === 'string' ? JSON.parse(row.lignes) : row.lignes || []
+      }));
+
+      const enterprise: EnterpriseInfo = {
+        nom: compRow.nom,
+        adresse: compRow.adresse || '',
+        wilaya: compRow.wilaya || undefined,
+        daira: compRow.daira || undefined,
+        commune: compRow.commune || undefined,
+        codesActivite: compRow.codes_activite || undefined,
+        nif: compRow.nif || '',
+        nis: compRow.nis || '',
+        rc: compRow.rc || '',
+        ai: compRow.ai || '',
+        exercice: compRow.exercice || '',
+        regime: (compRow.regime || 'REEL') as any,
+        ifuRate: parseFloat(compRow.ifu_rate || '0'),
+        googleAuthEnabled: compRow.google_auth_enabled || false,
+        googleAuthAutoCreate: compRow.google_auth_auto_create || false,
+        googleAuthDefaultRole: compRow.google_auth_default_role as any
+      };
+
+      companies[companyId] = {
+        id: companyId,
+        enterprise,
+        comptes,
+        factures,
+        ecritures,
+        declarationsG50: typeof compRow.declarations_g50 === 'string' ? JSON.parse(compRow.declarations_g50) : compRow.declarations_g50 || [],
+        declarationsG12: typeof compRow.declarations_g12 === 'string' ? JSON.parse(compRow.declarations_g12) : compRow.declarations_g12 || []
+      };
+    }
+
+    client.release();
+    console.log(`Assembled full state from Supabase Postgres: ${users.length} users, ${Object.keys(companies).length} companies.`);
+    return {
+      activeCompanyId,
+      users,
+      auditLogs,
+      companies
+    };
+  } catch (err: any) {
+    console.error('Supabase PostgreSQL initialization failed:', err.message);
+    return null;
+  }
+}
+
 async function saveStateToJson(state: MultiCompanyDB) {
   try {
     const data = JSON.stringify(state, null, 2);
@@ -299,9 +786,30 @@ async function saveStateToJson(state: MultiCompanyDB) {
   } catch (error) {
     console.error('Error saving state to database.json:', error);
   }
+
+  // Parallel background sync to Supabase Postgres
+  try {
+    const pool = getPgPool();
+    const client = await pool.connect();
+    await seedPostgresWithState(client, state);
+    client.release();
+    console.log('Successfully saved state to Supabase PostgreSQL.');
+  } catch (pgErr: any) {
+    console.error('Failed to save state to Supabase PostgreSQL:', pgErr.message);
+  }
 }
 
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
+  try {
+    const dbFromPg = await initializeDBFromPostgres();
+    if (dbFromPg) {
+      cachedDb = dbFromPg;
+      return dbFromPg;
+    }
+  } catch (pgErr: any) {
+    console.error('Skipping Supabase PostgreSQL loading:', pgErr.message);
+  }
+
   try {
     if (fs.existsSync(DB_FILE_PATH)) {
       const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
@@ -391,6 +899,7 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
     const defState = createDefaultState();
     cachedDb = defState;
     return defState;
+
   }
 }
 
