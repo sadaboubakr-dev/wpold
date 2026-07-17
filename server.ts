@@ -294,7 +294,7 @@ const getFirestoreDb = () => {
 async function saveStateToJson(state: MultiCompanyDB) {
   try {
     const data = JSON.stringify(state, null, 2);
-    await fs.promises.writeFile(DB_FILE_PATH, data, 'utf-8');
+    fs.writeFileSync(DB_FILE_PATH, data, 'utf-8');
     console.log('Successfully saved state to database.json.');
   } catch (error) {
     console.error('Error saving state to database.json:', error);
@@ -304,7 +304,7 @@ async function saveStateToJson(state: MultiCompanyDB) {
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
   try {
     if (fs.existsSync(DB_FILE_PATH)) {
-      const raw = await fs.promises.readFile(DB_FILE_PATH, 'utf-8');
+      const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
       const loadedDB = JSON.parse(raw);
       console.log('Loaded database from database.json');
       cachedDb = loadedDB;
@@ -330,7 +330,7 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
     if (DB_FILE_PATH !== initialDbPathToUse && fs.existsSync(initialDbPathToUse)) {
       try {
         console.log('Copying initial database.json to writable location:', DB_FILE_PATH);
-        const raw = await fs.promises.readFile(initialDbPathToUse, 'utf-8');
+        const raw = fs.readFileSync(initialDbPathToUse, 'utf-8');
         const loadedDB = JSON.parse(raw);
         await saveStateToJson(loadedDB);
         cachedDb = loadedDB;
