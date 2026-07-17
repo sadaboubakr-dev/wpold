@@ -8,6 +8,7 @@ import React, { useState, useEffect } from 'react';
 import { EnterpriseInfo } from '../types';
 import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../utils/supabaseClient';
 
 interface SettingsProps {
   enterprise: EnterpriseInfo;
@@ -70,12 +71,20 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
   // Database connection diagnostics state
   const [dbStatus, setDbStatus] = useState<any>(null);
+  const [supabaseClientStatus, setSupabaseClientStatus] = useState<{
+    connected: boolean;
+    pingMs: number | null;
+    error: string | null;
+    url: string;
+  } | null>(null);
   const [isTestingDb, setIsTestingDb] = useState(false);
   const [testError, setTestError] = useState('');
 
   const handleTestDbConnections = React.useCallback(async () => {
     setIsTestingDb(true);
     setTestError('');
+    
+    // 1. Test Server/Postgres connection
     try {
       const res = await fetch('/api/debug/db-status');
       if (!res.ok) {
@@ -85,6 +94,37 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       setDbStatus(data);
     } catch (err: any) {
       setTestError(err.message || 'Impossible de se connecter au serveur de diagnostics.');
+    }
+
+    // 2. Test Supabase Client connection (REST API)
+    try {
+      const startTime = Date.now();
+      const { error: sbError } = await supabase.from('users').select('*', { head: true, count: 'exact' });
+      const duration = Date.now() - startTime;
+      
+      if (sbError && sbError.message === 'fetch failed') {
+        setSupabaseClientStatus({
+          connected: false,
+          pingMs: null,
+          error: "Impossible de joindre l'URL du projet Supabase. Vérifiez la clé et l'URL.",
+          url: import.meta.env.VITE_SUPABASE_URL || 'https://vtebnrysnzasnsyoynqf.supabase.co'
+        });
+      } else {
+        // Even if permission is denied or no such table, receiving any response means connection is established
+        setSupabaseClientStatus({
+          connected: true,
+          pingMs: duration,
+          error: sbError ? sbError.message : null,
+          url: import.meta.env.VITE_SUPABASE_URL || 'https://vtebnrysnzasnsyoynqf.supabase.co'
+        });
+      }
+    } catch (err: any) {
+      setSupabaseClientStatus({
+        connected: false,
+        pingMs: null,
+        error: err.message || 'Erreur client Supabase inattendue',
+        url: import.meta.env.VITE_SUPABASE_URL || 'https://vtebnrysnzasnsyoynqf.supabase.co'
+      });
     } finally {
       setIsTestingDb(false);
     }
@@ -566,7 +606,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
 
         <p className="text-xs text-zinc-400 font-medium leading-relaxed">
-          Vérifiez l'état de connexion de l'application avec le système de base de données principal : **Supabase PostgreSQL** pour la persistance relationnelle et la gestion sécurisée de vos comptes.
+          Vérifiez l'état de connexion de l'application avec le système de base de données principal : **Supabase PostgreSQL** pour la persistance relationnelle, et **Supabase JS Client** pour l'intégration des fonctionnalités d'API modernes.
         </p>
 
         {testError && (
@@ -576,7 +616,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Supabase Card */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
@@ -638,6 +678,60 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Supabase REST Client Card */}
+          <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <Database className="w-4 h-4 text-blue-500" />
+                  Supabase Client JS (REST API)
+                </h4>
+                {supabaseClientStatus ? (
+                  supabaseClientStatus.connected ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-blue-500/10 text-blue-500 border border-blue-500/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                      Opérationnel ({supabaseClientStatus.pingMs}ms)
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-danger/10 text-danger border border-danger/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-danger" />
+                      Erreur d'accès
+                    </span>
+                  )
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-zinc-800 text-zinc-500 border border-zinc-700">
+                    En attente...
+                  </span>
+                )}
+              </div>
+
+              {supabaseClientStatus?.error && (
+                <div className="p-3 bg-blue-500/5 border border-blue-500/10 rounded-xl text-[11px] text-blue-300/90 font-mono leading-relaxed whitespace-pre-wrap break-all">
+                  <strong>Message API / Code :</strong> {supabaseClientStatus.error}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-2 text-[11px]">
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
+                  <span className="text-zinc-500 font-medium block">URL de l'API REST</span>
+                  <span className="text-zinc-300 font-bold font-mono break-all select-all">{supabaseClientStatus?.url || 'Chargement...'}</span>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-zinc-950/30 rounded-xl border border-zinc-900/30 text-[11px] text-zinc-400 font-medium space-y-2">
+                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
+                  SDK & Intégration
+                </span>
+                <p className="text-zinc-500 leading-relaxed font-medium">
+                  Le client Supabase JS est initialisé avec succès et prêt à être utilisé dans vos composants via :
+                </p>
+                <div className="bg-zinc-950/80 p-2 rounded-lg font-mono text-[10px] text-blue-400 border border-zinc-900 overflow-x-auto whitespace-nowrap">
+                  import &#123; supabase &#125; from '../utils/supabaseClient';
+                </div>
+              </div>
             </div>
           </div>
         </div>
