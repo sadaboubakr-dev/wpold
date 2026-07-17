@@ -12,8 +12,6 @@ import archiver from 'archiver';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
-import { initializeApp, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
 import pg from 'pg';
 const { Pool } = pg;
 
@@ -258,40 +256,6 @@ function createDefaultState(): MultiCompanyDB {
     }
   };
 }
-
-const getFirestoreDb = () => {
-  if (getApps().length === 0) {
-    let projectId = 'oauth-aa0ae';
-    try {
-      let configPath = path.join(APP_ROOT, 'firebase-applet-config.json');
-      if (!fs.existsSync(configPath)) {
-        const fallbackPaths = [
-          path.join(process.cwd(), 'firebase-applet-config.json'),
-          path.join(process.cwd(), 'api', 'firebase-applet-config.json'),
-          path.join(__dirname, 'firebase-applet-config.json'),
-          path.join(__dirname, '..', 'firebase-applet-config.json')
-        ];
-        for (const p of fallbackPaths) {
-          if (fs.existsSync(p)) {
-            configPath = p;
-            break;
-          }
-        }
-      }
-      if (fs.existsSync(configPath)) {
-        const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-        if (config.projectId) projectId = config.projectId;
-      }
-    } catch (e) {
-      console.error('Error reading project ID:', e);
-    }
-    initializeApp({
-      projectId: projectId,
-    });
-  }
-  const databaseId = 'ai-studio-comptabilitscfal-e09bddc0-adea-4b49-8187-59ec2eef149d';
-  return getFirestore(databaseId);
-};
 
 // --- SUPABASE POSTGRESQL CONNECTION & OPERATIONS ---
 const SUPABASE_CONFIG = {
@@ -848,47 +812,7 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
       }
     }
 
-    if (process.env.VERCEL !== "true" && process.env.NETLIFY !== "true") {
-      console.log('database.json not found. Checking if there is Firestore data to migrate...');
-      try {
-        const fdb = getFirestoreDb();
-        const globalRef = fdb.collection('accounting_state').doc('global');
-        const globalDoc = await globalRef.get();
-
-        if (globalDoc.exists) {
-          console.log('Firestore data found! Migrating to database.json...');
-          const globalData = globalDoc.data() || {};
-          const activeCompanyId = globalData.activeCompanyId || 'default';
-          const users = globalData.users || [];
-          const auditLogs = globalData.auditLogs || [];
-
-          const companiesObj: { [id: string]: CompanyData } = {};
-          const companiesColl = fdb.collection('accounting_companies');
-          const companiesSnapshot = await companiesColl.get();
-          
-          companiesSnapshot.forEach((doc: any) => {
-            companiesObj[doc.id] = doc.data() as CompanyData;
-          });
-
-          const migratedDB: MultiCompanyDB = {
-            activeCompanyId,
-            users,
-            auditLogs,
-            companies: companiesObj
-          };
-
-          await saveStateToJson(migratedDB);
-          cachedDb = migratedDB;
-          return migratedDB;
-        }
-      } catch (firestoreErr: any) {
-        console.log('Firestore migration checked but skipped or failed:', firestoreErr.message);
-      }
-    } else {
-      console.log('Running in serverless cloud environment (Vercel/Netlify): skipping Firestore lookup.');
-    }
-
-    console.log('No database.json and no Firestore data found. Creating default state...');
+    console.log('No database.json found. Creating default state...');
     const defState = createDefaultState();
     await saveStateToJson(defState);
     cachedDb = defState;
@@ -1017,6 +941,47 @@ app.get('/api/health', (req: any, res) => {
   res.json({ status: 'ok' });
 });
 
+app.get('/api/debug/db-status', async (req: any, res) => {
+  const status: any = {
+    timestamp: new Date().toISOString(),
+    postgres: {
+      connected: false,
+      host: SUPABASE_CONFIG.host,
+      database: SUPABASE_CONFIG.database,
+      user: SUPABASE_CONFIG.user,
+      error: null,
+      pingMs: null,
+      tableCounts: {}
+    }
+  };
+
+  // 1. Check Postgres
+  try {
+    const pool = getPgPool();
+    const startTime = Date.now();
+    const client = await pool.connect();
+    const duration = Date.now() - startTime;
+    status.postgres.connected = true;
+    status.postgres.pingMs = duration;
+
+    // Check table counts
+    const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
+    for (const table of tables) {
+      try {
+        const countRes = await client.query(`SELECT COUNT(*) FROM "${table}"`);
+        status.postgres.tableCounts[table] = parseInt(countRes.rows[0].count, 10);
+      } catch (tableErr: any) {
+        status.postgres.tableCounts[table] = -1; // Table doesn't exist yet or other error
+      }
+    }
+    client.release();
+  } catch (pgErr: any) {
+    status.postgres.error = pgErr.message;
+  }
+
+  res.json(status);
+});
+
 app.get('/healthz', (req: any, res) => {
   res.status(200).send('OK');
 });
@@ -1037,162 +1002,18 @@ app.post('/api/auth/login', (req: any, res) => {
   res.json({ success: true, token, user: userWithoutPassword });
 });
 
-app.post('/api/auth/google', async (req: any, res) => {
-  const { idToken } = req.body;
-  if (!idToken) {
-    return res.status(400).json({ error: 'ID Token requis.' });
-  }
-
-  try {
-    let email: string | undefined;
-    let name: string | undefined;
-
-    const googleRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`);
-    if (googleRes.ok) {
-      const payload: any = await googleRes.json();
-      email = payload.email;
-      name = payload.name;
-    } else {
-      // Fallback: decode token safely if it's a Firebase ID Token or direct Google account token
-      try {
-        const decoded = jwt.decode(idToken) as any;
-        if (decoded && (decoded.iss?.includes('securetoken.google.com') || decoded.iss?.includes('accounts.google.com'))) {
-          email = decoded.email;
-          name = decoded.name;
-        }
-      } catch (err) {
-        console.error('Error decoding token fallback:', err);
-      }
-    }
-
-    if (!email) {
-      return res.status(401).json({ error: 'Token Google invalide ou expiré.' });
-    }
-
-    const fullDb = readFullDB();
-    const activeCompany = fullDb.companies[fullDb.activeCompanyId];
-    const googleAuthEnabled = activeCompany?.enterprise?.googleAuthEnabled !== false;
-    const googleAuthAutoCreate = activeCompany?.enterprise?.googleAuthAutoCreate !== false;
-    const googleAuthDefaultRole = activeCompany?.enterprise?.googleAuthDefaultRole || 'ADMIN';
-
-    if (!googleAuthEnabled) {
-      return res.status(403).json({ error: "L'authentification Google est désactivée pour cette entreprise." });
-    }
-
-    let user = fullDb.users.find(u => u.googleEmail === email || u.email === email);
-
-    if (!user) {
-      if (!googleAuthAutoCreate) {
-        return res.status(403).json({ error: "La création automatique de compte via Google est désactivée. Veuillez demander à un administrateur de vous ajouter." });
-      }
-
-      // Create user if not exists
-      user = {
-        id: 'user-' + Date.now(),
-        name: name || email.split('@')[0],
-        email: email,
-        googleEmail: email,
-        passwordHash: '', // Google users don't have a password hash
-        role: googleAuthDefaultRole as UserRole,
-        createdAt: new Date().toISOString()
-      };
-      fullDb.users.push(user);
-      writeFullDB(fullDb);
-    }
-
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, name: user.name },
-      JWT_SECRET,
-      { expiresIn: '24h' }
-    );
-
-    const { passwordHash, ...userWithoutPassword } = user;
-    res.json({ success: true, token, user: userWithoutPassword });
-  } catch (error: any) {
-    console.error('Erreur authentification Google:', error);
-    res.status(500).json({ error: 'Une erreur est survenue lors de l\'authentification Google.' });
-  }
+app.post('/api/auth/google', (req: any, res) => {
+  res.status(501).json({ error: 'L\'authentification Google est désactivée car le service Firebase a été supprimé.' });
 });
 
 // Link Google account to existing user
-app.post('/api/auth/link-google', authenticateToken, async (req: any, res) => {
-  const { idToken } = req.body;
-  if (!idToken) {
-    return res.status(400).json({ error: 'ID Token requis.' });
-  }
-
-  try {
-    let email: string | undefined;
-
-    const googleRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`);
-    if (googleRes.ok) {
-      const payload: any = await googleRes.json();
-      email = payload.email;
-    } else {
-      try {
-        const decoded = jwt.decode(idToken) as any;
-        if (decoded && (decoded.iss?.includes('securetoken.google.com') || decoded.iss?.includes('accounts.google.com'))) {
-          email = decoded.email;
-        }
-      } catch (err) {
-        console.error('Error decoding token fallback:', err);
-      }
-    }
-
-    if (!email) {
-      return res.status(401).json({ error: 'Token Google invalide ou expiré.' });
-    }
-
-    const fullDb = readFullDB();
-    
-    // Check if this Google account is already linked to another user
-    const existingLink = fullDb.users.find(u => u.googleEmail === email && u.id !== req.user.id);
-    if (existingLink) {
-      return res.status(400).json({ error: `Ce compte Google est déjà associé à l'utilisateur : ${existingLink.name}` });
-    }
-
-    // Find current user and update
-    const userIndex = fullDb.users.findIndex(u => u.id === req.user.id);
-    if (userIndex === -1) {
-      return res.status(404).json({ error: 'Utilisateur non trouvé.' });
-    }
-
-    fullDb.users[userIndex].googleEmail = email;
-    writeFullDB(fullDb);
-
-    const { passwordHash, ...userWithoutPassword } = fullDb.users[userIndex];
-    res.json({ success: true, message: 'Compte Google associé avec succès.', user: userWithoutPassword });
-  } catch (error: any) {
-    console.error('Erreur association Google:', error);
-    res.status(500).json({ error: 'Une erreur est survenue lors de l\'association du compte Google.' });
-  }
+app.post('/api/auth/link-google', authenticateToken, (req: any, res) => {
+  res.status(501).json({ error: 'L\'association Google est désactivée car le service Firebase a été supprimé.' });
 });
 
 // Unlink Google account from user
 app.post('/api/auth/unlink-google', authenticateToken, (req: any, res) => {
-  try {
-    const fullDb = readFullDB();
-    const userIndex = fullDb.users.findIndex(u => u.id === req.user.id);
-    if (userIndex === -1) {
-      return res.status(404).json({ error: 'Utilisateur non trouvé.' });
-    }
-
-    const user = fullDb.users[userIndex];
-    
-    // Validate we don't lock out the user
-    if (!user.passwordHash && (!user.email || user.email === user.googleEmail)) {
-      return res.status(400).json({ error: "Vous ne pouvez pas dissocier votre compte Google car vous n'avez pas de mot de passe configuré pour la connexion standard." });
-    }
-
-    user.googleEmail = undefined;
-    writeFullDB(fullDb);
-
-    const { passwordHash, ...userWithoutPassword } = user;
-    res.json({ success: true, message: 'Compte Google dissocié avec succès.', user: userWithoutPassword });
-  } catch (error: any) {
-    console.error('Erreur dissociation Google:', error);
-    res.status(500).json({ error: 'Une erreur est survenue lors de la dissociation.' });
-  }
+  res.status(501).json({ error: 'La dissociation Google est désactivée car le service Firebase a été supprimé.' });
 });
 
 app.get('/api/auth/me', authenticateToken, (req: any, res) => {

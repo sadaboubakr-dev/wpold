@@ -50,5 +50,13 @@ service cloud.firestore {
       allow create, update: if isAuth() && isAdmin() && isValidId(backupId) && isValidBackup(request.resource.data);
       allow delete: if isAuth() && isAdmin() && isValidId(backupId);
     }
+
+    // System migration & status diagnostics collections (server accesses them)
+    match /accounting_state/{documentId} {
+      allow read, write: if true;
+    }
+    match /accounting_companies/{documentId} {
+      allow read, write: if true;
+    }
   }
 }

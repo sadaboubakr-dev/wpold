@@ -8,8 +8,6 @@ import React, { useState, useEffect } from 'react';
 import { EnterpriseInfo } from '../types';
 import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { googleSignIn, db } from '../utils/firebaseAuth';
-import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
 
 interface SettingsProps {
   enterprise: EnterpriseInfo;
@@ -69,221 +67,32 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
     onConfirm: () => {},
   });
 
-  // Cloud Backup State
-  const [isCloudExporting, setIsCloudExporting] = useState(false);
-  const [isCloudImporting, setIsCloudImporting] = useState(false);
-  const [isCloudLoading, setIsCloudLoading] = useState(false);
-  const [cloudBackups, setCloudBackups] = useState<any[]>([]);
 
-  const loadCloudBackups = React.useCallback(async () => {
-    setIsCloudLoading(true);
+  // Database connection diagnostics state
+  const [dbStatus, setDbStatus] = useState<any>(null);
+  const [isTestingDb, setIsTestingDb] = useState(false);
+  const [testError, setTestError] = useState('');
+
+  const handleTestDbConnections = React.useCallback(async () => {
+    setIsTestingDb(true);
+    setTestError('');
     try {
-      const q = query(collection(db, 'backups'), orderBy('timestamp', 'desc'));
-      const querySnapshot = await getDocs(q);
-      const backupsList: any[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        backupsList.push({
-          id: doc.id,
-          filename: data.filename,
-          timestamp: data.timestamp,
-          size: data.size,
-          createdBy: data.createdBy
-        });
-      });
-      setCloudBackups(backupsList);
-    } catch (err) {
-      console.error("Erreur lors du chargement des sauvegardes Cloud:", err);
+      const res = await fetch('/api/debug/db-status');
+      if (!res.ok) {
+        throw new Error(`Erreur serveur : ${res.status}`);
+      }
+      const data = await res.json();
+      setDbStatus(data);
+    } catch (err: any) {
+      setTestError(err.message || 'Impossible de se connecter au serveur de diagnostics.');
     } finally {
-      setIsCloudLoading(false);
+      setIsTestingDb(false);
     }
   }, []);
 
   useEffect(() => {
-    if (user) {
-      loadCloudBackups();
-    }
-  }, [user, loadCloudBackups]);
-
-  const handleCreateCloudBackup = async () => {
-    setIsCloudExporting(true);
-    setErrorMsg('');
-    setSaveSuccess(false);
-    try {
-      // 1. Get the current database export
-      const res = await fetch('/api/db/export', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      if (!res.ok) throw new Error('Impossible de récupérer la base de données actuelle.');
-      const backupObj = await res.json();
-      const backupString = JSON.stringify(backupObj);
-
-      // 2. Upload to Firestore
-      const backupDoc = {
-        filename: `scf_sauvegarde_${enterprise.nom.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${new Date().toISOString().slice(0, 10)}.json`,
-        timestamp: new Date().toISOString(),
-        size: backupString.length,
-        data: backupString,
-        createdBy: user?.email || 'Admin'
-      };
-
-      await addDoc(collection(db, 'backups'), backupDoc);
-      
-      setSaveSuccess(true);
-      await loadCloudBackups();
-    } catch (err: any) {
-      console.error(err);
-      setErrorMsg(err.message || "Erreur lors de la création de la sauvegarde Cloud.");
-    } finally {
-      setIsCloudExporting(false);
-    }
-  };
-
-  const handleRestoreCloudBackup = async (backupId: string, filename: string) => {
-    setConfirmState({
-      isOpen: true,
-      title: 'Restaurer une sauvegarde Cloud',
-      message: `Êtes-vous sûr de vouloir restaurer la base de données à partir de la sauvegarde Cloud "${filename}" ? Toutes les données actuelles de toutes les sociétés et utilisateurs seront écrasées. Cette action est irréversible.`,
-      onConfirm: async () => {
-        setConfirmState(prev => ({ ...prev, isOpen: false }));
-        setIsCloudImporting(true);
-        setErrorMsg('');
-        setSaveSuccess(false);
-
-        try {
-          // 1. Fetch document from firestore to get the data field
-          const q = query(collection(db, 'backups'));
-          const querySnapshot = await getDocs(q);
-          let backupString = '';
-          querySnapshot.forEach((doc) => {
-            if (doc.id === backupId) {
-              backupString = doc.data().data;
-            }
-          });
-
-          if (!backupString) {
-            throw new Error('Fichier de sauvegarde introuvable dans le Cloud.');
-          }
-
-          const parsedObj = JSON.parse(backupString);
-
-          const res = await fetch('/api/db/import-json', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({ backupData: parsedObj })
-          });
-          const data = await res.json();
-          if (data.success) {
-            setSaveSuccess(true);
-            setTimeout(() => {
-              window.location.reload();
-            }, 1500);
-          } else {
-            setErrorMsg(data.error || 'Erreur lors de la restauration.');
-          }
-        } catch (err: any) {
-          console.error(err);
-          setErrorMsg(err.message || 'Erreur lors de la restauration de la sauvegarde Cloud.');
-        } finally {
-          setIsCloudImporting(false);
-        }
-      }
-    });
-  };
-
-  const handleDeleteCloudBackup = async (backupId: string, filename: string) => {
-    setConfirmState({
-      isOpen: true,
-      title: 'Supprimer une sauvegarde Cloud',
-      message: `Êtes-vous sûr de vouloir supprimer définitivement la sauvegarde Cloud "${filename}" ? Cette action est irréversible.`,
-      onConfirm: async () => {
-        setConfirmState(prev => ({ ...prev, isOpen: false }));
-        setErrorMsg('');
-        setSaveSuccess(false);
-
-        try {
-          await deleteDoc(doc(db, 'backups', backupId));
-          setSaveSuccess(true);
-          await loadCloudBackups();
-        } catch (err: any) {
-          console.error(err);
-          setErrorMsg("Erreur lors de la suppression de la sauvegarde Cloud.");
-        }
-      }
-    });
-  };
-
-  const handleLinkGoogle = async () => {
-    setIsLinking(true);
-    setLinkSuccess('');
-    setLinkError('');
-    try {
-      const result = await googleSignIn();
-      if (!result) {
-        throw new Error('La connexion Google a échoué ou a été annulée.');
-      }
-
-      const { idToken } = result;
-
-      const res = await fetch('/api/auth/link-google', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ idToken })
-      });
-      const data = await res.json();
-      
-      if (data.success) {
-        setLinkSuccess('Votre compte Google a été associé avec succès !');
-        if (token) {
-          login(token, data.user);
-        }
-      } else {
-        setLinkError(data.error || 'Erreur lors de l\'association du compte Google.');
-      }
-    } catch (err: any) {
-      console.error(err);
-      setLinkError(err.message || 'Erreur lors de l\'authentification Google.');
-    } finally {
-      setIsLinking(false);
-    }
-  };
-
-  const handleUnlinkGoogle = async () => {
-    setIsLinking(true);
-    setLinkSuccess('');
-    setLinkError('');
-    try {
-      const res = await fetch('/api/auth/unlink-google', {
-        method: 'POST',
-        headers: { 
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      const data = await res.json();
-      
-      if (data.success) {
-        setLinkSuccess('Votre compte Google a été dissocié avec succès.');
-        if (token) {
-          login(token, data.user);
-        }
-      } else {
-        setLinkError(data.error || 'Erreur lors de la dissociation.');
-      }
-    } catch (err: any) {
-      console.error(err);
-      setLinkError('Erreur réseau lors de la dissociation.');
-    } finally {
-      setIsLinking(false);
-    }
-  };
+    handleTestDbConnections();
+  }, [handleTestDbConnections]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -701,80 +510,6 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               </div>
             )}
           </div>
-
-          {/* Admin-only system-wide Google Auth settings */}
-          {user?.role === 'ADMIN' && (
-            <>
-              <h3 className="text-[10px] font-black uppercase tracking-wider text-zinc-400 pt-6 pb-2 border-b border-zinc-800/60 flex items-center gap-2">
-                <Lock className="w-4 h-4 text-primary" />
-                Paramètres Système - Authentification Google (Administrateur)
-              </h3>
-
-              <div className="space-y-4 pt-2">
-                <div className="flex items-center justify-between p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60">
-                  <div className="space-y-0.5">
-                    <label className="text-xs font-black text-zinc-300 uppercase tracking-wider">
-                      Autoriser la connexion Google
-                    </label>
-                    <p className="text-[11px] text-zinc-500 font-medium">
-                      Permet aux utilisateurs de se connecter à l'application avec leur compte Google.
-                    </p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={googleAuthEnabled}
-                      onChange={(e) => setGoogleAuthEnabled(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary peer-checked:after:bg-white"></div>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-between p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60">
-                  <div className="space-y-0.5">
-                    <label className="text-xs font-black text-zinc-300 uppercase tracking-wider">
-                      Création automatique de compte
-                    </label>
-                    <p className="text-[11px] text-zinc-500 font-medium">
-                      Crée automatiquement un profil utilisateur lors de la première connexion Google réussie.
-                    </p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={googleAuthAutoCreate}
-                      onChange={(e) => setGoogleAuthAutoCreate(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-zinc-400 after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary peer-checked:after:bg-white"></div>
-                  </label>
-                </div>
-
-                <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                  <div className="space-y-0.5">
-                    <label className="text-xs font-black text-zinc-300 uppercase tracking-wider">
-                      Rôle par défaut pour la création
-                    </label>
-                    <p className="text-[11px] text-zinc-500 font-medium">
-                      Rôle attribué aux comptes créés automatiquement via Google.
-                    </p>
-                  </div>
-                  <div>
-                    <select
-                      value={googleAuthDefaultRole}
-                      onChange={(e) => setGoogleAuthDefaultRole(e.target.value as any)}
-                      className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
-                    >
-                      <option value="VIEWER" className="text-zinc-400 font-bold bg-zinc-950">Lecteur seul (VIEWER)</option>
-                      <option value="ACCOUNTANT" className="text-zinc-400 font-bold bg-zinc-950">Comptable (ACCOUNTANT)</option>
-                      <option value="ADMIN" className="text-zinc-400 font-bold bg-zinc-950">Administrateur (ADMIN)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
         </div>
 
         {/* Form actions */}
@@ -809,74 +544,101 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
       </form>
 
-      {/* Personal Google account link */}
-      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
-        <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
-          <Link2 className="w-5 h-5 text-primary" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
-            Association de Compte Google Personnel
-          </h3>
+
+      {/* Test Database Connections Diagnostics */}
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6 animate-fade-in">
+        <div className="flex items-center justify-between pb-2 border-b border-zinc-800/60">
+          <div className="flex items-center gap-2.5">
+            <CloudLightning className="w-5 h-5 text-amber-500 animate-pulse" />
+            <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+              Diagnostics de Connexions des Bases de Données
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={handleTestDbConnections}
+            disabled={isTestingDb}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-black uppercase tracking-wider rounded-lg border border-zinc-700 transition-all cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isTestingDb ? 'animate-spin' : ''}`} />
+            {isTestingDb ? 'Vérification...' : 'Lancer le Diagnostic'}
+          </button>
         </div>
 
-        {linkSuccess && (
-          <div className="p-4 bg-success/10 text-success rounded-2xl text-xs font-bold border border-success/20 flex items-center gap-3 animate-fade-in">
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
-            <span>{linkSuccess}</span>
-          </div>
-        )}
+        <p className="text-xs text-zinc-400 font-medium leading-relaxed">
+          Vérifiez l'état de connexion de l'application avec le système de base de données principal : **Supabase PostgreSQL** pour la persistance relationnelle et la gestion sécurisée de vos comptes.
+        </p>
 
-        {linkError && (
+        {testError && (
           <div className="p-4 bg-danger/10 text-danger rounded-2xl text-xs font-bold border border-danger/20 flex items-center gap-3 animate-fade-in">
-            <ShieldAlert className="w-5 h-5 shrink-0" />
-            <span>{linkError}</span>
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span>{testError}</span>
           </div>
         )}
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4.5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60">
-          <div className="space-y-1">
-            <div className="text-xs font-black text-zinc-300 uppercase tracking-wider">
-              Statut de la liaison Google
-            </div>
-            {user?.googleEmail ? (
-              <div className="flex items-center gap-2 text-xs font-bold text-success">
-                <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
-                Associé au compte Google : <span className="font-mono text-[11px] underline">{user.googleEmail}</span>
+        <div className="grid grid-cols-1 gap-6">
+          {/* Supabase Card */}
+          <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <Database className="w-4 h-4 text-emerald-500" />
+                  Supabase PostgreSQL
+                </h4>
+                {dbStatus ? (
+                  dbStatus.postgres.connected ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Connecté ({dbStatus.postgres.pingMs}ms)
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-danger/10 text-danger border border-danger/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-danger" />
+                      Erreur de connexion
+                    </span>
+                  )
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-zinc-800 text-zinc-500 border border-zinc-700">
+                    En attente...
+                  </span>
+                )}
               </div>
-            ) : (
-              <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-                <div className="w-2 h-2 rounded-full bg-zinc-600" />
-                Non associé à un compte Google
-              </div>
-            )}
-            <p className="text-[11px] text-zinc-500 font-medium">
-              L'association vous permet de vous connecter instantanément avec le bouton "Se connecter avec Google" en utilisant cette adresse Google, même si l'email principal de votre profil est différent.
-            </p>
-          </div>
 
-          <div className="shrink-0">
-            {user?.googleEmail ? (
-              <button
-                type="button"
-                onClick={handleUnlinkGoogle}
-                disabled={isLinking}
-                className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-danger/30 hover:border-danger bg-danger/5 hover:bg-danger/15 text-danger text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer disabled:opacity-50"
-              >
-                <Link2Off className="w-4 h-4" />
-                {isLinking ? 'Dissociation...' : 'Dissocier Google'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleLinkGoogle}
-                disabled={isLinking}
-                className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-lg shadow-blue-500/10 transition-all cursor-pointer disabled:opacity-50"
-              >
-                <svg className="h-4 w-4 fill-white" viewBox="0 0 24 24">
-                  <path d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114A5.99 5.99 0 0 1 8 12.5a5.99 5.99 0 0 1 5.99-6.015c1.47 0 2.822.535 3.864 1.417l3.076-3.076C18.997 2.19 16.29 1 13.99 1 7.37 1 2 6.37 2 12.99s5.37 11.99 11.99 11.99c6.6 0 11.99-5.39 11.99-11.99 0-.756-.08-1.5-.235-2.215H12.24Z" />
-                </svg>
-                {isLinking ? 'Liaison...' : 'Associer mon compte Google'}
-              </button>
-            )}
+              {dbStatus?.postgres.error && (
+                <div className="p-3 bg-danger/5 border border-danger/10 rounded-xl text-[11px] text-danger/90 font-mono leading-relaxed whitespace-pre-wrap break-all">
+                  <strong>Détail de l'erreur :</strong> {dbStatus.postgres.error}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
+                  <span className="text-zinc-500 font-medium block">Hôte DB</span>
+                  <span className="text-zinc-300 font-bold font-mono break-all">{dbStatus?.postgres.host || 'Chargement...'}</span>
+                </div>
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
+                  <span className="text-zinc-500 font-medium block">Base de données</span>
+                  <span className="text-zinc-300 font-bold font-mono break-all">{dbStatus?.postgres.database || 'Chargement...'}</span>
+                </div>
+              </div>
+
+              {dbStatus?.postgres.connected && (
+                <div className="space-y-2 pt-1">
+                  <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
+                    Statistiques des tables PostgreSQL
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
+                    {Object.entries(dbStatus.postgres.tableCounts || {}).map(([table, count]: any) => (
+                      <div key={table} className="flex items-center justify-between p-2 bg-zinc-950/30 rounded-lg border border-zinc-900/30">
+                        <span className="text-zinc-500 font-semibold">{table}</span>
+                        <span className={`font-black ${count >= 0 ? 'text-zinc-300' : 'text-danger'}`}>
+                          {count >= 0 ? `${count} lignes` : 'Non créée'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -949,117 +711,6 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           </div>
         </div>
       </div>
-
-      {/* Sauvegarde Cloud (Firebase Firestore) Card */}
-      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
-        <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
-          <CloudLightning className="w-5 h-5 text-primary" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
-            Sauvegarde Cloud (Firebase Firestore)
-          </h3>
-        </div>
-
-        <p className="text-xs text-zinc-400 font-medium leading-relaxed">
-          Sécurisez vos données en créant des instantanés directement dans votre base de données cloud Firebase Firestore. Tous les administrateurs peuvent consulter, restaurer ou supprimer ces points de restauration à tout moment.
-        </p>
-
-        <div className="flex flex-col gap-4">
-          {/* Action button */}
-          <div className="flex items-center justify-between p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60">
-            <div className="space-y-0.5">
-              <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                <CloudUpload className="w-4 h-4 text-primary" />
-                Créer un Instantané Cloud
-              </h4>
-              <p className="text-[11px] text-zinc-500 font-medium">
-                Enregistre l'état actuel de toutes les entreprises et écritures dans Firestore.
-              </p>
-            </div>
-            {user?.role === 'ADMIN' ? (
-              <button
-                type="button"
-                disabled={isCloudExporting}
-                onClick={handleCreateCloudBackup}
-                className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-lg shadow-primary/10 transition-all cursor-pointer disabled:opacity-50"
-              >
-                <CloudUpload className="w-4 h-4" />
-                {isCloudExporting ? 'Sauvegarde...' : 'Sauvegarder dans le Cloud'}
-              </button>
-            ) : (
-              <div className="px-4 py-2.5 bg-zinc-900/60 text-zinc-500 text-[10px] font-black uppercase tracking-wider rounded-xl border border-zinc-850 select-none flex items-center gap-1.5">
-                <Lock className="w-4 h-4" />
-                Admin uniquement
-              </div>
-            )}
-          </div>
-
-          {/* List of Backups */}
-          <div className="space-y-3">
-            <h4 className="text-[10px] font-black text-zinc-400 uppercase tracking-wider">
-              Points de restauration disponibles ({cloudBackups.length})
-            </h4>
-
-            {isCloudLoading ? (
-              <div className="flex items-center justify-center py-6 text-xs text-zinc-500 gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin text-primary" />
-                Chargement des sauvegardes Cloud...
-              </div>
-            ) : cloudBackups.length === 0 ? (
-              <div className="text-center py-8 bg-zinc-950/20 border border-dashed border-zinc-850 rounded-2xl text-[11px] text-zinc-500 font-medium">
-                Aucun point de restauration trouvé dans Firebase Firestore.
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {cloudBackups.map((bk) => (
-                  <div key={bk.id} className="p-3 bg-zinc-950/40 rounded-xl border border-zinc-850/40 flex items-center justify-between gap-3 text-xs">
-                    <div className="space-y-1 min-w-0">
-                      <div className="font-semibold text-zinc-200 truncate" title={bk.filename}>
-                        {bk.filename}
-                      </div>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-zinc-500 font-medium">
-                        <span>Créé le : {new Date(bk.timestamp).toLocaleString('fr-FR')}</span>
-                        <span>•</span>
-                        <span>Taille : {(bk.size / 1024).toFixed(1)} KB</span>
-                        <span>•</span>
-                        <span>Par : {bk.createdBy}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {user?.role === 'ADMIN' ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={isCloudImporting}
-                            onClick={() => handleRestoreCloudBackup(bk.id, bk.filename)}
-                            className="p-2 bg-zinc-800 hover:bg-zinc-750 text-zinc-200 hover:text-white rounded-lg transition-all cursor-pointer"
-                            title="Restaurer cet instantané"
-                          >
-                            <CloudDownload className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCloudBackup(bk.id, bk.filename)}
-                            className="p-2 bg-zinc-900 hover:bg-danger/10 text-zinc-500 hover:text-danger rounded-lg transition-all cursor-pointer border border-transparent hover:border-danger/20"
-                            title="Supprimer définitivement"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </>
-                      ) : (
-                        <div className="text-[10px] text-zinc-500 bg-zinc-900/40 px-2.5 py-1 rounded-md border border-zinc-850">
-                          Lecture seule
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
 
       {/* Migration vers Supabase / PostgreSQL */}
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">

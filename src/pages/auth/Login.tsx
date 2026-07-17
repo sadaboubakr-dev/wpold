@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { Building2, Lock, Mail, Play, AlertCircle, RefreshCw, ShieldAlert } from 'lucide-react';
-import { googleSignIn } from '../../utils/firebaseAuth';
+import { Building2, Lock, Mail, Play, AlertCircle, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export function Login() {
@@ -25,66 +24,27 @@ export function Login() {
         body: JSON.stringify({ email, password })
       });
       
-      // If server does not respond with JSON, or fails with non-OK status, handle it cleanly
+      // If server responds with JSON, handle success or error cleanly even for non-OK status codes (like 401)
       const contentType = res.headers.get('content-type');
-      if (!res.ok || !contentType || !contentType.includes('application/json')) {
+      const isJson = contentType && contentType.includes('application/json');
+
+      if (isJson) {
+        const data = await res.json();
+        if (res.ok && data.success) {
+          login(data.token, data.user);
+        } else {
+          setError(data.error || 'Identifiants de connexion incorrects');
+        }
+      } else {
         const errorText = await res.text();
         console.error('Server error response:', errorText);
         setIsServerError(true);
         setError('Le serveur de base de données ne répond pas correctement. (Erreur ' + res.status + ')');
-        return;
-      }
-
-      const data = await res.json();
-      if (data.success) {
-        login(data.token, data.user);
-      } else {
-        setError(data.error || 'Identifiants de connexion incorrects');
       }
     } catch (err: any) {
       console.error('Fetch login error:', err);
       setIsServerError(true);
       setError('Impossible de joindre le serveur. Cela est fréquent si l\'application est déployée sans base de données provisionnée.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setError('');
-    setIsServerError(false);
-    setIsLoading(true);
-
-    try {
-      const result = await googleSignIn();
-      if (!result) {
-        throw new Error('Google Sign-In failed');
-      }
-
-      const { idToken } = result;
-
-      const res = await fetch('/api/auth/google', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken })
-      });
-
-      const contentType = res.headers.get('content-type');
-      if (!res.ok || !contentType || !contentType.includes('application/json')) {
-        setIsServerError(true);
-        setError('Échec d\'authentification auprès du serveur avec Google.');
-        return;
-      }
-
-      const data = await res.json();
-      if (data.success) {
-        login(data.token, data.user);
-      } else {
-        setError(data.error || 'Erreur de connexion Google');
-      }
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || 'Erreur d\'authentification Google');
     } finally {
       setIsLoading(false);
     }
@@ -240,18 +200,6 @@ export function Login() {
             >
               <Play className="h-4 w-4 fill-current text-blue-600" />
               Lancer en Mode Démo (Hors-ligne)
-            </button>
-
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2.5 py-3 px-4 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-sm font-semibold transition-all duration-150 cursor-pointer"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24">
-                <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114A5.99 5.99 0 0 1 8 12.5a5.99 5.99 0 0 1 5.99-6.015c1.47 0 2.822.535 3.864 1.417l3.076-3.076C18.997 2.19 16.29 1 13.99 1 7.37 1 2 6.37 2 12.99s5.37 11.99 11.99 11.99c6.6 0 11.99-5.39 11.99-11.99 0-.756-.08-1.5-.235-2.215H12.24Z" />
-              </svg>
-              Se connecter avec Google
             </button>
           </div>
         </motion.div>
