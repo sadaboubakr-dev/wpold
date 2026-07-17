@@ -38,6 +38,7 @@
     "motion": "^12.23.24",
     "multer": "^2.2.0",
     "netlify-cli": "^26.2.0",
+    "pg": "^8.22.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "serverless-http": "^4.0.0",
@@ -57,6 +58,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.2.0",
     "@types/node": "^22.14.0",
+    "@types/pg": "^8.20.0",
     "@types/react-dom": "^19.2.3",
     "@types/stylis": "^4.2.7",
     "autoprefixer": "^10.4.21"

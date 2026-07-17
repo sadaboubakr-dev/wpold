@@ -6,7 +6,7 @@
 import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDairaId } from 'algeria-locations';
 import React, { useState, useEffect } from 'react';
 import { EnterpriseInfo } from '../types';
-import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning } from 'lucide-react';
+import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { googleSignIn, db } from '../utils/firebaseAuth';
 import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
@@ -50,6 +50,11 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+
+  // Supabase migration state
+  const [supabaseSql, setSupabaseSql] = useState('');
+  const [isGeneratingSql, setIsGeneratingSql] = useState(false);
+  const [sqlCopied, setSqlCopied] = useState(false);
 
   // Confirmation dialog state
   const [confirmState, setConfirmState] = useState<{
@@ -437,6 +442,48 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         }
       }
     });
+  };
+
+  const handleGenerateSupabaseSql = async () => {
+    setIsGeneratingSql(true);
+    setErrorMsg('');
+    try {
+      // Fetch full DB JSON
+      const res = await fetch('/api/db/export', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!res.ok) throw new Error('Impossible de récupérer les données comptables locales.');
+      const dbData = await res.json();
+      
+      // Generate SQL script
+      const sql = generateSupabaseSQL(dbData, enterprise);
+      setSupabaseSql(sql);
+    } catch (err: any) {
+      console.error(err);
+      setErrorMsg(err.message || 'Erreur lors de la génération du script SQL Supabase.');
+    } finally {
+      setIsGeneratingSql(false);
+    }
+  };
+
+  const handleCopySql = () => {
+    navigator.clipboard.writeText(supabaseSql);
+    setSqlCopied(true);
+    setTimeout(() => setSqlCopied(false), 2000);
+  };
+
+  const handleDownloadSql = () => {
+    const blob = new Blob([supabaseSql], { type: 'text/plain;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scf_migration_supabase_${new Date().toISOString().slice(0, 10)}.sql`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
   };
 
   return (
@@ -1014,6 +1061,103 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       </div>
 
 
+      {/* Migration vers Supabase / PostgreSQL */}
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
+          <CloudLightning className="w-5 h-5 text-primary" />
+          <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+            Migration vers Supabase / PostgreSQL (SCF Algérien)
+          </h3>
+        </div>
+
+        <p className="text-xs text-zinc-400 font-medium leading-relaxed font-sans">
+          Exportez l'intégralité de votre base de données locale (entreprises, plan de comptes SCF, écritures et factures comptabilisées) sous forme de script SQL relationnel. Ce script est optimisé pour <strong>Supabase</strong> et n'importe quel serveur <strong>PostgreSQL</strong>.
+        </p>
+
+        <div className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 gap-4">
+            <div className="space-y-1">
+              <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Database className="w-4 h-4 text-primary" />
+                Générer le Script SQL de Migration
+              </h4>
+              <p className="text-[11px] text-zinc-500 font-medium leading-relaxed font-sans">
+                Compile vos données actuelles de démonstration ou de production en requêtes de création et d'insertion PostgreSQL valides.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isGeneratingSql}
+              onClick={handleGenerateSupabaseSql}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-primary hover:bg-primary/90 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-lg shadow-primary/10 transition-all cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <RefreshCw className={`w-4 h-4 ${isGeneratingSql ? 'animate-spin' : ''}`} />
+              {isGeneratingSql ? 'Génération...' : 'Générer le script SQL'}
+            </button>
+          </div>
+
+          {supabaseSql && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <h4 className="text-[10px] font-black text-zinc-400 uppercase tracking-wider">
+                  Script SQL de migration généré avec succès !
+                </h4>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={handleCopySql}
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-zinc-850 hover:bg-zinc-800 text-zinc-200 hover:text-white rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                  >
+                    {sqlCopied ? <CheckCircle2 className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
+                    {sqlCopied ? 'Copié !' : 'Copier'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSql}
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    Télécharger (.sql)
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-850 font-mono text-[11px] text-zinc-300 max-h-80 overflow-y-auto whitespace-pre-wrap select-all leading-relaxed">
+                {supabaseSql}
+              </div>
+
+              {/* Step-by-step instructions */}
+              <div className="p-4.5 bg-zinc-950/20 rounded-2xl border border-zinc-850/60 space-y-3.5">
+                <h5 className="text-[10px] font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <CloudLightning className="w-4 h-4 text-amber-500" />
+                  Comment importer ce script dans Supabase :
+                </h5>
+                <ol className="list-decimal list-inside text-xs text-zinc-400 font-medium space-y-2.5 leading-relaxed font-sans">
+                  <li>
+                    Créez un projet ou connectez-vous à votre tableau de bord <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-bold">Supabase</a>.
+                  </li>
+                  <li>
+                    Dans le menu latéral gauche de Supabase, cliquez sur l'onglet <strong>SQL Editor</strong> (icône <span className="font-mono text-zinc-300 bg-zinc-900 px-1 py-0.5 rounded">&gt;_</span>).
+                  </li>
+                  <li>
+                    Cliquez sur <strong>New Query</strong> pour ouvrir une nouvelle page d'écriture SQL.
+                  </li>
+                  <li>
+                    Copiez le script SQL généré ci-dessus et collez-le entièrement dans l'éditeur de Supabase.
+                  </li>
+                  <li>
+                    Cliquez sur le bouton vert <strong>Run</strong> (ou appuyez sur <kbd className="font-mono text-zinc-300 bg-zinc-900 px-1 py-0.5 rounded">Ctrl + Enter</kbd>) en haut ou en bas de l'éditeur pour l'exécuter.
+                  </li>
+                  <li>
+                    <strong>Félicitations !</strong> Vos tables <code className="text-primary font-mono text-[11px] bg-primary/5 px-1 py-0.5 rounded">companies</code>, <code className="text-primary font-mono text-[11px] bg-primary/5 px-1 py-0.5 rounded">comptes</code>, <code className="text-primary font-mono text-[11px] bg-primary/5 px-1 py-0.5 rounded">factures</code> et <code className="text-primary font-mono text-[11px] bg-primary/5 px-1 py-0.5 rounded">ecritures</code> sont maintenant structurées et peuplées avec vos données locales.
+                  </li>
+                </ol>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Confirmation Modal */}
       {confirmState.isOpen && (
         <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
@@ -1052,4 +1196,247 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       )}
     </div>
   );
+}
+
+function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
+  let sql = `-- =========================================================\n`;
+  sql += `-- SCRIPT DE MIGRATION DE LA BASE SCF VERS SUPABASE / POSTGRESQL\n`;
+  sql += `-- Généré le ${new Date().toLocaleString('fr-FR')} (Heure locale)\n`;
+  sql += `-- =========================================================\n\n`;
+
+  // Schema creation
+  sql += `-- 1. CRÉATION DES TABLES\n\n`;
+  sql += `CREATE TABLE IF NOT EXISTS companies (\n`;
+  sql += `  id TEXT PRIMARY KEY,\n`;
+  sql += `  nom TEXT NOT NULL,\n`;
+  sql += `  adresse TEXT,\n`;
+  sql += `  wilaya TEXT,\n`;
+  sql += `  daira TEXT,\n`;
+  sql += `  commune TEXT,\n`;
+  sql += `  codes_activite TEXT,\n`;
+  sql += `  nif TEXT,\n`;
+  sql += `  nis TEXT,\n`;
+  sql += `  rc TEXT,\n`;
+  sql += `  ai TEXT,\n`;
+  sql += `  exercice TEXT,\n`;
+  sql += `  regime TEXT,\n`;
+  sql += `  ifu_rate NUMERIC,\n`;
+  sql += `  google_auth_enabled BOOLEAN,\n`;
+  sql += `  google_auth_auto_create BOOLEAN,\n`;
+  sql += `  google_auth_default_role TEXT\n`;
+  sql += `);\n\n`;
+
+  sql += `CREATE TABLE IF NOT EXISTS comptes (\n`;
+  sql += `  company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,\n`;
+  sql += `  numero TEXT NOT NULL,\n`;
+  sql += `  libelle TEXT NOT NULL,\n`;
+  sql += `  classe INTEGER NOT NULL,\n`;
+  sql += `  PRIMARY KEY (company_id, numero)\n`;
+  sql += `);\n\n`;
+
+  sql += `CREATE TABLE IF NOT EXISTS factures (\n`;
+  sql += `  id TEXT PRIMARY KEY,\n`;
+  sql += `  company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,\n`;
+  sql += `  numero TEXT NOT NULL,\n`;
+  sql += `  type TEXT,\n`;
+  sql += `  date DATE,\n`;
+  sql += `  tiers_nom TEXT NOT NULL,\n`;
+  sql += `  tiers_nif TEXT,\n`;
+  sql += `  tiers_nis TEXT,\n`;
+  sql += `  tiers_rc TEXT,\n`;
+  sql += `  tiers_ai TEXT,\n`;
+  sql += `  payment_method TEXT,\n`;
+  sql += `  timbre NUMERIC,\n`;
+  sql += `  total_ht NUMERIC,\n`;
+  sql += `  total_tva NUMERIC,\n`;
+  sql += `  total_ttc NUMERIC,\n`;
+  sql += `  is_accounted BOOLEAN,\n`;
+  sql += `  journal_entry_id TEXT,\n`;
+  sql += `  payment_journal_entry_id TEXT,\n`;
+  sql += `  items JSONB\n`;
+  sql += `);\n\n`;
+
+  sql += `CREATE TABLE IF NOT EXISTS ecritures (\n`;
+  sql += `  id TEXT PRIMARY KEY,\n`;
+  sql += `  company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,\n`;
+  sql += `  date DATE,\n`;
+  sql += `  piece_ref TEXT,\n`;
+  sql += `  libelle TEXT,\n`;
+  sql += `  journal TEXT,\n`;
+  sql += `  lignes JSONB\n`;
+  sql += `);\n\n`;
+
+  // Helper functions for escaping values
+  const escapeStr = (val: string | undefined | null): string => {
+    if (val === undefined || val === null) return 'NULL';
+    return "'" + val.toString().replace(/'/g, "''") + "'";
+  };
+
+  const escapeNum = (val: number | undefined | null): string => {
+    if (val === undefined || val === null || isNaN(val)) return 'NULL';
+    return val.toString();
+  };
+
+  const escapeBool = (val: boolean | undefined | null): string => {
+    if (val === undefined || val === null) return 'NULL';
+    return val ? 'TRUE' : 'FALSE';
+  };
+
+  const escapeJson = (val: any): string => {
+    if (!val) return 'NULL';
+    return escapeStr(JSON.stringify(val));
+  };
+
+  sql += `-- 2. PEUPLEMENT DES DONNÉES\n\n`;
+
+  // Determine active company or all companies
+  let companies: { [id: string]: any } = {};
+  if (dbData.companies) {
+    companies = dbData.companies;
+  } else if (dbData.comptes) {
+    // Single active company response from demo mode or standard active API
+    companies = {
+      [dbData.activeCompanyId || 'default']: {
+        id: dbData.activeCompanyId || 'default',
+        enterprise: dbData.enterprise || enterprise,
+        comptes: dbData.comptes || [],
+        ecritures: dbData.ecritures || [],
+        factures: dbData.factures || []
+      }
+    };
+  }
+
+  if (Object.keys(companies).length > 0) {
+    sql += `-- Insertion des entreprises\n`;
+    for (const [compId, comp] of Object.entries(companies)) {
+      const ent = comp.enterprise;
+      sql += `INSERT INTO companies (id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, ifu_rate, google_auth_enabled, google_auth_auto_create, google_auth_default_role)\n`;
+      sql += `VALUES (\n`;
+      sql += `  ${escapeStr(compId)},\n`;
+      sql += `  ${escapeStr(ent.nom)},\n`;
+      sql += `  ${escapeStr(ent.adresse)},\n`;
+      sql += `  ${escapeStr(ent.wilaya)},\n`;
+      sql += `  ${escapeStr(ent.daira)},\n`;
+      sql += `  ${escapeStr(ent.commune)},\n`;
+      sql += `  ${escapeStr(ent.codesActivite)},\n`;
+      sql += `  ${escapeStr(ent.nif)},\n`;
+      sql += `  ${escapeStr(ent.nis)},\n`;
+      sql += `  ${escapeStr(ent.rc)},\n`;
+      sql += `  ${escapeStr(ent.ai)},\n`;
+      sql += `  ${escapeStr(ent.exercice)},\n`;
+      sql += `  ${escapeStr(ent.regime)},\n`;
+      sql += `  ${escapeNum(ent.ifuRate)},\n`;
+      sql += `  ${escapeBool(ent.googleAuthEnabled)},\n`;
+      sql += `  ${escapeBool(ent.googleAuthAutoCreate)},\n`;
+      sql += `  ${escapeStr(ent.googleAuthDefaultRole)}\n`;
+      sql += `) ON CONFLICT (id) DO UPDATE SET\n`;
+      sql += `  nom = EXCLUDED.nom,\n`;
+      sql += `  adresse = EXCLUDED.adresse,\n`;
+      sql += `  wilaya = EXCLUDED.wilaya,\n`;
+      sql += `  daira = EXCLUDED.daira,\n`;
+      sql += `  commune = EXCLUDED.commune,\n`;
+      sql += `  codes_activite = EXCLUDED.codes_activite,\n`;
+      sql += `  nif = EXCLUDED.nif,\n`;
+      sql += `  nis = EXCLUDED.nis,\n`;
+      sql += `  rc = EXCLUDED.rc,\n`;
+      sql += `  ai = EXCLUDED.ai,\n`;
+      sql += `  exercice = EXCLUDED.exercice,\n`;
+      sql += `  regime = EXCLUDED.regime,\n`;
+      sql += `  ifu_rate = EXCLUDED.ifu_rate,\n`;
+      sql += `  google_auth_enabled = EXCLUDED.google_auth_enabled,\n`;
+      sql += `  google_auth_auto_create = EXCLUDED.google_auth_auto_create,\n`;
+      sql += `  google_auth_default_role = EXCLUDED.google_auth_default_role;\n\n`;
+
+      // Insert accounts (comptes)
+      if (comp.comptes && comp.comptes.length > 0) {
+        sql += `-- Comptes pour l'entreprise ${ent.nom}\n`;
+        const chunks: any[][] = [];
+        const chunkSize = 100;
+        for (let i = 0; i < comp.comptes.length; i += chunkSize) {
+          chunks.push(comp.comptes.slice(i, i + chunkSize));
+        }
+
+        for (const chunk of chunks) {
+          sql += `INSERT INTO comptes (company_id, numero, libelle, classe) VALUES\n`;
+          const values = chunk.map((c: any) => `  (${escapeStr(compId)}, ${escapeStr(c.numero)}, ${escapeStr(c.libelle)}, ${escapeNum(c.classe)})`).join(',\n');
+          sql += values + `\nON CONFLICT (company_id, numero) DO UPDATE SET libelle = EXCLUDED.libelle, classe = EXCLUDED.classe;\n\n`;
+        }
+      }
+
+      // Insert invoices (factures)
+      if (comp.factures && comp.factures.length > 0) {
+        sql += `-- Factures pour l'entreprise ${ent.nom}\n`;
+        for (const f of comp.factures) {
+          sql += `INSERT INTO factures (id, company_id, numero, type, date, tiers_nom, tiers_nif, tiers_nis, tiers_rc, tiers_ai, payment_method, timbre, total_ht, total_tva, total_ttc, is_accounted, journal_entry_id, payment_journal_entry_id, items)\n`;
+          sql += `VALUES (\n`;
+          sql += `  ${escapeStr(f.id)},\n`;
+          sql += `  ${escapeStr(compId)},\n`;
+          sql += `  ${escapeStr(f.numero)},\n`;
+          sql += `  ${escapeStr(f.type)},\n`;
+          sql += `  ${escapeStr(f.date)},\n`;
+          sql += `  ${escapeStr(f.tiersNom)},\n`;
+          sql += `  ${escapeStr(f.tiersNIF)},\n`;
+          sql += `  ${escapeStr(f.tiersNIS)},\n`;
+          sql += `  ${escapeStr(f.tiersRC)},\n`;
+          sql += `  ${escapeStr(f.tiersAI)},\n`;
+          sql += `  ${escapeStr(f.paymentMethod)},\n`;
+          sql += `  ${escapeNum(f.timbre)},\n`;
+          sql += `  ${escapeNum(f.totalHT)},\n`;
+          sql += `  ${escapeNum(f.totalTVA)},\n`;
+          sql += `  ${escapeNum(f.totalTTC)},\n`;
+          sql += `  ${escapeBool(f.isAccounted)},\n`;
+          sql += `  ${escapeStr(f.journalEntryId)},\n`;
+          sql += `  ${escapeStr(f.paymentJournalEntryId)},\n`;
+          sql += `  ${escapeJson(f.items)}\n`;
+          sql += `) ON CONFLICT (id) DO UPDATE SET\n`;
+          sql += `  numero = EXCLUDED.numero,\n`;
+          sql += `  type = EXCLUDED.type,\n`;
+          sql += `  date = EXCLUDED.date,\n`;
+          sql += `  tiers_nom = EXCLUDED.tiers_nom,\n`;
+          sql += `  tiers_nif = EXCLUDED.tiers_nif,\n`;
+          sql += `  tiers_nis = EXCLUDED.tiers_nis,\n`;
+          sql += `  tiers_rc = EXCLUDED.tiers_rc,\n`;
+          sql += `  tiers_ai = EXCLUDED.tiers_ai,\n`;
+          sql += `  payment_method = EXCLUDED.payment_method,\n`;
+          sql += `  timbre = EXCLUDED.timbre,\n`;
+          sql += `  total_ht = EXCLUDED.total_ht,\n`;
+          sql += `  total_tva = EXCLUDED.total_tva,\n`;
+          sql += `  total_ttc = EXCLUDED.total_ttc,\n`;
+          sql += `  is_accounted = EXCLUDED.is_accounted,\n`;
+          sql += `  journal_entry_id = EXCLUDED.journal_entry_id,\n`;
+          sql += `  payment_journal_entry_id = EXCLUDED.payment_journal_entry_id,\n`;
+          sql += `  items = EXCLUDED.items;\n`;
+        }
+        sql += `\n`;
+      }
+
+      // Insert journal entries (ecritures)
+      if (comp.ecritures && comp.ecritures.length > 0) {
+        sql += `-- Écritures comptables pour l'entreprise ${ent.nom}\n`;
+        for (const e of comp.ecritures) {
+          sql += `INSERT INTO ecritures (id, company_id, date, piece_ref, libelle, journal, lignes)\n`;
+          sql += `VALUES (\n`;
+          sql += `  ${escapeStr(e.id)},\n`;
+          sql += `  ${escapeStr(compId)},\n`;
+          sql += `  ${escapeStr(e.date)},\n`;
+          sql += `  ${escapeStr(e.pieceRef)},\n`;
+          sql += `  ${escapeStr(e.libelle)},\n`;
+          sql += `  ${escapeStr(e.journal)},\n`;
+          sql += `  ${escapeJson(e.lignes)}\n`;
+          sql += `) ON CONFLICT (id) DO UPDATE SET\n`;
+          sql += `  date = EXCLUDED.date,\n`;
+          sql += `  piece_ref = EXCLUDED.piece_ref,\n`;
+          sql += `  libelle = EXCLUDED.libelle,\n`;
+          sql += `  journal = EXCLUDED.journal,\n`;
+          sql += `  lignes = EXCLUDED.lignes;\n`;
+        }
+        sql += `\n`;
+      }
+    }
+  }
+
+  sql += `-- =========================================================\n`;
+  sql += `-- FIN DU SCRIPT DE MIGRATION. TOUTES LES DONNÉES SONT CHARGÉES !\n`;
+  sql += `-- =========================================================\n`;
+  return sql;
 }
