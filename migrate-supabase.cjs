@@ -53,7 +53,7 @@ async function migrate() {
   // Supabase PG Credentials
   const config = {
     host: 'db.vtebnrysnzasnsyoynqf.supabase.co',
-    port: 5432,
+    port: 6543,
     database: 'postgres',
     user: 'postgres',
     password: '59430844@Sadou',

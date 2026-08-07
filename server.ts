@@ -269,9 +269,12 @@ function createDefaultState(): MultiCompanyDB {
 }
 
 // --- SUPABASE POSTGRESQL CONNECTION & OPERATIONS ---
+const rawDbHost = process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co';
+const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+
 const SUPABASE_CONFIG = {
-  host: process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co',
-  port: process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : 5432,
+  host: cleanDbHost,
+  port: process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : 6543,
   database: process.env.SUPABASE_DB_NAME || 'postgres',
   user: process.env.SUPABASE_DB_USER || 'postgres',
   password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
