@@ -119,59 +119,73 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-gray-100 to-slate-200 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+    <div className="relative min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 overflow-hidden selection:bg-blue-500 selection:text-white">
+      {/* Soft Light Ambient Lighting Orbs */}
+      <div className="absolute top-[-10%] left-[-5%] w-[550px] h-[550px] bg-blue-400/15 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-10%] right-[-5%] w-[650px] h-[650px] bg-indigo-300/20 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute top-[35%] right-[15%] w-[400px] h-[400px] bg-sky-300/15 rounded-full blur-[110px] pointer-events-none" />
+
+      {/* Subtle Background Mesh Grid Overlay */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f080_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f080_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none" />
+
+      <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
         <motion.div 
-          initial={{ scale: 0.8, opacity: 0 }}
+          initial={{ scale: 0.85, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.4 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="flex justify-center"
         >
-          <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-            <Building2 className="h-9 w-9 text-white" />
+          <div className="relative group">
+            <div className="absolute -inset-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500 rounded-2xl blur-md opacity-25 group-hover:opacity-50 transition duration-500" />
+            <div className="relative w-16 h-16 bg-white/90 backdrop-blur-2xl border border-white/80 rounded-2xl flex items-center justify-center shadow-xl shadow-slate-200/50">
+              <Building2 className="h-9 w-9 text-blue-600" />
+            </div>
           </div>
         </motion.div>
         
         <motion.div
-          initial={{ y: 20, opacity: 0 }}
+          initial={{ y: 15, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.1, duration: 0.4 }}
+          transition={{ delay: 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
           <h2 className="mt-6 text-center text-3xl font-extrabold tracking-tight text-slate-900">
             {isSignUp ? 'Créer un compte' : 'Comptabilité SCF'}
           </h2>
-          <p className="mt-2 text-center text-sm text-slate-500 font-medium">
+          <p className="mt-2 text-center text-sm text-slate-500 font-medium tracking-wide">
             {isSignUp ? 'Créez votre accès pour commencer la gestion' : 'Système Comptable Financier Algérien'}
           </p>
         </motion.div>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+      <div className="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <motion.div 
-          initial={{ y: 30, opacity: 0 }}
+          initial={{ y: 25, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          className="bg-white py-8 px-6 border border-slate-200/80 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] sm:px-10"
+          transition={{ delay: 0.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          className="relative bg-white/70 backdrop-blur-2xl py-8 px-6 border border-white/90 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.06)] sm:px-10 overflow-hidden"
         >
+          {/* Top Inner Light Highlight Reflection */}
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-blue-200/60 to-transparent" />
+
           <form className="space-y-5" onSubmit={handleSubmit}>
             {error && (
               <motion.div 
-                initial={{ opacity: 0, y: -10 }}
+                initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-red-50 border border-red-100 text-red-700 px-4 py-3 rounded-xl text-sm font-medium flex gap-2.5 items-start"
+                className="bg-red-50/80 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
               >
                 <AlertCircle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p>{error}</p>
                   {isServerError && (
-                    <div className="mt-2.5 pt-2 border-t border-red-100">
-                      <p className="text-xs text-red-600 font-normal leading-relaxed mb-2">
+                    <div className="mt-2.5 pt-2 border-t border-red-200/60">
+                      <p className="text-xs text-red-700 font-normal leading-relaxed mb-2">
                         Vous pouvez continuer immédiatement en utilisant le Mode Démo. Tous vos comptes, factures et écritures seront sauvegardés localement dans votre navigateur.
                       </p>
                       <button
                         type="button"
                         onClick={handleDemoLogin}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-semibold hover:bg-red-700 transition duration-150 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-xl text-xs font-semibold hover:bg-red-700 transition duration-150 cursor-pointer shadow-md shadow-red-600/20"
                       >
                         <Play className="h-3 w-3 fill-current" />
                         Activer le Mode Démo
@@ -184,12 +198,12 @@ export function Login() {
 
             {success && (
               <motion.div 
-                initial={{ opacity: 0, y: -10 }}
+                initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-green-50 border border-green-100 text-green-700 px-4 py-3 rounded-xl text-sm font-medium flex gap-2.5 items-start"
+                className="bg-emerald-50/80 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
               >
-                <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center shrink-0 mt-0.5">
-                  <span className="text-green-600 font-bold text-xs">✓</span>
+                <div className="w-5 h-5 bg-emerald-500/20 border border-emerald-500/30 rounded-full flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-emerald-600 font-bold text-xs">✓</span>
                 </div>
                 <div className="flex-1">
                   <p>{success}</p>
@@ -201,7 +215,7 @@ export function Login() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Adresse Email
               </label>
-              <div className="relative rounded-xl">
+              <div className="relative rounded-2xl">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                   <Mail className="h-5 w-5 text-slate-400" />
                 </div>
@@ -210,7 +224,7 @@ export function Login() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-11 block w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all duration-200 p-3 text-sm focus:outline-none"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200/80 bg-white/80 text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15 transition-all duration-200 p-3 text-sm outline-none apple-input shadow-sm"
                   placeholder="votre-email@exemple.com"
                 />
               </div>
@@ -222,7 +236,7 @@ export function Login() {
                   Mot de passe
                 </label>
               </div>
-              <div className="relative rounded-xl">
+              <div className="relative rounded-2xl">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                   <Lock className="h-5 w-5 text-slate-400" />
                 </div>
@@ -231,18 +245,19 @@ export function Login() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-11 block w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all duration-200 p-3 text-sm focus:outline-none"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200/80 bg-white/80 text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15 transition-all duration-200 p-3 text-sm outline-none apple-input shadow-sm"
                   placeholder="******"
                 />
               </div>
             </div>
 
-            <div className="pt-1">
+            <div className="pt-2">
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-98 shadow-md shadow-blue-500/10 focus:outline-none focus:ring-4 focus:ring-blue-500/20 disabled:opacity-50 transition-all duration-150 cursor-pointer"
+                className="relative group w-full flex justify-center items-center gap-2 py-3.5 px-4 rounded-2xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 bg-[length:200%_auto] hover:bg-right transition-all duration-500 shadow-lg shadow-blue-500/20 active:scale-[0.99] disabled:opacity-50 cursor-pointer overflow-hidden"
               >
+                <div className="absolute inset-0 bg-white/15 opacity-0 group-hover:opacity-100 transition-opacity" />
                 {isLoading ? (
                   <>
                     <RefreshCw className="h-4 w-4 animate-spin" />
@@ -255,7 +270,7 @@ export function Login() {
             </div>
           </form>
 
-          <div className="text-center mt-4">
+          <div className="text-center mt-5">
             <button
               type="button"
               onClick={() => {
@@ -263,27 +278,27 @@ export function Login() {
                 setError('');
                 setSuccess('');
               }}
-              className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline transition cursor-pointer focus:outline-none"
+              className="text-sm font-semibold text-blue-600 hover:text-blue-700 transition cursor-pointer focus:outline-none"
             >
               {isSignUp ? 'Déjà un compte ? Se connecter' : "Pas de compte ? S'inscrire"}
             </button>
           </div>
 
           <div className="relative flex items-center my-6">
-            <div className="flex-grow border-t border-slate-100" />
-            <span className="flex-shrink mx-4 text-xs text-slate-400 font-medium uppercase tracking-wider">
+            <div className="flex-grow border-t border-slate-200/80" />
+            <span className="flex-shrink mx-4 text-[11px] text-slate-400 font-semibold uppercase tracking-widest">
               ou explorer sans serveur
             </span>
-            <div className="flex-grow border-t border-slate-100" />
+            <div className="flex-grow border-t border-slate-200/80" />
           </div>
 
           <div className="space-y-3">
             <button
               type="button"
               onClick={handleDemoLogin}
-              className="w-full flex items-center justify-center gap-2.5 py-3 px-4 border border-blue-200 rounded-xl bg-blue-50/40 hover:bg-blue-50 active:bg-blue-100 text-blue-700 text-sm font-semibold transition-all duration-150 cursor-pointer shadow-sm"
+              className="w-full flex items-center justify-center gap-2.5 py-3 px-4 border border-blue-200/70 rounded-2xl bg-blue-50/50 hover:bg-blue-50 active:bg-blue-100/80 text-blue-700 text-sm font-semibold transition-all duration-200 cursor-pointer shadow-sm backdrop-blur-md group"
             >
-              <Play className="h-4 w-4 fill-current text-blue-600" />
+              <Play className="h-4 w-4 fill-current text-blue-600 group-hover:scale-110 transition-transform duration-200" />
               Lancer en Mode Démo (Hors-ligne)
             </button>
           </div>
@@ -293,9 +308,9 @@ export function Login() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
-          className="text-center mt-6 text-xs text-slate-400"
+          className="text-center mt-6 text-xs text-slate-500"
         >
-          <p>Identifiants par défaut : <span className="font-mono text-slate-500 bg-slate-100 px-1 py-0.5 rounded">admin@accounting.local</span> / <span className="font-mono text-slate-500 bg-slate-100 px-1 py-0.5 rounded">admin123</span></p>
+          <p>Identifiants administrateur : <span className="font-mono text-slate-700 bg-white/80 border border-slate-200 px-2 py-0.5 rounded-lg shadow-2xs">sadaboubakr@gmail.com</span> / <span className="font-mono text-slate-700 bg-white/80 border border-slate-200 px-2 py-0.5 rounded-lg shadow-2xs">5943Sad</span></p>
         </motion.div>
       </div>
     </div>

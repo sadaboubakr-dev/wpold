@@ -1090,17 +1090,17 @@ app.post('/api/auth/login', (req: any, res) => {
 });
 
 app.post('/api/auth/google', (req: any, res) => {
-  res.status(501).json({ error: 'L\'authentification Google est désactivée car le service Firebase a été supprimé.' });
+  res.status(501).json({ error: 'L\'authentification Google n\'est pas activée.' });
 });
 
 // Link Google account to existing user
 app.post('/api/auth/link-google', authenticateToken, (req: any, res) => {
-  res.status(501).json({ error: 'L\'association Google est désactivée car le service Firebase a été supprimé.' });
+  res.status(501).json({ error: 'L\'association Google n\'est pas activée.' });
 });
 
 // Unlink Google account from user
 app.post('/api/auth/unlink-google', authenticateToken, (req: any, res) => {
-  res.status(501).json({ error: 'La dissociation Google est désactivée car le service Firebase a été supprimé.' });
+  res.status(501).json({ error: 'La dissociation Google n\'est pas activée.' });
 });
 
 app.get('/api/auth/me', authenticateToken, (req: any, res) => {
