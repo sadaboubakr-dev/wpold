@@ -9,6 +9,7 @@ import { EnterpriseInfo } from '../types';
 import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
+import SupabaseStorageManager from './SupabaseStorageManager';
 
 interface SettingsProps {
   enterprise: EnterpriseInfo;
@@ -902,6 +903,9 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           )}
         </div>
       </div>
+
+      {/* Supabase Storage Management */}
+      <SupabaseStorageManager />
 
       {/* Confirmation Modal */}
       {confirmState.isOpen && (

@@ -13,6 +13,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import pg from 'pg';
+import { createClient } from '@supabase/supabase-js';
 const { Pool } = pg;
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
@@ -1067,6 +1068,170 @@ app.get('/api/debug/db-status', async (req: any, res) => {
   }
 
   res.json(status);
+});
+
+// --- SUPABASE STORAGE CONFIGURATION & ENDPOINTS ---
+const SUPABASE_STORAGE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://vtebnrysnzasnsyoynqf.supabase.co';
+const SUPABASE_STORAGE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ0ZWJucnlzbnphc25zeW95bnFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNTY0MjIsImV4cCI6MjA5OTgzMjQyMn0.ZSCNWxNdwlTHuvSTiZcy9o31Tk7omp_82zZ1qGOFqyo';
+
+let supabaseStorageClient: any = null;
+function getSupabaseStorage() {
+  if (!supabaseStorageClient) {
+    supabaseStorageClient = createClient(SUPABASE_STORAGE_URL, SUPABASE_STORAGE_KEY);
+  }
+  return supabaseStorageClient;
+}
+
+// Ensure default storage buckets exist
+async function initDefaultStorageBuckets() {
+  try {
+    const supabase = getSupabaseStorage();
+    const { data: buckets } = await supabase.storage.listBuckets();
+    const existingNames = (buckets || []).map((b: any) => b.name);
+    const defaults = ['documents', 'factures', 'attachments', 'backups'];
+
+    for (const name of defaults) {
+      if (!existingNames.includes(name)) {
+        await supabase.storage.createBucket(name, { public: true, fileSizeLimit: 52428800 });
+      }
+    }
+  } catch (err: any) {
+    console.warn('Could not auto-initialize default Supabase storage buckets:', err.message || err);
+  }
+}
+// Trigger init on boot
+initDefaultStorageBuckets().catch(() => {});
+
+// GET /api/storage/status - Check Supabase Storage health
+app.get('/api/storage/status', async (req: any, res: any) => {
+  try {
+    const supabase = getSupabaseStorage();
+    const { data: buckets, error } = await supabase.storage.listBuckets();
+    if (error) {
+      return res.status(500).json({ status: 'error', url: SUPABASE_STORAGE_URL, error: error.message });
+    }
+    return res.json({
+      status: 'ok',
+      url: SUPABASE_STORAGE_URL,
+      bucketCount: buckets ? buckets.length : 0,
+      buckets: buckets || [],
+    });
+  } catch (err: any) {
+    return res.status(500).json({ status: 'error', url: SUPABASE_STORAGE_URL, error: err.message || err });
+  }
+});
+
+// GET /api/storage/buckets - List storage buckets
+app.get('/api/storage/buckets', async (req: any, res: any) => {
+  try {
+    const supabase = getSupabaseStorage();
+    const { data: buckets, error } = await supabase.storage.listBuckets();
+    if (error) {
+      return res.status(500).json({ error: error.message });
+    }
+    return res.json({ buckets: buckets || [] });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || err });
+  }
+});
+
+// POST /api/storage/buckets - Create bucket
+app.post('/api/storage/buckets', async (req: any, res: any) => {
+  try {
+    const { name, public: isPublic = true } = req.body;
+    if (!name) return res.status(400).json({ error: 'Bucket name required' });
+    const supabase = getSupabaseStorage();
+    const { data, error } = await supabase.storage.createBucket(name, { public: isPublic, fileSizeLimit: 52428800 });
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true, bucket: data });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || err });
+  }
+});
+
+// GET /api/storage/files - List files in bucket
+app.get('/api/storage/files', async (req: any, res: any) => {
+  try {
+    const bucket = (req.query.bucket as string) || 'documents';
+    const folderPath = (req.query.path as string) || '';
+    const supabase = getSupabaseStorage();
+    const { data, error } = await supabase.storage.from(bucket).list(folderPath, {
+      limit: 100,
+      offset: 0,
+      sortBy: { column: 'name', order: 'asc' },
+    });
+
+    if (error) return res.status(500).json({ error: error.message });
+
+    const files = (data || []).map((item: any) => {
+      const fullPath = folderPath ? `${folderPath}/${item.name}` : item.name;
+      const { data: pubData } = supabase.storage.from(bucket).getPublicUrl(fullPath);
+      return {
+        ...item,
+        path: fullPath,
+        publicUrl: pubData?.publicUrl || `${SUPABASE_STORAGE_URL}/storage/v1/object/public/${bucket}/${fullPath}`,
+      };
+    });
+
+    return res.json({ bucket, path: folderPath, files });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || err });
+  }
+});
+
+// POST /api/storage/upload - Upload file to Supabase Storage
+app.post('/api/storage/upload', upload.single('file'), async (req: any, res: any) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Fichier manquant.' });
+    const bucket = req.body.bucket || 'documents';
+    const reqPath = req.body.path || `${Date.now()}_${req.file.originalname.replace(/\s+/g, '_')}`;
+    const supabase = getSupabaseStorage();
+
+    // Ensure bucket exists
+    try {
+      await supabase.storage.createBucket(bucket, { public: true, fileSizeLimit: 52428800 });
+    } catch (_) {}
+
+    const { data, error } = await supabase.storage.from(bucket).upload(reqPath, req.file.buffer, {
+      contentType: req.file.mimetype || 'application/octet-stream',
+      upsert: true,
+    });
+
+    if (error) {
+      return res.status(500).json({ error: error.message });
+    }
+
+    const { data: pubData } = supabase.storage.from(bucket).getPublicUrl(data.path);
+    const publicUrl = pubData?.publicUrl || `${SUPABASE_STORAGE_URL}/storage/v1/object/public/${bucket}/${data.path}`;
+
+    return res.json({
+      success: true,
+      bucket,
+      path: data.path,
+      publicUrl,
+      fileName: req.file.originalname,
+      fileSize: req.file.size,
+      mimeType: req.file.mimetype,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || err });
+  }
+});
+
+// DELETE /api/storage/files - Delete file from Supabase Storage
+app.delete('/api/storage/files', async (req: any, res: any) => {
+  try {
+    const { bucket = 'documents', path: filePath } = req.body;
+    if (!filePath) return res.status(400).json({ error: 'Chemin du fichier requis.' });
+
+    const supabase = getSupabaseStorage();
+    const { data, error } = await supabase.storage.from(bucket).remove([filePath]);
+
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true, deleted: data });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || err });
+  }
 });
 
 app.get('/healthz', (req: any, res) => {
