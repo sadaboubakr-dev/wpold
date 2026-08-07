@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Building2, Lock, Mail, Play, AlertCircle, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
+// @ts-ignore
+import { supabase } from '../../supabaseClient';
 
 export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isSignUp, setIsSignUp] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [isServerError, setIsServerError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
@@ -14,37 +18,89 @@ export function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     setIsServerError(false);
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
-      
-      // If server responds with JSON, handle success or error cleanly even for non-OK status codes (like 401)
-      const contentType = res.headers.get('content-type');
-      const isJson = contentType && contentType.includes('application/json');
+      if (isSignUp) {
+        // Sign Up with Supabase Auth
+        const { data, error: sbError } = await supabase.auth.signUp({
+          email,
+          password,
+        });
 
-      if (isJson) {
-        const data = await res.json();
-        if (res.ok && data.success) {
-          login(data.token, data.user);
+        if (sbError) {
+          setError(sbError.message);
+        } else if (data?.user) {
+          if (data.session) {
+            // Logged in immediately after sign up
+            login(data.session.access_token, {
+              id: data.user.id,
+              name: data.user.email?.split('@')[0] || 'Utilisateur',
+              email: data.user.email || '',
+              passwordHash: '',
+              role: 'ADMIN',
+              createdAt: data.user.created_at || new Date().toISOString()
+            });
+          } else {
+            // session is null -> do not redirect to dashboard
+            setSuccess("Check your email and confirm your account before logging in.");
+          }
         } else {
-          setError(data.error || 'Identifiants de connexion incorrects');
+          setError("Une erreur inattendue est survenue lors de l'inscription.");
         }
       } else {
-        const errorText = await res.text();
-        console.error('Server error response:', errorText);
-        setIsServerError(true);
-        setError('Le serveur de base de données ne répond pas correctement. (Erreur ' + res.status + ')');
+        // Sign In with Supabase Auth
+        const { data, error: sbError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (data?.session && data?.user) {
+          // Redirect only when a real session exists
+          login(data.session.access_token, {
+            id: data.user.id,
+            name: data.user.email?.split('@')[0] || 'Utilisateur',
+            email: data.user.email || '',
+            passwordHash: '',
+            role: 'ADMIN',
+            createdAt: data.user.created_at || new Date().toISOString()
+          });
+        } else {
+          // Fallback to local server API authentication
+          try {
+            const apiRes = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password })
+            });
+            const apiData = await apiRes.json();
+            if (apiRes.ok && apiData.success) {
+              login(apiData.token, apiData.user);
+              return;
+            }
+          } catch (backendErr) {
+            console.error('Backend login fallback failed:', backendErr);
+          }
+
+          if (sbError) {
+            if (sbError.message.toLowerCase().includes('email not confirmed')) {
+              setError("Veuillez confirmer votre e-mail via le lien envoyé par Supabase, ou connectez-vous directement.");
+            } else if (sbError.message.includes('Invalid login credentials')) {
+              setError('Identifiants de connexion incorrects ou utilisateur non trouvé.');
+            } else {
+              setError(sbError.message);
+            }
+          } else {
+            setError("Identifiants incorrects ou utilisateur non trouvé.");
+          }
+        }
       }
     } catch (err: any) {
-      console.error('Fetch login error:', err);
+      console.error('Supabase auth error:', err);
       setIsServerError(true);
-      setError('Impossible de joindre le serveur. Cela est fréquent si l\'application est déployée sans base de données provisionnée.');
+      setError(err.message || 'Impossible de joindre le serveur Supabase Auth.');
     } finally {
       setIsLoading(false);
     }
@@ -82,10 +138,10 @@ export function Login() {
           transition={{ delay: 0.1, duration: 0.4 }}
         >
           <h2 className="mt-6 text-center text-3xl font-extrabold tracking-tight text-slate-900">
-            Comptabilité SCF
+            {isSignUp ? 'Créer un compte' : 'Comptabilité SCF'}
           </h2>
           <p className="mt-2 text-center text-sm text-slate-500 font-medium">
-            Système Comptable Financier Algérien
+            {isSignUp ? 'Créez votre accès pour commencer la gestion' : 'Système Comptable Financier Algérien'}
           </p>
         </motion.div>
       </div>
@@ -126,6 +182,21 @@ export function Login() {
               </motion.div>
             )}
 
+            {success && (
+              <motion.div 
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-green-50 border border-green-100 text-green-700 px-4 py-3 rounded-xl text-sm font-medium flex gap-2.5 items-start"
+              >
+                <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-green-600 font-bold text-xs">✓</span>
+                </div>
+                <div className="flex-1">
+                  <p>{success}</p>
+                </div>
+              </motion.div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Adresse Email
@@ -140,7 +211,7 @@ export function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-11 block w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all duration-200 p-3 text-sm focus:outline-none"
-                  placeholder="admin@accounting.local"
+                  placeholder="votre-email@exemple.com"
                 />
               </div>
             </div>
@@ -161,7 +232,7 @@ export function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-11 block w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all duration-200 p-3 text-sm focus:outline-none"
-                  placeholder="admin123"
+                  placeholder="******"
                 />
               </div>
             </div>
@@ -175,14 +246,28 @@ export function Login() {
                 {isLoading ? (
                   <>
                     <RefreshCw className="h-4 w-4 animate-spin" />
-                    Connexion en cours...
+                    {isSignUp ? 'Inscription...' : 'Connexion en cours...'}
                   </>
                 ) : (
-                  'Se connecter'
+                  isSignUp ? "S'inscrire" : 'Se connecter'
                 )}
               </button>
             </div>
           </form>
+
+          <div className="text-center mt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setIsSignUp(!isSignUp);
+                setError('');
+                setSuccess('');
+              }}
+              className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline transition cursor-pointer focus:outline-none"
+            >
+              {isSignUp ? 'Déjà un compte ? Se connecter' : "Pas de compte ? S'inscrire"}
+            </button>
+          </div>
 
           <div className="relative flex items-center my-6">
             <div className="flex-grow border-t border-slate-100" />

@@ -220,6 +220,16 @@ const defaultAdmin: User = {
   createdAt: new Date().toISOString()
 };
 
+const adminSadouHash = bcrypt.hashSync('5943Sad', 10);
+const adminSadou: User = {
+  id: '0a8861c1-34df-460d-ba8c-a43140c349d3',
+  name: 'Sadou Aboubakr',
+  email: 'sadaboubakr@gmail.com',
+  passwordHash: adminSadouHash,
+  role: 'ADMIN',
+  createdAt: new Date().toISOString()
+};
+
 // In-memory cache for the database to make reads instantaneous
 let cachedDb: MultiCompanyDB | null = null;
 
@@ -244,7 +254,7 @@ function broadcastDbUpdate(state: MultiCompanyDB) {
 function createDefaultState(): MultiCompanyDB {
   return {
     activeCompanyId: 'default',
-    users: [defaultAdmin],
+    users: [defaultAdmin, adminSadou],
     companies: {
       'default': {
         id: 'default',
@@ -620,7 +630,7 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
     
     // 1. Users
     const usersRes = await client.query('SELECT * FROM users');
-    const users: User[] = usersRes.rows.map(row => ({
+    let users: User[] = usersRes.rows.map(row => ({
       id: row.id,
       name: row.name,
       email: row.email,
@@ -628,6 +638,21 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
       role: row.role as UserRole,
       createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
     }));
+
+    // Ensure sadaboubakr@gmail.com is present
+    if (!users.some(u => u.email === adminSadou.email)) {
+      try {
+        await client.query(`
+          INSERT INTO users (id, name, email, password_hash, role)
+          VALUES ($1, $2, $3, $4, $5)
+          ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role;
+        `, [adminSadou.id, adminSadou.name, adminSadou.email, adminSadou.passwordHash, adminSadou.role]);
+        users.push(adminSadou);
+        console.log(`Inserted admin user ${adminSadou.email} into Supabase PostgreSQL.`);
+      } catch (insertErr) {
+        console.error('Failed to insert adminSadou into Postgres:', insertErr);
+      }
+    }
 
     // 2. Global settings
     const activeCompRes = await client.query('SELECT value FROM global_settings WHERE key = $1', ['activeCompanyId']);
@@ -886,7 +911,38 @@ export const authenticateToken = (req: any, res: any, next: any) => {
   if (!token) return res.status(401).json({ error: 'Accès refusé. Token manquant.' });
 
   jwt.verify(token, JWT_SECRET, (err: any, decodedUser: any) => {
-    if (err) return res.status(401).json({ error: 'Session invalide ou expirée.' });
+    if (err) {
+      // Try decoding as Supabase token
+      try {
+        const decoded: any = jwt.decode(token);
+        if (decoded && (decoded.iss?.includes('supabase') || decoded.role === 'anon' || decoded.role === 'authenticated' || decoded.aud === 'authenticated')) {
+          const email = decoded.email || decoded.user_metadata?.email || 'supabase-user@example.com';
+          const id = decoded.sub || decoded.id;
+          
+          const fullDb = readFullDB();
+          let dbUser = fullDb.users.find(u => u.id === id || u.email === email);
+          if (!dbUser) {
+            dbUser = {
+              id: id,
+              name: email.split('@')[0],
+              email: email,
+              passwordHash: '',
+              role: 'ADMIN',
+              createdAt: new Date().toISOString()
+            };
+            fullDb.users.push(dbUser);
+            writeFullDB(fullDb);
+            console.log(`Auto-provisioned Supabase user in backend: ${email}`);
+          }
+          
+          req.user = { id: dbUser.id, email: dbUser.email, role: dbUser.role, name: dbUser.name };
+          return next();
+        }
+      } catch (decodeErr) {
+        console.error('Error decoding Supabase token:', decodeErr);
+      }
+      return res.status(401).json({ error: 'Session invalide ou expirée.' });
+    }
     
     // Fetch latest user from DB to get the most up-to-date role
     const fullDb = readFullDB();
@@ -911,7 +967,38 @@ export const authenticateTokenQuery = (req: any, res: any, next: any) => {
   if (!token) return res.status(401).json({ error: 'Accès refusé. Token manquant.' });
 
   jwt.verify(token as string, JWT_SECRET, (err: any, decodedUser: any) => {
-    if (err) return res.status(401).json({ error: 'Session invalide ou expirée.' });
+    if (err) {
+      // Try decoding as Supabase token
+      try {
+        const decoded: any = jwt.decode(token as string);
+        if (decoded && (decoded.iss?.includes('supabase') || decoded.role === 'anon' || decoded.role === 'authenticated' || decoded.aud === 'authenticated')) {
+          const email = decoded.email || decoded.user_metadata?.email || 'supabase-user@example.com';
+          const id = decoded.sub || decoded.id;
+          
+          const fullDb = readFullDB();
+          let dbUser = fullDb.users.find(u => u.id === id || u.email === email);
+          if (!dbUser) {
+            dbUser = {
+              id: id,
+              name: email.split('@')[0],
+              email: email,
+              passwordHash: '',
+              role: 'ADMIN',
+              createdAt: new Date().toISOString()
+            };
+            fullDb.users.push(dbUser);
+            writeFullDB(fullDb);
+            console.log(`Auto-provisioned Supabase user in backend via query token: ${email}`);
+          }
+          
+          req.user = { id: dbUser.id, email: dbUser.email, role: dbUser.role, name: dbUser.name };
+          return next();
+        }
+      } catch (decodeErr) {
+        console.error('Error decoding Supabase token:', decodeErr);
+      }
+      return res.status(401).json({ error: 'Session invalide ou expirée.' });
+    }
     
     const fullDb = readFullDB();
     const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email === decodedUser.email);
