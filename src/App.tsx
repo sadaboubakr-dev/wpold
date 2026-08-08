@@ -524,6 +524,13 @@ export default function App() {
       headers.set('Authorization', `Bearer ${token}`);
     }
     const response = await fetch(input, { ...init, headers });
+    
+    // Check if the response is HTML (likely AI Studio proxy redirect)
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('text/html')) {
+      throw new Error('Please open the app in a new tab. The preview iframe blocks cookies required for authentication.');
+    }
+
     if (response.status === 401 || response.status === 403) {
       const cloned = response.clone();
       try {
@@ -692,7 +699,8 @@ export default function App() {
         await new Promise(resolve => setTimeout(resolve, delay));
         return fetchDB(attemptsLeft - 1, delay * 1.5);
       }
-      setError('Erreur de connexion réseau lors du chargement de la base de données.');
+      const errorMessage = err instanceof Error ? err.message : 'Erreur de connexion réseau lors du chargement de la base de données.';
+      setError(errorMessage);
       console.error('Network error fetching database', err);
       setSyncStatus('error');
     } finally {
