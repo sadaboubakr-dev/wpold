@@ -68,7 +68,7 @@ import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURE
 import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types';
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
 
 app.use(express.json({ limit: '50mb' }));
@@ -2396,6 +2396,9 @@ async function startServer() {
     const distPath = path.join(APP_ROOT, 'dist');
     app.use(express.static(distPath));
     app.get('*', (req: any, res) => {
+      if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'API endpoint non trouvé' });
+      }
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
