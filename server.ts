@@ -12,9 +12,19 @@ import archiver from 'archiver';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
+import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
+const { Pool } = pg;
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+
+// Catch unhandled errors and rejections to prevent server crash in production
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception caught:', err?.message || err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Rejection caught:', reason);
+});
 
 // Safe global wrappers for robust handling of rate limit (Rate exceeded) text responses on server-side
 if (typeof global !== 'undefined' && typeof global.fetch === 'function') {
@@ -67,9 +77,39 @@ if (typeof global !== 'undefined' && typeof global.Response !== 'undefined' && t
 import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './src/defaultData';
 import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types';
 
+const isRunningFromDist = (typeof __filename !== 'undefined' && (__filename.endsWith('server.cjs') || __filename.endsWith('server.js'))) || (typeof __dirname !== 'undefined' && path.basename(__dirname) === 'dist');
+const isProduction = process.env.NODE_ENV === 'production' || isRunningFromDist;
+if (isProduction) {
+  process.env.NODE_ENV = 'production';
+}
+
+const getAppRoot = () => {
+  const cwd = process.cwd();
+  if (fs.existsSync(path.join(cwd, 'database.json')) || fs.existsSync(path.join(cwd, 'dist'))) {
+    return cwd;
+  }
+  if (typeof __dirname !== 'undefined') {
+    if (path.basename(__dirname) === 'dist') {
+      return path.join(__dirname, '..');
+    }
+    if (fs.existsSync(path.join(__dirname, 'database.json'))) {
+      return __dirname;
+    }
+    return path.join(__dirname, '..');
+  }
+  return cwd;
+};
+
+const APP_ROOT = getAppRoot();
+
 const app = express();
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
+
+// Health check endpoints (respond immediately for Cloud Run probes)
+app.get(['/health', '/api/health', '/_health'], (req: any, res: any) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
 
 app.use(express.json({ limit: '50mb' }));
 
@@ -90,8 +130,9 @@ async function ensureDBInitialized() {
   return dbInitializationPromise;
 }
 
-// 1. Lazy DB Warmup Middleware
-app.use(async (req: any, res: any, next: any) => {
+// 1. Lazy DB Warmup Middleware (only for /api routes)
+app.use('/api', async (req: any, res: any, next: any) => {
+  if (req.path === '/health') return next();
   try {
     await ensureDBInitialized();
     next();
@@ -140,42 +181,6 @@ app.use((req: any, res: any, next: any) => {
 
   next();
 });
-
-const isESM = typeof require === 'undefined';
-const isProduction = process.env.NODE_ENV === 'production' || !isESM;
-if (isProduction) {
-  process.env.NODE_ENV = 'production';
-}
-
-const getAppRoot = () => {
-  const cwd = process.cwd();
-  if (fs.existsSync(path.join(cwd, 'database.json')) || fs.existsSync(path.join(cwd, 'dist'))) {
-    return cwd;
-  }
-  if (typeof __dirname !== 'undefined') {
-    if (path.basename(__dirname) === 'dist') {
-      return path.join(__dirname, '..');
-    }
-    if (fs.existsSync(path.join(__dirname, 'database.json'))) {
-      return __dirname;
-    }
-    return path.join(__dirname, '..');
-  }
-  if (isESM) {
-    const metaUrl = typeof import.meta !== 'undefined' ? import.meta.url : undefined;
-    if (metaUrl) {
-      const filename = fileURLToPath(metaUrl);
-      const dirname = path.dirname(filename);
-      if (path.basename(dirname) === 'dist') {
-        return path.join(dirname, '..');
-      }
-      return dirname;
-    }
-  }
-  return cwd;
-};
-
-const APP_ROOT = getAppRoot();
 const INITIAL_DB_PATH = path.join(APP_ROOT, 'database.json');
 
 // Check if workspace is writable; otherwise, fall back to /tmp for database storage
@@ -266,198 +271,378 @@ function createDefaultState(): MultiCompanyDB {
   };
 }
 
-// --- SUPABASE CLIENT & DB OPERATIONS ---
-const cleanEnvVar = (val: string | undefined): string | undefined => {
-  if (!val) return val;
-  return val.trim().replace(/^['"]|['"]$/g, '');
+// --- SUPABASE POSTGRESQL CONNECTION & OPERATIONS ---
+const rawDbHost = process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co';
+const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+
+const SUPABASE_CONFIG = {
+  host: cleanDbHost,
+  port: process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : 6543,
+  database: process.env.SUPABASE_DB_NAME || 'postgres',
+  user: process.env.SUPABASE_DB_USER || 'postgres',
+  password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
+  ssl: { rejectUnauthorized: false },
+  connectionTimeoutMillis: 3000,
+  idleTimeoutMillis: 30000
 };
 
-const SUPABASE_STORAGE_URL = cleanEnvVar(process.env.SUPABASE_URL) || cleanEnvVar(process.env.VITE_SUPABASE_URL) || 'https://vtebnrysnzasnsyoynqf.supabase.co';
-const SUPABASE_STORAGE_KEY = cleanEnvVar(process.env.SUPABASE_SECRET_KEY) || cleanEnvVar(process.env.SUPABASE_PUBLISHABLE_KEY) || cleanEnvVar(process.env.VITE_SUPABASE_ANON_KEY) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ0ZWJucnlzbnphc25zeW95bnFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNTY0MjIsImV4cCI6MjA5OTgzMjQyMn0.ZSCNWxNdwlTHuvSTiZcy9o31Tk7omp_82zZ1qGOFqyo';
-
-let supabaseClientInstance: any = null;
-function getSupabase() {
-  if (!supabaseClientInstance) {
-    supabaseClientInstance = createClient(SUPABASE_STORAGE_URL, SUPABASE_STORAGE_KEY);
+let pgPoolInstance: any = null;
+function getPgPool() {
+  if (!pgPoolInstance) {
+    pgPoolInstance = new Pool(SUPABASE_CONFIG);
+    pgPoolInstance.on('error', (err: any) => {
+      console.error('Unexpected error on idle PostgreSQL connection pool:', err?.message || err);
+    });
   }
-  return supabaseClientInstance;
+  return pgPoolInstance;
 }
 
-// Map the old function name for backwards compatibility
-function getSupabaseStorage() {
-  return getSupabase();
-}
-
-async function seedSupabaseWithState(state: MultiCompanyDB) {
-  console.log('Syncing database state to Supabase via client...');
-  const supabase = getSupabase();
+async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
+  console.log('Seeding/updating Supabase Postgres database...');
+  await client.query('BEGIN');
   try {
     // 1. Users
     if (state.users && state.users.length > 0) {
-      const usersToUpsert = state.users.map(u => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        password_hash: u.passwordHash,
-        role: u.role,
-        created_at: u.createdAt
-      }));
-      const { error } = await supabase.from('users').upsert(usersToUpsert);
-      if (error) console.error('Error upserting users via Supabase client:', error.message);
+      for (const u of state.users) {
+        await client.query(`
+          INSERT INTO users (id, name, email, password_hash, role, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          ON CONFLICT (id) DO UPDATE SET
+            name = EXCLUDED.name,
+            email = EXCLUDED.email,
+            password_hash = EXCLUDED.password_hash,
+            role = EXCLUDED.role,
+            created_at = EXCLUDED.created_at;
+        `, [u.id, u.name, u.email, u.passwordHash, u.role, u.createdAt]);
+      }
     }
 
-    // 2. Global settings
-    const { error: gsError } = await supabase.from('global_settings').upsert({
-      key: 'activeCompanyId',
-      value: state.activeCompanyId || 'default'
-    });
-    if (gsError) console.error('Error upserting global_settings via Supabase client:', gsError.message);
+    // 2. Global settings (activeCompanyId)
+    await client.query(`
+      INSERT INTO global_settings (key, value)
+      VALUES ($1, $2)
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+    `, ['activeCompanyId', state.activeCompanyId || 'default']);
 
     // 3. Audit logs
     if (state.auditLogs && state.auditLogs.length > 0) {
-      const logsToUpsert = state.auditLogs.map(log => ({
-        id: log.id,
-        timestamp: log.timestamp,
-        user_id: log.userId,
-        user_name: log.userName,
-        company_id: log.companyId,
-        action: log.action,
-        entity_type: log.entityType,
-        entity_id: log.entityId,
-        details: log.details,
-        previous_state: log.previousState ? JSON.stringify(log.previousState) : null,
-        new_state: log.newState ? JSON.stringify(log.newState) : null
-      }));
-      // Chunk audit logs to prevent large payload errors
-      const chunkSize = 100;
-      for (let i = 0; i < logsToUpsert.length; i += chunkSize) {
-        const chunk = logsToUpsert.slice(i, i + chunkSize);
-        const { error } = await supabase.from('audit_logs').upsert(chunk);
-        if (error) console.error('Error upserting audit_logs via Supabase client:', error.message);
+      for (const log of state.auditLogs) {
+        await client.query(`
+          INSERT INTO audit_logs (id, timestamp, user_id, user_name, company_id, action, entity_type, entity_id, details, previous_state, new_state)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          ON CONFLICT (id) DO NOTHING;
+        `, [
+          log.id,
+          log.timestamp,
+          log.userId,
+          log.userName,
+          log.companyId,
+          log.action,
+          log.entityType,
+          log.entityId,
+          log.details,
+          log.previousState ? JSON.stringify(log.previousState) : null,
+          log.newState ? JSON.stringify(log.newState) : null
+        ]);
       }
     }
 
-    // 4. Companies & sub-elements
+    // 4. Companies & elements
     const companyIds = Object.keys(state.companies || {});
-    if (companyIds.length > 0) {
-      const companiesToUpsert = [];
-      const comptesToUpsert: any[] = [];
-      const facturesToUpsert: any[] = [];
-      const ecrituresToUpsert: any[] = [];
+    for (const companyId of companyIds) {
+      const comp = state.companies[companyId];
+      const ent: any = comp.enterprise || {};
+      
+      await client.query(`
+        INSERT INTO companies (
+          id, nom, adresse, wilaya, daira, commune, codes_activite,
+          nif, nis, rc, ai, exercice, regime, ifu_rate,
+          google_auth_enabled, google_auth_auto_create, google_auth_default_role,
+          declarations_g50, declarations_g12
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+        ON CONFLICT (id) DO UPDATE SET
+          nom = EXCLUDED.nom,
+          adresse = EXCLUDED.adresse,
+          wilaya = EXCLUDED.wilaya,
+          daira = EXCLUDED.daira,
+          commune = EXCLUDED.commune,
+          codes_activite = EXCLUDED.codes_activite,
+          nif = EXCLUDED.nif,
+          nis = EXCLUDED.nis,
+          rc = EXCLUDED.rc,
+          ai = EXCLUDED.ai,
+          exercice = EXCLUDED.exercice,
+          regime = EXCLUDED.regime,
+          ifu_rate = EXCLUDED.ifu_rate,
+          google_auth_enabled = EXCLUDED.google_auth_enabled,
+          google_auth_auto_create = EXCLUDED.google_auth_auto_create,
+          google_auth_default_role = EXCLUDED.google_auth_default_role,
+          declarations_g50 = EXCLUDED.declarations_g50,
+          declarations_g12 = EXCLUDED.declarations_g12;
+      `, [
+        companyId,
+        ent.nom || 'Sans Nom',
+        ent.adresse || '',
+        ent.wilaya || '',
+        ent.daira || '',
+        ent.commune || '',
+        ent.codesActivite || '',
+        ent.nif || '',
+        ent.nis || '',
+        ent.rc || '',
+        ent.ai || '',
+        ent.exercice || '',
+        ent.regime || 'REEL',
+        ent.ifuRate !== undefined ? ent.ifuRate : null,
+        ent.googleAuthEnabled || false,
+        ent.googleAuthAutoCreate || false,
+        ent.googleAuthDefaultRole || 'VIEWER',
+        comp.declarationsG50 ? JSON.stringify(comp.declarationsG50) : null,
+        comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null
+      ]);
 
-      for (const companyId of companyIds) {
-        const comp = state.companies[companyId];
-        const ent: any = comp.enterprise || {};
-        companiesToUpsert.push({
-          id: companyId,
-          nom: ent.nom || 'Sans Nom',
-          adresse: ent.adresse || '',
-          wilaya: ent.wilaya || '',
-          daira: ent.daira || '',
-          commune: ent.commune || '',
-          codes_activite: ent.codesActivite || '',
-          nif: ent.nif || '',
-          nis: ent.nis || '',
-          rc: ent.rc || '',
-          ai: ent.ai || '',
-          exercice: ent.exercice || '',
-          regime: ent.regime || 'REEL',
-          ifu_rate: ent.ifuRate !== undefined ? ent.ifuRate : null,
-          google_auth_enabled: ent.googleAuthEnabled || false,
-          google_auth_auto_create: ent.googleAuthAutoCreate || false,
-          google_auth_default_role: ent.googleAuthDefaultRole || 'VIEWER',
-          declarations_g50: comp.declarationsG50 ? JSON.stringify(comp.declarationsG50) : null,
-          declarations_g12: comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null
-        });
-
-        if (comp.comptes && comp.comptes.length > 0) {
-          comp.comptes.forEach(c => {
-            comptesToUpsert.push({
-              company_id: companyId,
-              numero: c.numero,
-              libelle: c.libelle,
-              classe: c.classe
-            });
-          });
-        }
-
-        if (comp.factures && comp.factures.length > 0) {
-          comp.factures.forEach(f => {
-            facturesToUpsert.push({
-              id: f.id,
-              company_id: companyId,
-              numero: f.numero,
-              type: f.type,
-              date: f.date,
-              tiers_nom: f.tiersNom || 'Client/Fournisseur',
-              tiers_nif: f.tiersNIF || '',
-              tiers_nis: f.tiersNIS || '',
-              tiers_rc: f.tiersRC || '',
-              tiers_ai: f.tiersAI || '',
-              payment_method: f.paymentMethod || 'CASH',
-              timbre: f.timbre !== undefined ? f.timbre : 0,
-              total_ht: f.totalHT !== undefined ? f.totalHT : 0,
-              total_tva: f.totalTVA !== undefined ? f.totalTVA : 0,
-              total_ttc: f.totalTTC !== undefined ? f.totalTTC : 0,
-              is_accounted: f.isAccounted || false,
-              journal_entry_id: f.journalEntryId || null,
-              payment_journal_entry_id: f.paymentJournalEntryId || null,
-              items: f.items ? JSON.stringify(f.items) : null
-            });
-          });
-        }
-
-        if (comp.ecritures && comp.ecritures.length > 0) {
-          comp.ecritures.forEach(e => {
-            ecrituresToUpsert.push({
-              id: e.id,
-              company_id: companyId,
-              date: e.date,
-              piece_ref: e.pieceRef || '',
-              libelle: e.libelle || '',
-              journal: e.journal || 'OD',
-              lignes: e.lignes ? JSON.stringify(e.lignes) : null
-            });
-          });
+      // Comptes
+      if (comp.comptes && comp.comptes.length > 0) {
+        for (const c of comp.comptes) {
+          await client.query(`
+            INSERT INTO comptes (company_id, numero, libelle, classe)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (company_id, numero) DO UPDATE SET
+              libelle = EXCLUDED.libelle,
+              classe = EXCLUDED.classe;
+          `, [companyId, c.numero, c.libelle, c.classe]);
         }
       }
 
-      if (companiesToUpsert.length > 0) {
-        const { error } = await supabase.from('companies').upsert(companiesToUpsert);
-        if (error) console.error('Error upserting companies:', error.message);
+      // Factures
+      if (comp.factures && comp.factures.length > 0) {
+        for (const f of comp.factures) {
+          await client.query(`
+            INSERT INTO factures (
+              id, company_id, numero, type, date, tiers_nom, tiers_nif, tiers_nis, tiers_rc, tiers_ai,
+              payment_method, timbre, total_ht, total_tva, total_ttc, is_accounted,
+              journal_entry_id, payment_journal_entry_id, items
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+            ON CONFLICT (id) DO UPDATE SET
+              numero = EXCLUDED.numero,
+              type = EXCLUDED.type,
+              date = EXCLUDED.date,
+              tiers_nom = EXCLUDED.tiers_nom,
+              tiers_nif = EXCLUDED.tiers_nif,
+              tiers_nis = EXCLUDED.tiers_nis,
+              tiers_rc = EXCLUDED.tiers_rc,
+              tiers_ai = EXCLUDED.tiers_ai,
+              payment_method = EXCLUDED.payment_method,
+              timbre = EXCLUDED.timbre,
+              total_ht = EXCLUDED.total_ht,
+              total_tva = EXCLUDED.total_tva,
+              total_ttc = EXCLUDED.total_ttc,
+              is_accounted = EXCLUDED.is_accounted,
+              journal_entry_id = EXCLUDED.journal_entry_id,
+              payment_journal_entry_id = EXCLUDED.payment_journal_entry_id,
+              items = EXCLUDED.items;
+          `, [
+            f.id,
+            companyId,
+            f.numero,
+            f.type,
+            f.date,
+            f.tiersNom || 'Client/Fournisseur',
+            f.tiersNIF || '',
+            f.tiersNIS || '',
+            f.tiersRC || '',
+            f.tiersAI || '',
+            f.paymentMethod || 'CASH',
+            f.timbre !== undefined ? f.timbre : 0,
+            f.totalHT !== undefined ? f.totalHT : 0,
+            f.totalTVA !== undefined ? f.totalTVA : 0,
+            f.totalTTC !== undefined ? f.totalTTC : 0,
+            f.isAccounted || false,
+            f.journalEntryId || null,
+            f.paymentJournalEntryId || null,
+            f.items ? JSON.stringify(f.items) : null
+          ]);
+        }
       }
-      if (comptesToUpsert.length > 0) {
-        const { error } = await supabase.from('comptes').upsert(comptesToUpsert);
-        if (error) console.error('Error upserting comptes:', error.message);
-      }
-      if (facturesToUpsert.length > 0) {
-        const { error } = await supabase.from('factures').upsert(facturesToUpsert);
-        if (error) console.error('Error upserting factures:', error.message);
-      }
-      if (ecrituresToUpsert.length > 0) {
-        const { error } = await supabase.from('ecritures').upsert(ecrituresToUpsert);
-        if (error) console.error('Error upserting ecritures:', error.message);
+
+      // Ecritures
+      if (comp.ecritures && comp.ecritures.length > 0) {
+        for (const e of comp.ecritures) {
+          await client.query(`
+            INSERT INTO ecritures (id, company_id, date, piece_ref, libelle, journal, lignes)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            ON CONFLICT (id) DO UPDATE SET
+              date = EXCLUDED.date,
+              piece_ref = EXCLUDED.piece_ref,
+              libelle = EXCLUDED.libelle,
+              journal = EXCLUDED.journal,
+              lignes = EXCLUDED.lignes;
+          `, [
+            e.id,
+            companyId,
+            e.date,
+            e.pieceRef || '',
+            e.libelle || '',
+            e.journal || 'OD',
+            e.lignes ? JSON.stringify(e.lignes) : null
+          ]);
+        }
       }
     }
-    console.log('Successfully saved state to Supabase via client.');
-  } catch (err: any) {
-    console.error('Failed to save state to Supabase via client:', err.message || err);
+
+    await client.query('COMMIT');
+    console.log('Successfully completed Supabase seed/update transaction.');
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('Failed to complete Supabase seed/update transaction:', err);
+    throw err;
   }
 }
 
-async function initializeDBFromSupabase(): Promise<MultiCompanyDB | null> {
-  const supabase = getSupabase();
+async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
+  const pool = getPgPool();
+  let client: any = null;
   try {
-    console.log('Attempting to connect to Supabase database via client...');
+    console.log('Attempting to connect to Supabase PostgreSQL...');
+    client = await pool.connect();
+    console.log('Connected to Supabase PostgreSQL successfully!');
     
-    // 1. Users
-    const { data: usersRes, error: usersErr } = await supabase.from('users').select('*');
-    if (usersErr) {
-      console.warn('Could not query users table via Supabase client:', usersErr.message);
-      return null;
+    // Ensure all tables exist with robust definitions
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS companies (
+        id TEXT PRIMARY KEY,
+        nom TEXT NOT NULL,
+        adresse TEXT,
+        wilaya TEXT,
+        daira TEXT,
+        commune TEXT,
+        codes_activite TEXT,
+        nif TEXT,
+        nis TEXT,
+        rc TEXT,
+        ai TEXT,
+        exercice TEXT,
+        regime TEXT,
+        ifu_rate NUMERIC,
+        google_auth_enabled BOOLEAN,
+        google_auth_auto_create BOOLEAN,
+        google_auth_default_role TEXT,
+        declarations_g50 JSONB,
+        declarations_g12 JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS comptes (
+        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+        numero TEXT NOT NULL,
+        libelle TEXT NOT NULL,
+        classe INTEGER NOT NULL,
+        PRIMARY KEY (company_id, numero)
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS factures (
+        id TEXT PRIMARY KEY,
+        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+        numero TEXT NOT NULL,
+        type TEXT,
+        date DATE,
+        tiers_nom TEXT NOT NULL,
+        tiers_nif TEXT,
+        tiers_nis TEXT,
+        tiers_rc TEXT,
+        tiers_ai TEXT,
+        payment_method TEXT,
+        timbre NUMERIC,
+        total_ht NUMERIC,
+        total_tva NUMERIC,
+        total_ttc NUMERIC,
+        is_accounted BOOLEAN,
+        journal_entry_id TEXT,
+        payment_journal_entry_id TEXT,
+        items JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS ecritures (
+        id TEXT PRIMARY KEY,
+        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+        date DATE,
+        piece_ref TEXT,
+        libelle TEXT,
+        journal TEXT,
+        lignes JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        timestamp TIMESTAMP WITH TIME ZONE,
+        user_id TEXT,
+        user_name TEXT,
+        company_id TEXT,
+        action TEXT,
+        entity_type TEXT,
+        entity_id TEXT,
+        details TEXT,
+        previous_state JSONB,
+        new_state JSONB
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS global_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT
+      );
+    `);
+
+    // Check user count to determine if DB is completely fresh
+    const userCountResult = await client.query('SELECT COUNT(*) FROM users');
+    const userCount = parseInt(userCountResult.rows[0].count, 10);
+    
+    if (userCount === 0) {
+      console.log('Supabase DB is empty. Preparing to seed/migrate from local database.json...');
+      let localDb: MultiCompanyDB;
+      if (fs.existsSync(DB_FILE_PATH)) {
+        try {
+          const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+          localDb = JSON.parse(raw);
+          console.log('Loaded local database for migration to Supabase.');
+        } catch (e) {
+          console.error('Failed to parse local database, creating default state to seed Supabase.');
+          localDb = createDefaultState();
+        }
+      } else {
+        localDb = createDefaultState();
+      }
+      
+      await seedPostgresWithState(client, localDb);
+      console.log('Seeding of Supabase Postgres completed successfully!');
+      return localDb;
     }
 
-    let users: User[] = (usersRes || []).map((row: any) => ({
+    // Load full state from Postgres tables
+    console.log('Loading state from Supabase PostgreSQL tables...');
+    
+    // 1. Users
+    const usersRes = await client.query('SELECT * FROM users');
+    let users: User[] = usersRes.rows.map(row => ({
       id: row.id,
       name: row.name,
       email: row.email,
@@ -469,27 +654,25 @@ async function initializeDBFromSupabase(): Promise<MultiCompanyDB | null> {
     // Ensure sadaboubakr@gmail.com is present
     if (!users.some(u => u.email === adminSadou.email)) {
       try {
-        await supabase.from('users').upsert({
-          id: adminSadou.id,
-          name: adminSadou.name,
-          email: adminSadou.email,
-          password_hash: adminSadou.passwordHash,
-          role: adminSadou.role
-        });
+        await client.query(`
+          INSERT INTO users (id, name, email, password_hash, role)
+          VALUES ($1, $2, $3, $4, $5)
+          ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role;
+        `, [adminSadou.id, adminSadou.name, adminSadou.email, adminSadou.passwordHash, adminSadou.role]);
         users.push(adminSadou);
-        console.log(`Inserted admin user ${adminSadou.email} into Supabase.`);
+        console.log(`Inserted admin user ${adminSadou.email} into Supabase PostgreSQL.`);
       } catch (insertErr) {
-        console.error('Failed to insert adminSadou into Supabase:', insertErr);
+        console.error('Failed to insert adminSadou into Postgres:', insertErr);
       }
     }
 
     // 2. Global settings
-    const { data: activeCompRes } = await supabase.from('global_settings').select('value').eq('key', 'activeCompanyId');
-    const activeCompanyId = activeCompRes && activeCompRes.length > 0 ? activeCompRes[0].value : 'default';
+    const activeCompRes = await client.query('SELECT value FROM global_settings WHERE key = $1', ['activeCompanyId']);
+    const activeCompanyId = activeCompRes.rows.length > 0 ? activeCompRes.rows[0].value : 'default';
 
     // 3. Audit logs
-    const { data: auditRes } = await supabase.from('audit_logs').select('*').order('timestamp', { ascending: false }).limit(1000);
-    const auditLogs: AuditLog[] = (auditRes || []).map((row: any) => ({
+    const auditRes = await client.query('SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 1000');
+    const auditLogs: AuditLog[] = auditRes.rows.map(row => ({
       id: row.id,
       timestamp: row.timestamp ? new Date(row.timestamp).toISOString() : new Date().toISOString(),
       userId: row.user_id || 'system',
@@ -503,35 +686,24 @@ async function initializeDBFromSupabase(): Promise<MultiCompanyDB | null> {
       newState: typeof row.new_state === 'string' ? JSON.parse(row.new_state) : row.new_state
     }));
 
-    // 4. Load Companies, Comptes, Factures, Ecritures
-    const { data: companiesRes, error: compErr } = await supabase.from('companies').select('*');
-    if (compErr) {
-      console.error('Error fetching companies via Supabase client:', compErr.message);
-      return null;
-    }
+    // 4. Companies, Comptes, Factures, Ecritures
+    const companiesRes = await client.query('SELECT * FROM companies');
+    const companies: { [id: string]: CompanyData } = {};
 
-    const { data: allComptes } = await supabase.from('comptes').select('*');
-    const { data: allFactures } = await supabase.from('factures').select('*');
-    const { data: allEcritures } = await supabase.from('ecritures').select('*');
-
-    const comptesByCompany: { [id: string]: Compte[] } = {};
-    (allComptes || []).forEach((row: any) => {
-      if (!comptesByCompany[row.company_id]) {
-        comptesByCompany[row.company_id] = [];
-      }
-      comptesByCompany[row.company_id].push({
+    for (const compRow of companiesRes.rows) {
+      const companyId = compRow.id;
+      
+      // Load accounts (comptes)
+      const comptesRes = await client.query('SELECT * FROM comptes WHERE company_id = $1', [companyId]);
+      const comptes: Compte[] = comptesRes.rows.map(row => ({
         numero: row.numero,
         libelle: row.libelle,
         classe: row.classe
-      });
-    });
+      }));
 
-    const facturesByCompany: { [id: string]: Facture[] } = {};
-    (allFactures || []).forEach((row: any) => {
-      if (!facturesByCompany[row.company_id]) {
-        facturesByCompany[row.company_id] = [];
-      }
-      facturesByCompany[row.company_id].push({
+      // Load invoices (factures)
+      const facturesRes = await client.query('SELECT * FROM factures WHERE company_id = $1', [companyId]);
+      const factures: Facture[] = facturesRes.rows.map(row => ({
         id: row.id,
         numero: row.numero,
         type: row.type as any,
@@ -550,27 +722,19 @@ async function initializeDBFromSupabase(): Promise<MultiCompanyDB | null> {
         journalEntryId: row.journal_entry_id || undefined,
         paymentJournalEntryId: row.payment_journal_entry_id || undefined,
         items: typeof row.items === 'string' ? JSON.parse(row.items) : row.items || []
-      });
-    });
+      }));
 
-    const ecrituresByCompany: { [id: string]: Ecriture[] } = {};
-    (allEcritures || []).forEach((row: any) => {
-      if (!ecrituresByCompany[row.company_id]) {
-        ecrituresByCompany[row.company_id] = [];
-      }
-      ecrituresByCompany[row.company_id].push({
+      // Load journal entries (ecritures)
+      const ecrituresRes = await client.query('SELECT * FROM ecritures WHERE company_id = $1', [companyId]);
+      const ecritures: Ecriture[] = ecrituresRes.rows.map(row => ({
         id: row.id,
         date: row.date ? new Date(row.date).toISOString().slice(0, 10) : '',
         pieceRef: row.piece_ref || '',
         libelle: row.libelle || '',
         journal: row.journal as any,
         lignes: typeof row.lignes === 'string' ? JSON.parse(row.lignes) : row.lignes || []
-      });
-    });
+      }));
 
-    const companies: { [id: string]: CompanyData } = {};
-    for (const compRow of (companiesRes || [])) {
-      const companyId = compRow.id;
       const enterprise: EnterpriseInfo = {
         nom: compRow.nom,
         adresse: compRow.adresse || '',
@@ -593,15 +757,15 @@ async function initializeDBFromSupabase(): Promise<MultiCompanyDB | null> {
       companies[companyId] = {
         id: companyId,
         enterprise,
-        comptes: comptesByCompany[companyId] || [],
-        factures: facturesByCompany[companyId] || [],
-        ecritures: ecrituresByCompany[companyId] || [],
+        comptes,
+        factures,
+        ecritures,
         declarationsG50: typeof compRow.declarations_g50 === 'string' ? JSON.parse(compRow.declarations_g50) : compRow.declarations_g50 || [],
         declarationsG12: typeof compRow.declarations_g12 === 'string' ? JSON.parse(compRow.declarations_g12) : compRow.declarations_g12 || []
       };
     }
 
-    console.log(`Assembled full state from Supabase Client: ${users.length} users, ${Object.keys(companies).length} companies.`);
+    console.log(`Assembled full state from Supabase Postgres: ${users.length} users, ${Object.keys(companies).length} companies.`);
     return {
       activeCompanyId,
       users,
@@ -609,8 +773,12 @@ async function initializeDBFromSupabase(): Promise<MultiCompanyDB | null> {
       companies
     };
   } catch (err: any) {
-    console.error('Supabase Client database initialization failed:', err.message || err);
+    console.error('Supabase PostgreSQL initialization failed:', err.message);
     return null;
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
+    }
   }
 }
 
@@ -623,21 +791,50 @@ async function saveStateToJson(state: MultiCompanyDB) {
     console.error('Error saving state to database.json:', error);
   }
 
-  // Parallel background sync to Supabase Client
-  seedSupabaseWithState(state).catch((err: any) => {
-    console.error('Failed to save state to Supabase via client:', err.message || err);
+  // Parallel background sync to Supabase Postgres
+  let client: any = null;
+  try {
+    const pool = getPgPool();
+    client = await pool.connect();
+    await seedPostgresWithState(client, state);
+    console.log('Successfully saved state to Supabase PostgreSQL.');
+  } catch (pgErr: any) {
+    console.error('Failed to save state to Supabase PostgreSQL:', pgErr.message);
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
+    }
+  }
+}
+
+async function initializeDBFromPostgresWithTimeout(timeoutMs = 3000): Promise<MultiCompanyDB | null> {
+  let timer: any;
+  const timeoutPromise = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`Supabase PostgreSQL initialization timed out after ${timeoutMs}ms, falling back to local database.`);
+      resolve(null);
+    }, timeoutMs);
   });
+
+  try {
+    const res = await Promise.race([initializeDBFromPostgres(), timeoutPromise]);
+    clearTimeout(timer);
+    return res;
+  } catch (err) {
+    clearTimeout(timer);
+    return null;
+  }
 }
 
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
   try {
-    const dbFromSupabase = await initializeDBFromSupabase();
-    if (dbFromSupabase) {
-      cachedDb = dbFromSupabase;
-      return dbFromSupabase;
+    const dbFromPg = await initializeDBFromPostgresWithTimeout(3000);
+    if (dbFromPg) {
+      cachedDb = dbFromPg;
+      return dbFromPg;
     }
   } catch (pgErr: any) {
-    console.error('Skipping Supabase client loading:', pgErr.message);
+    console.error('Skipping Supabase PostgreSQL loading:', pgErr.message);
   }
 
   try {
@@ -689,6 +886,7 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
     const defState = createDefaultState();
     cachedDb = defState;
     return defState;
+
   }
 }
 
@@ -871,50 +1069,55 @@ app.get('/api/health', (req: any, res) => {
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
-    supabase: {
+    postgres: {
       connected: false,
-      url: SUPABASE_STORAGE_URL,
+      host: SUPABASE_CONFIG.host,
+      database: SUPABASE_CONFIG.database,
+      user: SUPABASE_CONFIG.user,
       error: null,
       pingMs: null,
       tableCounts: {}
     }
   };
 
+  // 1. Check Postgres
   try {
-    const supabase = getSupabase();
+    const pool = getPgPool();
     const startTime = Date.now();
-    const { error } = await supabase.from('users').select('id').limit(1);
+    const client = await pool.connect();
     const duration = Date.now() - startTime;
+    status.postgres.connected = true;
+    status.postgres.pingMs = duration;
 
-    if (error) {
-      status.supabase.error = error.message;
-    } else {
-      status.supabase.connected = true;
-      status.supabase.pingMs = duration;
-    }
-
-    // Check table counts via client
+    // Check table counts
     const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
     for (const table of tables) {
       try {
-        const { count, error: countErr } = await supabase.from(table).select('*', { count: 'exact', head: true });
-        if (countErr) {
-          status.supabase.tableCounts[table] = -1;
-        } else {
-          status.supabase.tableCounts[table] = count || 0;
-        }
-      } catch (_) {
-        status.supabase.tableCounts[table] = -1;
+        const countRes = await client.query(`SELECT COUNT(*) FROM "${table}"`);
+        status.postgres.tableCounts[table] = parseInt(countRes.rows[0].count, 10);
+      } catch (tableErr: any) {
+        status.postgres.tableCounts[table] = -1; // Table doesn't exist yet or other error
       }
     }
-  } catch (err: any) {
-    status.supabase.error = err.message || err;
+    client.release();
+  } catch (pgErr: any) {
+    status.postgres.error = pgErr.message;
   }
 
   res.json(status);
 });
 
 // --- SUPABASE STORAGE CONFIGURATION & ENDPOINTS ---
+const SUPABASE_STORAGE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://vtebnrysnzasnsyoynqf.supabase.co';
+const SUPABASE_STORAGE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ0ZWJucnlzbnphc25zeW95bnFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNTY0MjIsImV4cCI6MjA5OTgzMjQyMn0.ZSCNWxNdwlTHuvSTiZcy9o31Tk7omp_82zZ1qGOFqyo';
+
+let supabaseStorageClient: any = null;
+function getSupabaseStorage() {
+  if (!supabaseStorageClient) {
+    supabaseStorageClient = createClient(SUPABASE_STORAGE_URL, SUPABASE_STORAGE_KEY);
+  }
+  return supabaseStorageClient;
+}
 
 // Ensure default storage buckets exist
 async function initDefaultStorageBuckets() {
@@ -2375,13 +2578,6 @@ app.use('/api', (err: any, req: any, res: any, next: any) => {
 
 
 async function startServer() {
-  console.log('Starting database cache initialization in the background...');
-  ensureDBInitialized().then(() => {
-    console.log('Database cache warmed up successfully in the background.');
-  }).catch((err) => {
-    console.error('Failed to initialize database in the background:', err);
-  });
-
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -2393,18 +2589,37 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(APP_ROOT, 'dist');
+    const distPath = fs.existsSync(path.join(APP_ROOT, 'dist'))
+      ? path.join(APP_ROOT, 'dist')
+      : fs.existsSync(path.join(process.cwd(), 'dist'))
+      ? path.join(process.cwd(), 'dist')
+      : (typeof __dirname !== 'undefined' ? path.join(__dirname, '..', 'dist') : path.join(process.cwd(), 'dist'));
     app.use(express.static(distPath));
-    app.get('*', (req: any, res) => {
-      if (req.path.startsWith('/api/')) {
-        return res.status(404).json({ error: 'API endpoint non trouvé' });
+    app.get('*', (req: any, res: any) => {
+      const indexPath = path.join(distPath, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else {
+        res.status(404).send('Application index.html non trouvé.');
       }
-      res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
+  });
+
+  server.on('error', (err: any) => {
+    console.error('Server error on startup:', err);
+    process.exit(1);
+  });
+
+  // Warm up database cache in background after server is listening
+  console.log('Initializing database cache...');
+  initializeDBFromJson().then(() => {
+    console.log('Database cache warmed up successfully.');
+  }).catch((err) => {
+    console.error('Failed to initialize database:', err);
   });
 }
 
