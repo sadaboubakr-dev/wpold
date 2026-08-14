@@ -35,69 +35,92 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     async function initAuth() {
-      if (token === 'demo-token-12345') {
-        setUser({
-          id: 'demo-admin',
-          name: 'Utilisateur Démo',
-          email: 'demo@accounting.local',
-          passwordHash: '',
-          role: 'ADMIN',
-          createdAt: new Date().toISOString()
-        });
-        setIsLoading(false);
-        return;
+      const savedToken = localStorage.getItem('token');
+
+      // 1. Verify token with backend /api/auth/me
+      if (savedToken) {
+        try {
+          const res = await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${savedToken}` }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.success && data.user) {
+              setUser(data.user);
+              setToken(savedToken);
+              setIsLoading(false);
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('Backend /api/auth/me check failed:', err);
+        }
       }
 
+      // 2. Check Supabase session
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session && session.user) {
-          const sbUser = session.user;
-          setUser({
-            id: sbUser.id,
-            name: sbUser.email?.split('@')[0] || 'Utilisateur',
-            email: sbUser.email || '',
-            passwordHash: '',
-            role: 'ADMIN',
-            createdAt: sbUser.created_at || new Date().toISOString()
-          });
-          setToken(session.access_token);
-          localStorage.setItem('token', session.access_token);
-        } else {
-          // No session found with getSession() -> protect private pages by clearing state and redirecting to /login
-          logout();
+        if (supabase?.auth) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session && session.user) {
+            const sbUser = session.user;
+            const authenticatedUser: User = {
+              id: sbUser.id,
+              name: sbUser.email?.split('@')[0] || 'Utilisateur',
+              email: sbUser.email || '',
+              passwordHash: '',
+              role: 'ADMIN',
+              createdAt: sbUser.created_at || new Date().toISOString()
+            };
+            setUser(authenticatedUser);
+            setToken(session.access_token);
+            localStorage.setItem('token', session.access_token);
+            setIsLoading(false);
+            return;
+          }
         }
       } catch (err) {
-        console.error('Error fetching Supabase session:', err);
-        logout();
-      } finally {
-        setIsLoading(false);
+        console.warn('Supabase getSession check skipped:', err);
       }
+
+      // 3. If no active session found
+      if (savedToken) {
+        localStorage.removeItem('token');
+      }
+      setToken(null);
+      setUser(null);
+      setIsLoading(false);
     }
 
     initAuth();
 
     // Listen for Supabase auth state changes
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event: string, session: any) => {
-      if (session && session.user) {
-        setUser({
-          id: session.user.id,
-          name: session.user.email?.split('@')[0] || 'Utilisateur',
-          email: session.user.email || '',
-          passwordHash: '',
-          role: 'ADMIN',
-          createdAt: session.user.created_at || new Date().toISOString()
+    let authListener: any = null;
+    try {
+      if (supabase?.auth) {
+        const { data } = supabase.auth.onAuthStateChange((_event: string, session: any) => {
+          if (session && session.user) {
+            setUser({
+              id: session.user.id,
+              name: session.user.email?.split('@')[0] || 'Utilisateur',
+              email: session.user.email || '',
+              passwordHash: '',
+              role: 'ADMIN',
+              createdAt: session.user.created_at || new Date().toISOString()
+            });
+            setToken(session.access_token);
+            localStorage.setItem('token', session.access_token);
+          } else if (_event === 'SIGNED_OUT') {
+            localStorage.removeItem('token');
+            setToken(null);
+            setUser(null);
+            if (window.location.pathname !== '/login') {
+              window.history.pushState({}, '', '/login');
+            }
+          }
         });
-        setToken(session.access_token);
-        localStorage.setItem('token', session.access_token);
-      } else if (_event === 'SIGNED_OUT') {
-        localStorage.removeItem('token');
-        setToken(null);
-        setUser(null);
-        if (window.location.pathname !== '/login') {
-          window.history.pushState({}, '', '/login');
-        }
+        authListener = data;
       }
-    });
+    } catch (_) {}
 
     return () => {
       authListener?.subscription?.unsubscribe();

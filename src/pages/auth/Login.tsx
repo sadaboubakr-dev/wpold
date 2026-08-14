@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { Building2, Lock, Mail, Play, AlertCircle, RefreshCw } from 'lucide-react';
+import { Building2, Lock, Mail, AlertCircle, RefreshCw, UserX } from 'lucide-react';
 import { motion } from 'framer-motion';
 // @ts-ignore
 import { supabase } from '../../supabaseClient';
@@ -9,113 +9,142 @@ export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
+  const [allowSignUp, setAllowSignUp] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [isServerError, setIsServerError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
+
+  useEffect(() => {
+    // Check if public signup is permitted by administrator
+    fetch('/api/auth/signup-status')
+      .then(res => res.json())
+      .then(data => {
+        if (typeof data.allowSignUp === 'boolean') {
+          setAllowSignUp(data.allowSignUp);
+          if (!data.allowSignUp) {
+            setIsSignUp(false);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
-    setIsServerError(false);
     setIsLoading(true);
 
     try {
       if (isSignUp) {
-        // Sign Up with Supabase Auth
-        const { data, error: sbError } = await supabase.auth.signUp({
-          email,
-          password,
-        });
-
-        if (sbError) {
-          setError(sbError.message);
-        } else if (data?.user) {
-          if (data.session) {
-            // Logged in immediately after sign up
-            login(data.session.access_token, {
-              id: data.user.id,
-              name: data.user.email?.split('@')[0] || 'Utilisateur',
-              email: data.user.email || '',
-              passwordHash: '',
-              role: 'ADMIN',
-              createdAt: data.user.created_at || new Date().toISOString()
-            });
-          } else {
-            // session is null -> do not redirect to dashboard
-            setSuccess("Check your email and confirm your account before logging in.");
-          }
-        } else {
-          setError("Une erreur inattendue est survenue lors de l'inscription.");
+        if (!allowSignUp) {
+          setError("Les inscriptions de nouveaux utilisateurs sont actuellement désactivées par l'administrateur.");
+          setIsLoading(false);
+          return;
         }
-      } else {
-        // Sign In with Supabase Auth
-        const { data, error: sbError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
 
-        if (data?.session && data?.user) {
-          // Redirect only when a real session exists
-          login(data.session.access_token, {
-            id: data.user.id,
-            name: data.user.email?.split('@')[0] || 'Utilisateur',
-            email: data.user.email || '',
-            passwordHash: '',
-            role: 'ADMIN',
-            createdAt: data.user.created_at || new Date().toISOString()
+        // Try backend registration
+        try {
+          const apiRes = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email.trim(), password })
           });
-        } else {
-          // Fallback to local server API authentication
-          try {
-            const apiRes = await fetch('/api/auth/login', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email, password })
+          const apiData = await apiRes.json();
+          if (apiRes.ok && apiData.success && apiData.token) {
+            login(apiData.token, apiData.user);
+            return;
+          }
+          if (apiRes.status === 400 && apiData.error) {
+            setError(apiData.error);
+            setIsLoading(false);
+            return;
+          }
+        } catch (apiErr) {
+          console.warn('Backend register error, trying Supabase auth:', apiErr);
+        }
+
+        // Optional Supabase Auth Sign Up fallback
+        try {
+          if (supabase?.auth) {
+            const { data, error: sbError } = await supabase.auth.signUp({
+              email: email.trim(),
+              password,
             });
-            const apiData = await apiRes.json();
-            if (apiRes.ok && apiData.success) {
-              login(apiData.token, apiData.user);
+
+            if (data?.session && data?.user) {
+              login(data.session.access_token, {
+                id: data.user.id,
+                name: data.user.email?.split('@')[0] || 'Utilisateur',
+                email: data.user.email || '',
+                passwordHash: '',
+                role: 'ADMIN',
+                createdAt: data.user.created_at || new Date().toISOString()
+              });
+              return;
+            } else if (data?.user && !data.session) {
+              setSuccess("Vérifiez vos emails pour confirmer votre compte avant de vous connecter.");
+              return;
+            } else if (sbError && !sbError.message.includes('Invalid path')) {
+              setError(sbError.message);
               return;
             }
-          } catch (backendErr) {
-            console.error('Backend login fallback failed:', backendErr);
           }
-
-          if (sbError) {
-            if (sbError.message.toLowerCase().includes('email not confirmed')) {
-              setError("Veuillez confirmer votre e-mail via le lien envoyé par Supabase, ou connectez-vous directement.");
-            } else if (sbError.message.includes('Invalid login credentials')) {
-              setError('Identifiants de connexion incorrects ou utilisateur non trouvé.');
-            } else {
-              setError(sbError.message);
-            }
-          } else {
-            setError("Identifiants incorrects ou utilisateur non trouvé.");
-          }
+        } catch (sbErr) {
+          console.warn('Supabase signup error:', sbErr);
         }
+
+        setError("Une erreur est survenue lors de l'inscription.");
+      } else {
+        // 1. Primary Authentication: Backend API (PostgreSQL + system database)
+        try {
+          const apiRes = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email.trim(), password })
+          });
+          const apiData = await apiRes.json();
+          if (apiRes.ok && apiData.success && apiData.token) {
+            login(apiData.token, apiData.user);
+            return;
+          }
+        } catch (apiErr) {
+          console.warn('Backend login network error:', apiErr);
+        }
+
+        // 2. Secondary Authentication: Supabase Auth
+        try {
+          if (supabase?.auth) {
+            const { data, error: sbError } = await supabase.auth.signInWithPassword({
+              email: email.trim(),
+              password,
+            });
+
+            if (data?.session && data?.user) {
+              login(data.session.access_token, {
+                id: data.user.id,
+                name: data.user.email?.split('@')[0] || 'Utilisateur',
+                email: data.user.email || '',
+                passwordHash: '',
+                role: 'ADMIN',
+                createdAt: data.user.created_at || new Date().toISOString()
+              });
+              return;
+            }
+          }
+        } catch (sbErr) {
+          console.warn('Supabase auth fallback error:', sbErr);
+        }
+
+        setError('Identifiants de connexion incorrects.');
       }
     } catch (err: any) {
-      console.error('Supabase auth error:', err);
-      setIsServerError(true);
-      setError(err.message || 'Impossible de joindre le serveur Supabase Auth.');
+      console.error('Login submit error:', err);
+      setError('Impossible de joindre le serveur. Veuillez réessayer.');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleDemoLogin = () => {
-    // Inject the offline demo session token to run fully local-client-side
-    login('demo-token-12345', {
-      id: 'demo-admin',
-      name: 'Utilisateur Démo',
-      email: 'demo@accounting.local',
-      passwordHash: '',
-      role: 'ADMIN',
-      createdAt: new Date().toISOString()
-    });
   };
 
   return (
@@ -177,21 +206,6 @@ export function Login() {
                 <AlertCircle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p>{error}</p>
-                  {isServerError && (
-                    <div className="mt-2.5 pt-2 border-t border-red-200/60">
-                      <p className="text-xs text-red-700 font-normal leading-relaxed mb-2">
-                        Vous pouvez continuer immédiatement en utilisant le Mode Démo. Tous vos comptes, factures et écritures seront sauvegardés localement dans votre navigateur.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleDemoLogin}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-xl text-xs font-semibold hover:bg-red-700 transition duration-150 cursor-pointer shadow-md shadow-red-600/20"
-                      >
-                        <Play className="h-3 w-3 fill-current" />
-                        Activer le Mode Démo
-                      </button>
-                    </div>
-                  )}
                 </div>
               </motion.div>
             )}
@@ -270,47 +284,28 @@ export function Login() {
             </div>
           </form>
 
-          <div className="text-center mt-5">
-            <button
-              type="button"
-              onClick={() => {
-                setIsSignUp(!isSignUp);
-                setError('');
-                setSuccess('');
-              }}
-              className="text-sm font-semibold text-blue-600 hover:text-blue-700 transition cursor-pointer focus:outline-none"
-            >
-              {isSignUp ? 'Déjà un compte ? Se connecter' : "Pas de compte ? S'inscrire"}
-            </button>
-          </div>
-
-          <div className="relative flex items-center my-6">
-            <div className="flex-grow border-t border-slate-200/80" />
-            <span className="flex-shrink mx-4 text-[11px] text-slate-400 font-semibold uppercase tracking-widest">
-              ou explorer sans serveur
-            </span>
-            <div className="flex-grow border-t border-slate-200/80" />
-          </div>
-
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              className="w-full flex items-center justify-center gap-2.5 py-3 px-4 border border-blue-200/70 rounded-2xl bg-blue-50/50 hover:bg-blue-50 active:bg-blue-100/80 text-blue-700 text-sm font-semibold transition-all duration-200 cursor-pointer shadow-sm backdrop-blur-md group"
-            >
-              <Play className="h-4 w-4 fill-current text-blue-600 group-hover:scale-110 transition-transform duration-200" />
-              Lancer en Mode Démo (Hors-ligne)
-            </button>
-          </div>
-        </motion.div>
-
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="text-center mt-6 text-xs text-slate-500"
-        >
-          <p>Identifiants administrateur : <span className="font-mono text-slate-700 bg-white/80 border border-slate-200 px-2 py-0.5 rounded-lg shadow-2xs">sadaboubakr@gmail.com</span> / <span className="font-mono text-slate-700 bg-white/80 border border-slate-200 px-2 py-0.5 rounded-lg shadow-2xs">5943Sad</span></p>
+          {allowSignUp ? (
+            <div className="text-center mt-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignUp(!isSignUp);
+                  setError('');
+                  setSuccess('');
+                }}
+                className="text-sm font-semibold text-blue-600 hover:text-blue-700 transition cursor-pointer focus:outline-none"
+              >
+                {isSignUp ? 'Déjà un compte ? Se connecter' : "Pas de compte ? S'inscrire"}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-5 pt-4 border-t border-slate-200/60 text-center">
+              <p className="text-xs text-slate-400 font-medium flex items-center justify-center gap-1.5">
+                <UserX className="w-3.5 h-3.5 text-slate-400" />
+                Inscriptions de nouveaux comptes désactivées par l'administrateur
+              </p>
+            </div>
+          )}
         </motion.div>
       </div>
     </div>

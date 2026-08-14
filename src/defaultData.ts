@@ -164,7 +164,8 @@ export const DEFAULT_ENTERPRISE: EnterpriseInfo = {
   ai: '16010023445',
   exercice: '2026',
   regime: 'REEL',
-  ifuRate: 5
+  ifuRate: 5,
+  allowSignUp: true
 };
 
 export const DEFAULT_FACTURES: Facture[] = [

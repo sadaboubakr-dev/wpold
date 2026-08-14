@@ -6,7 +6,7 @@
 import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDairaId } from 'algeria-locations';
 import React, { useState, useEffect } from 'react';
 import { EnterpriseInfo } from '../types';
-import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy } from 'lucide-react';
+import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy, UserCheck, UserX } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 import SupabaseStorageManager from './SupabaseStorageManager';
@@ -33,6 +33,9 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
   const [exercice, setExercice] = useState(enterprise.exercice);
   const [regime, setRegime] = useState<'REEL' | 'IFU'>(enterprise.regime);
   const [ifuRate, setIfuRate] = useState(enterprise.ifuRate);
+
+  // User Signup option
+  const [allowSignUp, setAllowSignUp] = useState(enterprise.allowSignUp !== false);
 
   // System Google Auth options
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(enterprise.googleAuthEnabled !== false);
@@ -161,6 +164,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       exercice,
       regime,
       ifuRate: Number(ifuRate) || 5,
+      allowSignUp,
       googleAuthEnabled,
       googleAuthAutoCreate,
       googleAuthDefaultRole
@@ -550,6 +554,51 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 </select>
               </div>
             )}
+          </div>
+
+          {/* Gestion des Inscriptions & Accès */}
+          <div className="pt-4 border-t border-zinc-800/60 space-y-3">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-primary" />
+              <h3 className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                Gestion des Inscriptions Publiques (Sign-up)
+              </h3>
+            </div>
+
+            <div className="bg-zinc-950/60 border border-zinc-850 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="allowSignUpToggle" className="text-xs font-bold text-zinc-100 cursor-pointer">
+                    Autoriser l'inscription de nouveaux utilisateurs
+                  </label>
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                    allowSignUp 
+                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
+                      : 'bg-red-500/10 text-red-400 border border-red-500/20'
+                  }`}>
+                    {allowSignUp ? 'Inscriptions Actives' : 'Inscriptions Désactivées'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-400 font-medium leading-relaxed max-w-2xl">
+                  {allowSignUp 
+                    ? "Les nouveaux utilisateurs peuvent créer un compte directement depuis la page de connexion." 
+                    : "Le bouton de création de compte public est masqué sur la page de connexion. Seuls les comptes existants ou créés par l'administrateur peuvent accéder à l'application."}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    id="allowSignUpToggle"
+                    type="checkbox"
+                    checked={allowSignUp}
+                    onChange={(e) => setAllowSignUp(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                </label>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -970,6 +1019,7 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
   sql += `  exercice TEXT,\n`;
   sql += `  regime TEXT,\n`;
   sql += `  ifu_rate NUMERIC,\n`;
+  sql += `  allow_signup BOOLEAN,\n`;
   sql += `  google_auth_enabled BOOLEAN,\n`;
   sql += `  google_auth_auto_create BOOLEAN,\n`;
   sql += `  google_auth_default_role TEXT\n`;
@@ -1059,7 +1109,7 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
     sql += `-- Insertion des entreprises\n`;
     for (const [compId, comp] of Object.entries(companies)) {
       const ent = comp.enterprise;
-      sql += `INSERT INTO companies (id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, ifu_rate, google_auth_enabled, google_auth_auto_create, google_auth_default_role)\n`;
+      sql += `INSERT INTO companies (id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, ifu_rate, allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role)\n`;
       sql += `VALUES (\n`;
       sql += `  ${escapeStr(compId)},\n`;
       sql += `  ${escapeStr(ent.nom)},\n`;
@@ -1075,6 +1125,7 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
       sql += `  ${escapeStr(ent.exercice)},\n`;
       sql += `  ${escapeStr(ent.regime)},\n`;
       sql += `  ${escapeNum(ent.ifuRate)},\n`;
+      sql += `  ${escapeBool(ent.allowSignUp !== false)},\n`;
       sql += `  ${escapeBool(ent.googleAuthEnabled)},\n`;
       sql += `  ${escapeBool(ent.googleAuthAutoCreate)},\n`;
       sql += `  ${escapeStr(ent.googleAuthDefaultRole)}\n`;
@@ -1092,6 +1143,7 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
       sql += `  exercice = EXCLUDED.exercice,\n`;
       sql += `  regime = EXCLUDED.regime,\n`;
       sql += `  ifu_rate = EXCLUDED.ifu_rate,\n`;
+      sql += `  allow_signup = EXCLUDED.allow_signup,\n`;
       sql += `  google_auth_enabled = EXCLUDED.google_auth_enabled,\n`;
       sql += `  google_auth_auto_create = EXCLUDED.google_auth_auto_create,\n`;
       sql += `  google_auth_default_role = EXCLUDED.google_auth_default_role;\n\n`;

@@ -356,10 +356,10 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
       await client.query(`
         INSERT INTO companies (
           id, nom, adresse, wilaya, daira, commune, codes_activite,
-          nif, nis, rc, ai, exercice, regime, ifu_rate,
+          nif, nis, rc, ai, exercice, regime, ifu_rate, allow_signup,
           google_auth_enabled, google_auth_auto_create, google_auth_default_role,
           declarations_g50, declarations_g12
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
         ON CONFLICT (id) DO UPDATE SET
           nom = EXCLUDED.nom,
           adresse = EXCLUDED.adresse,
@@ -374,6 +374,7 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
           exercice = EXCLUDED.exercice,
           regime = EXCLUDED.regime,
           ifu_rate = EXCLUDED.ifu_rate,
+          allow_signup = EXCLUDED.allow_signup,
           google_auth_enabled = EXCLUDED.google_auth_enabled,
           google_auth_auto_create = EXCLUDED.google_auth_auto_create,
           google_auth_default_role = EXCLUDED.google_auth_default_role,
@@ -394,6 +395,7 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
         ent.exercice || '',
         ent.regime || 'REEL',
         ent.ifuRate !== undefined ? ent.ifuRate : null,
+        ent.allowSignUp !== false,
         ent.googleAuthEnabled || false,
         ent.googleAuthAutoCreate || false,
         ent.googleAuthDefaultRole || 'VIEWER',
@@ -535,6 +537,7 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
         exercice TEXT,
         regime TEXT,
         ifu_rate NUMERIC,
+        allow_signup BOOLEAN DEFAULT TRUE,
         google_auth_enabled BOOLEAN,
         google_auth_auto_create BOOLEAN,
         google_auth_default_role TEXT,
@@ -542,6 +545,11 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
         declarations_g12 JSONB
       );
     `);
+
+    // Ensure columns exist on older migrations
+    try {
+      await client.query('ALTER TABLE companies ADD COLUMN IF NOT EXISTS allow_signup BOOLEAN DEFAULT TRUE;');
+    } catch (_) {}
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS comptes (
@@ -749,6 +757,7 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
         exercice: compRow.exercice || '',
         regime: (compRow.regime || 'REEL') as any,
         ifuRate: parseFloat(compRow.ifu_rate || '0'),
+        allowSignUp: compRow.allow_signup !== false,
         googleAuthEnabled: compRow.google_auth_enabled || false,
         googleAuthAutoCreate: compRow.google_auth_auto_create || false,
         googleAuthDefaultRole: compRow.google_auth_default_role as any
@@ -1273,6 +1282,49 @@ app.delete('/api/storage/files', async (req: any, res: any) => {
 
 app.get('/healthz', (req: any, res) => {
   res.status(200).send('OK');
+});
+
+// GET /api/auth/signup-status - Check if public signups are permitted
+app.get('/api/auth/signup-status', (req: any, res) => {
+  try {
+    const fullDb = readFullDB();
+    const activeComp = fullDb.companies[fullDb.activeCompanyId] || Object.values(fullDb.companies)[0];
+    const allowSignUp = activeComp?.enterprise?.allowSignUp !== false;
+    res.json({ allowSignUp });
+  } catch (err: any) {
+    res.json({ allowSignUp: true });
+  }
+});
+
+// POST /api/auth/register - Register a new user
+app.post('/api/auth/register', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeComp = fullDb.companies[fullDb.activeCompanyId] || Object.values(fullDb.companies)[0];
+  if (activeComp?.enterprise?.allowSignUp === false) {
+    return res.status(403).json({ error: "Les inscriptions sont actuellement désactivées par l'administrateur." });
+  }
+
+  const { name, email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
+
+  const exist = fullDb.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  if (exist) return res.status(400).json({ error: 'Un compte avec cet email existe déjà.' });
+
+  const newUser: User = {
+    id: 'user_' + Date.now(),
+    name: name || email.split('@')[0],
+    email: email.toLowerCase(),
+    passwordHash: bcrypt.hashSync(password, 10),
+    role: 'VIEWER',
+    createdAt: new Date().toISOString()
+  };
+
+  fullDb.users.push(newUser);
+  writeFullDB(fullDb);
+
+  const token = jwt.sign({ id: newUser.id, email: newUser.email, role: newUser.role, name: newUser.name }, JWT_SECRET, { expiresIn: '24h' });
+  const { passwordHash, ...userWithoutPassword } = newUser;
+  res.json({ success: true, token, user: userWithoutPassword });
 });
 
 app.post('/api/auth/login', (req: any, res) => {
@@ -2589,14 +2641,16 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = fs.existsSync(path.join(APP_ROOT, 'dist'))
-      ? path.join(APP_ROOT, 'dist')
-      : fs.existsSync(path.join(process.cwd(), 'dist'))
-      ? path.join(process.cwd(), 'dist')
-      : (typeof __dirname !== 'undefined' ? path.join(__dirname, '..', 'dist') : path.join(process.cwd(), 'dist'));
+    const distPath = path.resolve(
+      fs.existsSync(path.join(APP_ROOT, 'dist'))
+        ? path.join(APP_ROOT, 'dist')
+        : fs.existsSync(path.join(process.cwd(), 'dist'))
+        ? path.join(process.cwd(), 'dist')
+        : (typeof __dirname !== 'undefined' ? path.join(__dirname, '..', 'dist') : path.join(process.cwd(), 'dist'))
+    );
     app.use(express.static(distPath));
     app.get('*', (req: any, res: any) => {
-      const indexPath = path.join(distPath, 'index.html');
+      const indexPath = path.resolve(distPath, 'index.html');
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
       } else {
