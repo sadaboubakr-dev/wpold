@@ -698,7 +698,7 @@ export default function App() {
         return fetchDB(attemptsLeft - 1, delay * 1.5);
       }
       setError('Erreur de connexion réseau lors du chargement de la base de données.');
-      console.error('Network error fetching database', err);
+      console.error('Network error fetching database (cached proxy HTML)', err);
       setSyncStatus('error');
     } finally {
       setIsLoading(false);

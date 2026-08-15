@@ -2867,7 +2867,7 @@ async function startServer() {
   });
 }
 
-if (process.env.NETLIFY !== "true" && process.env.VERCEL !== "true") {
+if (!process.env.NETLIFY && !process.env.VERCEL) {
   startServer();
 }
 export default app;

@@ -71,6 +71,10 @@ try {
               error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
             };
           }
+          if (err instanceof SyntaxError && text.startsWith('<')) {
+            console.warn("Intercepted proxy HTML response globally:", text.substring(0, 50));
+            return { success: false, error: "Proxy HTML intercepted" };
+          }
         } catch (_) {}
         throw err;
       }
