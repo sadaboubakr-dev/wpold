@@ -74,8 +74,8 @@ if (typeof global !== 'undefined' && typeof global.Response !== 'undefined' && t
   };
 }
 
-import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './src/defaultData';
-import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types';
+import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './src/defaultData.ts';
+import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types.ts';
 
 const isRunningFromDist = (typeof __filename !== 'undefined' && (__filename.endsWith('server.cjs') || __filename.endsWith('server.js'))) || (typeof __dirname !== 'undefined' && path.basename(__dirname) === 'dist');
 const isProduction = process.env.NODE_ENV === 'production' || isRunningFromDist;

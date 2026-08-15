@@ -1,107 +1,74 @@
-import {StrictMode} from 'react';
-import {createRoot} from 'react-dom/client';
+import { StrictMode, Component, ErrorInfo, ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { I18nProvider } from './i18n.tsx';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Login } from './pages/auth/Login';
 
-// Safe global wrappers for robust handling of rate limit (Rate exceeded) text responses
-try {
-  const originalFetch = window.fetch;
-  if (originalFetch && !((originalFetch as any).__wrapped)) {
-    const newFetch = async function (...args: any[]) {
-      const response = await (originalFetch as any)(...args);
-      const contentType = response.headers.get('content-type');
-      
-      // If the response is not a valid JSON success, or might contain a rate limit text
-      if (!contentType || !contentType.includes('application/json') || response.status >= 400) {
-        const cloned = response.clone();
-        try {
-          const text = await cloned.text();
-          if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests"))) {
-            const mockBody = JSON.stringify({
-              success: false,
-              error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
-            });
-            return new Response(mockBody, {
-              status: response.status >= 400 ? response.status : 429,
-              statusText: response.statusText || "Too Many Requests",
-              headers: {
-                'Content-Type': 'application/json'
-              }
-            });
-          }
-        } catch (_) {}
-      }
-      return response;
-    };
-    (newFetch as any).__wrapped = true;
-
-    const desc = Object.getOwnPropertyDescriptor(window, 'fetch');
-    if (!desc || desc.writable) {
-      window.fetch = newFetch;
-    } else if (desc.configurable) {
-      Object.defineProperty(window, 'fetch', {
-        value: newFetch,
-        writable: true,
-        configurable: true,
-        enumerable: true
-      });
-    }
-  }
-} catch (e) {
-  console.warn("Could not wrap window.fetch safely:", e);
+interface ErrorBoundaryProps {
+  children: ReactNode;
 }
 
-try {
-  const originalJson = Response.prototype.json;
-  if (originalJson && !((originalJson as any).__wrapped)) {
-    const newJson = async function (this: Response) {
-      // Always clone the response first so we have an unconsumed stream in case originalJson throws
-      const cloned = this.clone();
-      try {
-        return await originalJson.call(this);
-      } catch (err) {
-        try {
-          const text = await cloned.text();
-          if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests") || text.includes("rate_limit"))) {
-            return {
-              success: false,
-              error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
-            };
-          }
-          if (err instanceof SyntaxError && text.startsWith('<')) {
-            console.warn("Intercepted proxy HTML response globally:", text.substring(0, 50));
-            return { success: false, error: "Proxy HTML intercepted" };
-          }
-        } catch (_) {}
-        throw err;
-      }
-    };
-    (newJson as any).__wrapped = true;
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
 
-    const desc = Object.getOwnPropertyDescriptor(Response.prototype, 'json');
-    if (!desc || desc.writable) {
-      Response.prototype.json = newJson;
-    } else if (desc.configurable) {
-      Object.defineProperty(Response.prototype, 'json', {
-        value: newJson,
-        writable: true,
-        configurable: true,
-        enumerable: true
-      });
-    }
+class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, error: null };
   }
-} catch (e) {
-  console.warn("Could not wrap Response.prototype.json safely:", e);
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('Uncaught error in React tree:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-white p-6 text-center">
+          <div className="max-w-md w-full bg-zinc-900 border border-zinc-800 rounded-3xl p-8 shadow-2xl">
+            <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
+              SCF
+            </div>
+            <h2 className="text-xl font-bold mb-2">Comptabilité SCF Algérie</h2>
+            <p className="text-sm text-zinc-400 mb-6">
+              Une erreur inattendue est survenue lors de l'affichage.
+            </p>
+            <button
+              onClick={() => {
+                localStorage.clear();
+                window.location.reload();
+              }}
+              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition cursor-pointer text-sm shadow-lg shadow-emerald-900/30"
+            >
+              Recharger l'application
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
 }
 
 function RootComponent() {
   const { user, isLoading } = useAuth();
   
   if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center bg-gray-50">Chargement...</div>;
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-zinc-300">
+        <div className="w-10 h-10 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
+        <span className="text-sm font-medium">Chargement de l'application...</span>
+      </div>
+    );
   }
   
   if (!user) {
@@ -113,10 +80,12 @@ function RootComponent() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
-      <I18nProvider>
-        <RootComponent />
-      </I18nProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <I18nProvider>
+          <RootComponent />
+        </I18nProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );
