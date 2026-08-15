@@ -3,6 +3,13 @@
 
 :root {
   --background: #09090b;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(16, 185, 129, 0.26) 0%, rgba(52, 211, 153, 0.12) 30%, rgba(5, 150, 105, 0.05) 55%, transparent 75%),
+                 radial-gradient(ellipse 85% 65% at 90% 15%, rgba(225, 29, 72, 0.15) 0%, rgba(239, 68, 68, 0.06) 40%, transparent 70%),
+                 radial-gradient(ellipse 75% 60% at 50% 45%, rgba(16, 185, 129, 0.16) 0%, rgba(52, 211, 153, 0.06) 35%, transparent 68%),
+                 radial-gradient(ellipse 90% 75% at 85% 85%, rgba(16, 185, 129, 0.24) 0%, rgba(5, 150, 105, 0.10) 35%, rgba(0, 122, 61, 0.05) 55%, transparent 75%),
+                 radial-gradient(ellipse 80% 65% at 15% 85%, rgba(225, 29, 72, 0.14) 0%, rgba(210, 16, 52, 0.05) 40%, transparent 70%),
+                 radial-gradient(ellipse 60% 50% at 50% 90%, rgba(52, 211, 153, 0.14) 0%, rgba(16, 185, 129, 0.05) 40%, transparent 70%),
+                 #09090b;
   --foreground: #fafafa;
   
   --zinc-50: #fafafa;
@@ -29,6 +36,13 @@
 
 :root.light {
   --background: #f8fafc;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(16, 185, 129, 0.25) 0%, rgba(52, 211, 153, 0.12) 30%, rgba(5, 150, 105, 0.04) 55%, transparent 75%),
+                 radial-gradient(ellipse 85% 65% at 90% 15%, rgba(225, 29, 72, 0.14) 0%, rgba(239, 68, 68, 0.05) 40%, transparent 70%),
+                 radial-gradient(ellipse 75% 60% at 50% 50%, rgba(16, 185, 129, 0.14) 0%, rgba(52, 211, 153, 0.05) 35%, transparent 68%),
+                 radial-gradient(ellipse 90% 75% at 85% 85%, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.08) 35%, rgba(0, 122, 61, 0.04) 55%, transparent 75%),
+                 radial-gradient(ellipse 80% 65% at 15% 85%, rgba(225, 29, 72, 0.13) 0%, rgba(210, 16, 52, 0.04) 40%, transparent 70%),
+                 radial-gradient(ellipse 60% 50% at 50% 90%, rgba(52, 211, 153, 0.12) 0%, rgba(16, 185, 129, 0.04) 40%, transparent 70%),
+                 #f8fafc;
   --foreground: #0f172a;
   
   /* Swapped zinc values for high-contrast light mode */
@@ -111,6 +125,136 @@
 
 /* Glassmorphism, Soft Gradients, Reflections & Ambient Light Utilities */
 
+.ambient-container {
+  position: relative;
+}
+
+.ambient-lighting-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ambient-light-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(150px);
+  pointer-events: none;
+  opacity: 0.22;
+  transition: opacity 0.5s ease;
+}
+
+:root.light .ambient-light-orb {
+  opacity: 0.20;
+  filter: blur(160px);
+}
+
+.ambient-light-primary {
+  width: 780px;
+  height: 780px;
+  top: -120px;
+  right: -80px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.38) 0%, rgba(52, 211, 153, 0.20) 25%, rgba(5, 150, 105, 0.10) 45%, transparent 75%);
+}
+
+.ambient-light-secondary {
+  width: 700px;
+  height: 700px;
+  bottom: -100px;
+  left: 0%;
+  background: radial-gradient(circle, rgba(225, 29, 72, 0.26) 0%, rgba(210, 16, 52, 0.12) 35%, rgba(159, 18, 57, 0.04) 55%, transparent 75%);
+}
+
+.ambient-light-accent {
+  width: 650px;
+  height: 650px;
+  top: 25%;
+  right: 8%;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.30) 0%, rgba(16, 185, 129, 0.16) 30%, rgba(5, 150, 105, 0.05) 55%, transparent 75%);
+}
+
+.ambient-light-red {
+  width: 620px;
+  height: 620px;
+  top: 12%;
+  left: 6%;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.25) 0%, rgba(225, 29, 72, 0.11) 35%, rgba(185, 28, 28, 0.04) 55%, transparent 75%);
+}
+
+.ambient-light-subtle {
+  width: 620px;
+  height: 620px;
+  bottom: 6%;
+  right: 16%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(52, 211, 153, 0.14) 30%, rgba(0, 122, 61, 0.04) 55%, transparent 75%);
+}
+
+.ambient-light-emerald-glow {
+  width: 720px;
+  height: 720px;
+  top: 45%;
+  left: 30%;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.22) 0%, rgba(16, 185, 129, 0.12) 28%, rgba(5, 150, 105, 0.03) 55%, transparent 75%);
+}
+
+/* Sophisticated Ambient Card with Soft Gradient & Specular Top Reflection */
+.ambient-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(24, 24, 27, 0.68) 0%, rgba(18, 18, 20, 0.85) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4),
+              inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+              inset 0 0 16px 0 rgba(16, 185, 129, 0.04);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ambient-card:hover {
+  border-color: rgba(52, 211, 153, 0.45);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.55),
+              inset 0 1px 0 0 rgba(255, 255, 255, 0.45),
+              inset 0 0 24px 0 rgba(16, 185, 129, 0.12);
+}
+
+:root.light .ambient-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.04),
+              0 1px 3px 0 rgba(15, 23, 42, 0.02),
+              inset 0 1px 0 0 rgba(255, 255, 255, 1),
+              inset 0 0 16px 0 rgba(16, 185, 129, 0.03);
+}
+
+:root.light .ambient-card:hover {
+  border-color: rgba(52, 211, 153, 0.5);
+  box-shadow: 0 15px 35px -8px rgba(16, 185, 129, 0.12),
+              0 2px 6px 0 rgba(15, 23, 42, 0.04),
+              inset 0 1px 0 0 rgba(255, 255, 255, 1);
+}
+
+/* Subtle Specular Reflection Highlights */
+.specular-top {
+  position: relative;
+}
+
+.specular-top::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 5%;
+  right: 5%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.25) 50%, transparent 100%);
+  pointer-events: none;
+}
+
+:root.light .specular-top::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+}
+
 .glass-card {
   background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(20px);
@@ -121,26 +265,30 @@
 }
 
 :root:not(.light) .glass-card {
-  background: rgba(24, 24, 27, 0.65);
+  background: linear-gradient(180deg, rgba(24, 24, 27, 0.75) 0%, rgba(18, 18, 20, 0.85) 100%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.5),
-              0 1px 0 0 rgba(255, 255, 255, 0.1) inset;
+              inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
 }
 
 .glass-nav {
-  background: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.82);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.03),
+              inset 0 1px 0 0 rgba(255, 255, 255, 0.8);
 }
 
 :root:not(.light) .glass-nav {
-  background: rgba(18, 18, 20, 0.75);
+  background: linear-gradient(180deg, rgba(24, 24, 27, 0.85) 0%, rgba(18, 18, 20, 0.9) 100%);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.3),
+              inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .ambient-glow {
@@ -153,7 +301,7 @@
 }
 
 .ambient-glow-primary {
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.35) 0%, rgba(99, 102, 241, 0) 70%);
+  background: radial-gradient(circle, rgba(0, 122, 61, 0.35) 0%, rgba(16, 185, 129, 0) 70%);
 }
 
 .ambient-glow-emerald {
@@ -175,14 +323,23 @@
   background: linear-gradient(
     115deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.25) 50%,
+    rgba(255, 255, 255, 0.18) 45%,
+    rgba(255, 255, 255, 0.35) 50%,
+    rgba(255, 255, 255, 0.18) 55%,
     transparent 100%
   );
-  transition: all 0.6s ease;
+  transition: all 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
 }
 
 .reflection-shine:hover::after {
   left: 150%;
+}
+
+.soft-badge {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
 }
 
 .apple-input {
@@ -190,13 +347,18 @@
 }
 
 .apple-input:focus {
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2), 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0 0 3px rgba(0, 122, 61, 0.2), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 body {
   background-color: var(--color-background);
+  background-image: var(--bg-gradient);
+  background-attachment: fixed;
+  background-size: cover;
+  background-repeat: no-repeat;
   color: var(--color-foreground);
   font-family: var(--font-sans);
+  min-height: 100vh;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 

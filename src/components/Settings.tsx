@@ -1022,7 +1022,9 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
   sql += `  allow_signup BOOLEAN,\n`;
   sql += `  google_auth_enabled BOOLEAN,\n`;
   sql += `  google_auth_auto_create BOOLEAN,\n`;
-  sql += `  google_auth_default_role TEXT\n`;
+  sql += `  google_auth_default_role TEXT,\n`;
+  sql += `  declarations_g50 JSONB,\n`;
+  sql += `  declarations_g12 JSONB\n`;
   sql += `);\n\n`;
 
   sql += `CREATE TABLE IF NOT EXISTS comptes (\n`;
@@ -1109,7 +1111,7 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
     sql += `-- Insertion des entreprises\n`;
     for (const [compId, comp] of Object.entries(companies)) {
       const ent = comp.enterprise;
-      sql += `INSERT INTO companies (id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, ifu_rate, allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role)\n`;
+      sql += `INSERT INTO companies (id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, ifu_rate, allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role, declarations_g50, declarations_g12)\n`;
       sql += `VALUES (\n`;
       sql += `  ${escapeStr(compId)},\n`;
       sql += `  ${escapeStr(ent.nom)},\n`;
@@ -1128,7 +1130,9 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
       sql += `  ${escapeBool(ent.allowSignUp !== false)},\n`;
       sql += `  ${escapeBool(ent.googleAuthEnabled)},\n`;
       sql += `  ${escapeBool(ent.googleAuthAutoCreate)},\n`;
-      sql += `  ${escapeStr(ent.googleAuthDefaultRole)}\n`;
+      sql += `  ${escapeStr(ent.googleAuthDefaultRole)},\n`;
+      sql += `  ${escapeJson(comp.declarationsG50 || [])},\n`;
+      sql += `  ${escapeJson(comp.declarationsG12 || [])}\n`;
       sql += `) ON CONFLICT (id) DO UPDATE SET\n`;
       sql += `  nom = EXCLUDED.nom,\n`;
       sql += `  adresse = EXCLUDED.adresse,\n`;
@@ -1146,7 +1150,9 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
       sql += `  allow_signup = EXCLUDED.allow_signup,\n`;
       sql += `  google_auth_enabled = EXCLUDED.google_auth_enabled,\n`;
       sql += `  google_auth_auto_create = EXCLUDED.google_auth_auto_create,\n`;
-      sql += `  google_auth_default_role = EXCLUDED.google_auth_default_role;\n\n`;
+      sql += `  google_auth_default_role = EXCLUDED.google_auth_default_role,\n`;
+      sql += `  declarations_g50 = EXCLUDED.declarations_g50,\n`;
+      sql += `  declarations_g12 = EXCLUDED.declarations_g12;\n\n`;
 
       // Insert accounts (comptes)
       if (comp.comptes && comp.comptes.length > 0) {

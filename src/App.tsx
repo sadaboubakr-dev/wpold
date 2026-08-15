@@ -103,6 +103,7 @@ import Companies from './components/Companies';
 import Users from './components/Users';
 import Tiers from './components/Tiers';
 import InstallPWA from './components/InstallPWA';
+import { Building2 } from 'lucide-react';
 import { useI18n } from './i18n';
 import { useAuth } from './contexts/AuthContext';
 import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './defaultData';
@@ -630,6 +631,8 @@ export default function App() {
     try {
       const response = await fetchWithAuth('/api/db');
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         
         const newDbStr = JSON.stringify({
@@ -663,6 +666,8 @@ export default function App() {
     try {
       const response = await fetchWithAuth('/api/db');
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         const newDbStr = JSON.stringify({
           factures: data.factures,
@@ -752,6 +757,8 @@ export default function App() {
         body: JSON.stringify(compte)
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({ ...db, comptes: data.comptes });
@@ -770,6 +777,8 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({ ...db, comptes: data.comptes });
@@ -791,6 +800,8 @@ export default function App() {
         body: JSON.stringify(facture)
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({
@@ -813,6 +824,8 @@ export default function App() {
         method: 'POST'
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({ ...db, factures: data.factures, ecritures: data.ecritures });
@@ -831,6 +844,8 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({ ...db, factures: data.factures, ecritures: data.ecritures });
@@ -852,6 +867,8 @@ export default function App() {
         body: JSON.stringify(ecriture)
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({ ...db, ecritures: data.ecritures });
@@ -870,6 +887,8 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({ ...db, ecritures: data.ecritures, factures: data.factures });
@@ -891,6 +910,8 @@ export default function App() {
         body: JSON.stringify(info)
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         if (db) {
           setDb({ ...db, enterprise: data.enterprise });
@@ -908,6 +929,8 @@ export default function App() {
     try {
       const response = await fetchWithAuth('/api/reset', { method: 'POST' });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         setDb(data);
         return true;
@@ -927,6 +950,8 @@ export default function App() {
         body: JSON.stringify({ id })
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         setDb(data);
         return true;
@@ -981,6 +1006,8 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
         const data = await response.json();
         setDb(data);
         return true;
@@ -1105,24 +1132,81 @@ export default function App() {
   };
 
   const drawerContent = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: theme === 'dark' ? '#121214' : '#ffffff' }}>
-      {/* Drawer Header */}
-      <Box sx={{ p: { xs: 2, md: 3 }, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap', gap: 1 }}>
+    <Box sx={{ 
+      display: 'flex', 
+      flexDirection: 'column', 
+      height: '100%', 
+      background: theme === 'dark' 
+        ? 'linear-gradient(180deg, rgba(20, 20, 24, 0.75) 0%, rgba(14, 14, 17, 0.85) 100%)' 
+        : 'linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(248, 250, 252, 0.8) 100%)',
+      backdropFilter: 'blur(24px)',
+      WebkitBackdropFilter: 'blur(24px)',
+      borderRight: 1,
+      borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.85)',
+      boxShadow: theme === 'dark'
+        ? 'inset -1px 0 0 0 rgba(255, 255, 255, 0.06), 4px 0 24px -2px rgba(0, 0, 0, 0.35)'
+        : 'inset -1px 0 0 0 rgba(255, 255, 255, 0.8), 4px 0 20px -2px rgba(15, 23, 42, 0.04)',
+      position: 'relative'
+    }}>
+      {/* Drawer Header with Clean Glass Finish */}
+      <Box sx={{ 
+        p: { xs: 2, md: 2.5 }, 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'space-between', 
+        borderBottom: 1, 
+        borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(226, 232, 240, 0.8)', 
+        flexWrap: 'wrap', 
+        gap: 1,
+        background: theme === 'dark' ? 'rgba(255, 255, 255, 0.015)' : 'rgba(255, 255, 255, 0.4)',
+        position: 'relative'
+      }}>
+        {/* Subtle Specular Highlight Line at the Top */}
+        <Box sx={{
+          position: 'absolute',
+          top: 0,
+          left: 16,
+          right: 16,
+          height: '1px',
+          background: theme === 'dark' 
+            ? 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%)' 
+            : 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.9) 50%, transparent 100%)',
+          pointerEvents: 'none'
+        }} />
+
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box sx={{
-              px: 1.5,
-              py: 0.75,
-              bgcolor: 'primary.main',
-              color: 'primary.contrastText',
-              fontWeight: 900,
-              fontFamily: 'monospace',
-              borderRadius: 2.5,
-              letterSpacing: '0.1em',
-              fontSize: '0.85rem',
-              boxShadow: '0 4px 12px rgba(0, 111, 238, 0.3)'
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
             }}>
-              SCF
+              <Box sx={{
+                position: 'absolute',
+                inset: -2,
+                background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #10b981 100%)',
+                borderRadius: 2.5,
+                filter: 'blur(6px)',
+                opacity: 0.5,
+                pointerEvents: 'none'
+              }} />
+              <Box sx={{
+                position: 'relative',
+                width: 36,
+                height: 36,
+                background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #014d26 100%)',
+                color: '#ffffff',
+                borderRadius: 2.5,
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 14px rgba(0, 122, 61, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+              }}>
+                <Building2 className="w-5 h-5 text-white drop-shadow-sm" />
+              </Box>
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em' }}>
               Compta Algérie
@@ -1132,7 +1216,7 @@ export default function App() {
             Système Financier MUI
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           {!isMobile && (
             <>
               <InstallPWA />
@@ -1140,17 +1224,76 @@ export default function App() {
                 onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')} 
                 size="small" 
                 variant="outlined" 
-                sx={{ minWidth: 0, px: 1, py: 0.25, borderRadius: 2.5, borderColor: 'divider', color: 'text.secondary', '&:hover': { borderColor: 'primary.main', color: 'primary.main' } }}
+                sx={{ 
+                  minWidth: 0, 
+                  px: 1.25, 
+                  py: 0.35, 
+                  borderRadius: 2, 
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                  backdropFilter: 'blur(8px)',
+                  color: 'text.secondary', 
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
+                  '&:hover': { 
+                    borderColor: 'primary.main', 
+                    color: 'primary.main',
+                    bgcolor: 'rgba(0, 122, 61, 0.08)'
+                  } 
+                }}
               >
                 {lang === 'fr' ? 'AR' : 'FR'}
               </MuiButton>
-              <IconButton onClick={toggleTheme} color="inherit" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }} title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}>
+              <IconButton 
+                onClick={toggleTheme} 
+                color="inherit" 
+                size="small" 
+                sx={{ 
+                  border: 1, 
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                  backdropFilter: 'blur(8px)',
+                  borderRadius: 2,
+                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
+                  '&:hover': { bgcolor: 'action.hover' }
+                }} 
+                title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+              >
                 {theme === 'dark' ? <SunIcon fontSize="small" sx={{ color: '#fbbf24' }} /> : <MoonIcon fontSize="small" />}
               </IconButton>
-              <IconButton onClick={() => setIsLogoutDialogOpen(true)} color="error" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }} title="Se déconnecter">
+              <IconButton 
+                onClick={() => setIsLogoutDialogOpen(true)} 
+                color="error" 
+                size="small" 
+                sx={{ 
+                  border: 1, 
+                  borderColor: theme === 'dark' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(239, 68, 68, 0.25)', 
+                  bgcolor: theme === 'dark' ? 'rgba(239, 68, 68, 0.05)' : 'rgba(239, 68, 68, 0.04)',
+                  backdropFilter: 'blur(8px)',
+                  borderRadius: 2,
+                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
+                  '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.15)' }
+                }} 
+                title="Se déconnecter"
+              >
                 <LogoutIcon fontSize="small" />
               </IconButton>
-              <IconButton onClick={() => setIsSidebarOpen(false)} color="inherit" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5 }} title="Masquer le menu">
+              <IconButton 
+                onClick={() => setIsSidebarOpen(false)} 
+                color="inherit" 
+                size="small" 
+                sx={{ 
+                  border: 1, 
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                  backdropFilter: 'blur(8px)',
+                  borderRadius: 2,
+                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
+                  '&:hover': { bgcolor: 'action.hover' }
+                }} 
+                title="Masquer le menu"
+              >
                 <ChevronLeftIcon fontSize="small" />
               </IconButton>
             </>
@@ -1160,7 +1303,19 @@ export default function App() {
               onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')} 
               size="small" 
               variant="outlined" 
-              sx={{ minWidth: 0, px: 1, py: 0.25, borderRadius: 2.5, borderColor: 'divider', color: 'text.secondary', '&:hover': { borderColor: 'primary.main', color: 'primary.main' } }}
+              sx={{ 
+                minWidth: 0, 
+                px: 1.25, 
+                py: 0.35, 
+                borderRadius: 2, 
+                borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
+                bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                backdropFilter: 'blur(8px)',
+                color: 'text.secondary',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
+              }}
             >
               {lang === 'fr' ? 'AR' : 'FR'}
             </MuiButton>
@@ -1168,11 +1323,20 @@ export default function App() {
         </Box>
       </Box>
 
-
-
-      {/* Navigation Items */}
-      <Box sx={{ flex: 1, overflowY: 'auto', p: 2 }}>
-        <List sx={{ p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+      {/* Navigation Items with Clean Glass Pill Styling */}
+      <Box sx={{ 
+        flex: 1, 
+        overflowY: 'auto', 
+        p: 2,
+        '&::-webkit-scrollbar': {
+          width: '6px',
+        },
+        '&::-webkit-scrollbar-thumb': {
+          background: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)',
+          borderRadius: '9999px',
+        }
+      }}>
+        <List sx={{ p: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id || (item.id === 'SETTINGS' && activeTab === 'AUDIT');
@@ -1190,17 +1354,37 @@ export default function App() {
                     }}
                     sx={{
                       borderRadius: 3,
-                      py: 1.25,
+                      py: 1.2,
                       px: 2,
-                      bgcolor: isActive ? 'primary.main' : 'transparent',
-                      color: isActive ? 'primary.contrastText' : 'text.secondary',
+                      background: isActive 
+                        ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.92) 0%, rgba(0, 150, 75, 0.88) 100%)' 
+                        : 'transparent',
+                      backdropFilter: isActive ? 'blur(12px)' : 'none',
+                      color: isActive ? '#ffffff' : 'text.secondary',
                       fontWeight: isActive ? 700 : 500,
-                      transition: 'all 0.2s',
+                      border: 1,
+                      borderColor: isActive 
+                        ? 'rgba(0, 122, 61, 0.4)' 
+                        : 'transparent',
+                      boxShadow: isActive 
+                        ? '0 4px 16px rgba(0, 122, 61, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)' 
+                        : 'none',
+                      transition: 'all 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
+                      position: 'relative',
+                      overflow: 'hidden',
                       '&:hover': {
-                        bgcolor: isActive ? 'primary.dark' : 'action.hover',
-                        color: isActive ? 'primary.contrastText' : 'text.primary',
+                        bgcolor: isActive 
+                          ? 'primary.dark' 
+                          : theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
+                        borderColor: isActive 
+                          ? 'rgba(0, 122, 61, 0.5)' 
+                          : theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.06)',
+                        color: isActive ? '#ffffff' : 'text.primary',
+                        backdropFilter: 'blur(8px)',
+                        boxShadow: isActive 
+                          ? '0 6px 20px rgba(0, 122, 61, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.35)' 
+                          : theme === 'dark' ? 'inset 0 1px 0 0 rgba(255,255,255,0.06)' : 'inset 0 1px 0 0 rgba(255,255,255,0.8)',
                       },
-                      boxShadow: isActive ? '0 4px 12px rgba(0, 111, 238, 0.2)' : 'none',
                     }}
                   >
                     <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
@@ -1222,18 +1406,22 @@ export default function App() {
                 </ListItem>
                 {item.hasSub && (
                   <Collapse in={settingsOpen} timeout="auto" unmountOnExit>
-                    <List component="div" disablePadding>
+                    <List component="div" disablePadding sx={{ mt: 0.5, pl: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                       <ListItemButton 
                         sx={{ 
-                          pl: 6, 
+                          pl: 4.5, 
                           py: 1, 
-                          borderRadius: 3,
-                          mt: 0.5,
-                          bgcolor: activeTab === 'SETTINGS' ? 'primary.main' : 'transparent',
-                          color: activeTab === 'SETTINGS' ? 'primary.contrastText' : 'text.secondary',
+                          borderRadius: 2.5,
+                          background: activeTab === 'SETTINGS' 
+                            ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
+                            : 'transparent',
+                          color: activeTab === 'SETTINGS' ? '#ffffff' : 'text.secondary',
+                          border: 1,
+                          borderColor: activeTab === 'SETTINGS' ? 'rgba(0, 122, 61, 0.3)' : 'transparent',
+                          boxShadow: activeTab === 'SETTINGS' ? '0 4px 14px rgba(0, 122, 61, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
                           '&:hover': {
-                            bgcolor: activeTab === 'SETTINGS' ? 'primary.dark' : 'action.hover',
-                            color: activeTab === 'SETTINGS' ? 'primary.contrastText' : 'text.primary',
+                            bgcolor: activeTab === 'SETTINGS' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
+                            color: activeTab === 'SETTINGS' ? '#ffffff' : 'text.primary',
                           }
                         }}
                         onClick={() => {
@@ -1241,22 +1429,26 @@ export default function App() {
                           if (isMobile) setIsMobileMenuOpen(false);
                         }}
                       >
-                        <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                        <ListItemIcon sx={{ minWidth: 32, color: 'inherit' }}>
                           <SettingsIcon fontSize="small" />
                         </ListItemIcon>
                         <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'SETTINGS' ? 700 : 500 }}>Général</Typography>} />
                       </ListItemButton>
                       <ListItemButton 
                         sx={{ 
-                          pl: 6, 
+                          pl: 4.5, 
                           py: 1, 
-                          borderRadius: 3,
-                          mt: 0.5,
-                          bgcolor: activeTab === 'AUDIT' ? 'primary.main' : 'transparent',
-                          color: activeTab === 'AUDIT' ? 'primary.contrastText' : 'text.secondary',
+                          borderRadius: 2.5,
+                          background: activeTab === 'AUDIT' 
+                            ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
+                            : 'transparent',
+                          color: activeTab === 'AUDIT' ? '#ffffff' : 'text.secondary',
+                          border: 1,
+                          borderColor: activeTab === 'AUDIT' ? 'rgba(0, 122, 61, 0.3)' : 'transparent',
+                          boxShadow: activeTab === 'AUDIT' ? '0 4px 14px rgba(0, 122, 61, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
                           '&:hover': {
-                            bgcolor: activeTab === 'AUDIT' ? 'primary.dark' : 'action.hover',
-                            color: activeTab === 'AUDIT' ? 'primary.contrastText' : 'text.primary',
+                            bgcolor: activeTab === 'AUDIT' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
+                            color: activeTab === 'AUDIT' ? '#ffffff' : 'text.primary',
                           }
                         }}
                         onClick={() => {
@@ -1264,7 +1456,7 @@ export default function App() {
                           if (isMobile) setIsMobileMenuOpen(false);
                         }}
                       >
-                        <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                        <ListItemIcon sx={{ minWidth: 32, color: 'inherit' }}>
                           <HistoryIcon fontSize="small" />
                         </ListItemIcon>
                         <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'AUDIT' ? 700 : 500 }}>Journal d'Audit</Typography>} />
@@ -1278,15 +1470,33 @@ export default function App() {
         </List>
       </Box>
 
-      {/* Drawer Footer */}
-      <Box sx={{ p: 3, borderTop: 1, borderColor: 'divider' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+      {/* Drawer Footer with Glass Badge */}
+      <Box sx={{ 
+        p: 2.5, 
+        borderTop: 1, 
+        borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(226, 232, 240, 0.8)',
+        background: theme === 'dark' ? 'rgba(255, 255, 255, 0.015)' : 'rgba(255, 255, 255, 0.4)'
+      }}>
+        <Box sx={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: 1.25, 
+          mb: 1.5,
+          p: 1.25,
+          borderRadius: 2.5,
+          bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.7)',
+          border: 1,
+          borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(226, 232, 240, 0.8)',
+          backdropFilter: 'blur(8px)',
+          boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
+        }}>
           <Box 
             sx={{ 
               width: 8, 
               height: 8, 
               borderRadius: '50%', 
               bgcolor: syncStatus === 'synced' ? '#10b981' : syncStatus === 'syncing' ? '#3b82f6' : '#ef4444',
+              boxShadow: syncStatus === 'synced' ? '0 0 8px #10b981' : syncStatus === 'syncing' ? '0 0 8px #3b82f6' : '0 0 8px #ef4444',
               animation: syncStatus === 'syncing' ? 'pulse 1.5s infinite' : 'none',
               '@keyframes pulse': {
                 '0%': { opacity: 0.4 },
@@ -1295,7 +1505,7 @@ export default function App() {
               }
             }} 
           />
-          <Typography variant="caption" sx={{ fontWeight: 600, color: syncStatus === 'error' ? 'error.main' : 'text.secondary', fontSize: '11px' }}>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: syncStatus === 'error' ? 'error.main' : 'text.secondary', fontSize: '11px' }}>
             {syncStatus === 'synced' 
               ? `${t('app.synced')} (${lastSyncedAt})` 
               : syncStatus === 'syncing' 
@@ -1330,23 +1540,53 @@ export default function App() {
     <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
       <ThemeProvider theme={getMuiTheme(theme, direction)}>
         <CssBaseline />
-        <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
+        <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'transparent', color: 'text.primary', position: 'relative', overflow: 'hidden' }}>
+          {/* Ambient Lighting Orbs with Smooth Clear Green & Red Atmosphere */}
+          <div className="ambient-lighting-bg">
+            <div className="ambient-light-orb ambient-light-primary" />
+            <div className="ambient-light-orb ambient-light-secondary" />
+            <div className="ambient-light-orb ambient-light-accent" />
+            <div className="ambient-light-orb ambient-light-emerald-glow" />
+            <div className="ambient-light-orb ambient-light-red" />
+            <div className="ambient-light-orb ambient-light-subtle" />
+          </div>
+
         {/* Mobile Header / AppBar */}
         {isMobile && (
-          <MuiAppBar position="fixed" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+          <MuiAppBar position="fixed" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: theme === 'dark' ? 'rgba(18, 18, 20, 0.85)' : 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(16px)', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.2)', zIndex: 1200 }}>
             <Toolbar sx={{ justifyContent: 'space-between' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <Box sx={{
-                  px: 1,
-                  py: 0.5,
-                  bgcolor: 'primary.main',
-                  color: 'primary.contrastText',
-                  fontWeight: 900,
-                  fontFamily: 'monospace',
-                  borderRadius: 1.5,
-                  fontSize: '0.75rem',
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
                 }}>
-                  SCF
+                  <Box sx={{
+                    position: 'absolute',
+                    inset: -1.5,
+                    background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #10b981 100%)',
+                    borderRadius: 2,
+                    filter: 'blur(4px)',
+                    opacity: 0.5,
+                    pointerEvents: 'none'
+                  }} />
+                  <Box sx={{
+                    position: 'relative',
+                    width: 32,
+                    height: 32,
+                    background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #014d26 100%)',
+                    color: '#ffffff',
+                    borderRadius: 2,
+                    border: '1px solid rgba(255, 255, 255, 0.25)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 4px 12px rgba(0, 122, 61, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
+                  }}>
+                    <Building2 className="w-4 h-4 text-white drop-shadow-sm" />
+                  </Box>
                 </Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Compta Algérie
@@ -1388,7 +1628,7 @@ export default function App() {
         )}
 
         {/* Sidebar Container */}
-        <Box component="nav" sx={{ width: { md: isSidebarOpen ? drawerWidth : 0 }, shrink: { md: 0 }, transition: 'width 0.2s ease-in-out' }}>
+        <Box component="nav" sx={{ width: { md: isSidebarOpen ? drawerWidth : 0 }, shrink: { md: 0 }, transition: 'width 0.2s ease-in-out', zIndex: 1100 }}>
           {isMobile ? (
             <MuiDrawer
               variant="temporary"
@@ -1396,7 +1636,15 @@ export default function App() {
               onClose={() => setIsMobileMenuOpen(false)}
               ModalProps={{ keepMounted: true }}
               sx={{
-                '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth, borderRight: 1, borderColor: 'divider' },
+                '& .MuiDrawer-paper': { 
+                  boxSizing: 'border-box', 
+                  width: drawerWidth, 
+                  borderRight: 1, 
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.85)',
+                  bgcolor: 'transparent',
+                  backgroundImage: 'none',
+                  boxShadow: '0 20px 40px rgba(0, 0, 0, 0.5)'
+                },
               }}
             >
               {drawerContent}
@@ -1406,7 +1654,13 @@ export default function App() {
               variant="permanent"
               sx={{
                 display: { xs: 'none', md: isSidebarOpen ? 'block' : 'none' },
-                '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth, borderRight: 1, borderColor: 'divider' },
+                '& .MuiDrawer-paper': { 
+                  boxSizing: 'border-box', 
+                  width: drawerWidth, 
+                  borderRight: 0,
+                  bgcolor: 'transparent',
+                  backgroundImage: 'none',
+                },
               }}
               open={isSidebarOpen}
             >
@@ -1426,19 +1680,29 @@ export default function App() {
             display: 'flex',
             flexDirection: 'column',
             overflowX: 'hidden',
-            transition: 'width 0.2s ease-in-out'
+            transition: 'width 0.2s ease-in-out',
+            position: 'relative',
+            zIndex: 1
           }}
         >
           {/* Top Info Bar (Desktop only) */}
           {!isMobile && (
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4, pb: 2, borderBottom: 1, borderColor: 'divider' }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4, pb: 2.5, borderBottom: 1, borderColor: 'divider' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 {!isSidebarOpen && (
                   <IconButton 
                     onClick={() => setIsSidebarOpen(true)} 
                     color="primary" 
                     size="small" 
-                    sx={{ border: 1, borderColor: 'divider', borderRadius: 2.5, mr: 1, bgcolor: 'background.paper' }}
+                    sx={{ 
+                      border: 1, 
+                      borderColor: 'divider', 
+                      borderRadius: 2.5, 
+                      mr: 1, 
+                      bgcolor: 'background.paper',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                      '&:hover': { bgcolor: 'action.hover' }
+                    }}
                     title="Afficher le menu"
                   >
                     <ChevronRightIcon fontSize="small" />
@@ -1450,38 +1714,43 @@ export default function App() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 1.5,
-                    px: 2,
-                    py: 1,
-                    bgcolor: theme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+                    px: 2.5,
+                    py: 1.25,
+                    bgcolor: theme === 'dark' ? 'rgba(24, 24, 27, 0.65)' : 'rgba(255, 255, 255, 0.85)',
+                    backdropFilter: 'blur(16px)',
                     borderRadius: 3,
                     border: 1,
-                    borderColor: 'divider',
+                    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)',
                     borderLeft: '4px solid #007A3D', // Algerian Green Accent
+                    boxShadow: theme === 'dark' 
+                      ? '0 8px 24px -4px rgba(0,0,0,0.3), inset 0 1px 0 0 rgba(255,255,255,0.12)' 
+                      : '0 8px 20px -4px rgba(15,23,42,0.04), inset 0 1px 0 0 rgba(255,255,255,0.9)',
                     position: 'relative'
                   }}
                 >
                   <AlgerianFlagIcon />
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: theme === 'dark' ? 'rgba(255, 255, 255, 0.7)' : 'text.secondary' }}>
                     {t('app.activeFolder')}
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
                     {db.enterprise.nom}
                   </Typography>
                   <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 16 }} />
                   <Box sx={{
-                    px: 1,
-                    py: 0.25,
-                    bgcolor: 'rgba(0, 122, 61, 0.1)',
-                    color: 'primary.main',
+                    px: 1.25,
+                    py: 0.35,
+                    bgcolor: theme === 'dark' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(0, 122, 61, 0.12)',
+                    color: theme === 'dark' ? '#ffffff' : 'primary.main',
                     fontWeight: 800,
-                    borderRadius: 1.5,
+                    borderRadius: 2,
                     fontSize: '10px',
-                    border: '1px solid rgba(0, 122, 61, 0.2)'
+                    border: '1px solid rgba(0, 122, 61, 0.25)',
+                    boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
                   }}>
                     {db.enterprise.regime}
                   </Box>
                   <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 16 }} />
-                  <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700, color: 'text.secondary' }}>
+                  <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700, color: theme === 'dark' ? '#ffffff' : 'text.secondary' }}>
                     {lang === 'fr' ? 'Ex.' : 'سنة'} {db.enterprise.exercice}
                   </Typography>
                 </Paper>
@@ -1491,23 +1760,27 @@ export default function App() {
                   variant="outlined"
                   color="primary"
                   onClick={handleOpenCompanyMenu}
-                  endIcon={<ArrowDropDownIcon />}
-                  startIcon={<BuildingIcon />}
+                  endIcon={<ArrowDropDownIcon sx={{ color: '#ffffff' }} />}
+                  startIcon={<BuildingIcon sx={{ color: '#ffffff' }} />}
                   sx={{
                     borderRadius: 3,
                     px: 2,
-                    py: 0.75,
+                    py: 1,
                     fontWeight: 700,
                     fontSize: '0.75rem',
                     textTransform: 'none',
-                    bgcolor: 'background.paper',
-                    borderColor: 'divider',
-                    color: 'text.primary',
+                    bgcolor: theme === 'dark' ? 'rgba(24, 24, 27, 0.65)' : 'rgba(255, 255, 255, 0.85)',
+                    backdropFilter: 'blur(16px)',
+                    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)',
+                    color: theme === 'dark' ? '#ffffff' : 'text.primary',
                     borderLeft: '3px solid #D21034', // Algerian Red Accent
+                    boxShadow: theme === 'dark' 
+                      ? '0 6px 18px -4px rgba(0,0,0,0.3), inset 0 1px 0 0 rgba(255,255,255,0.1)' 
+                      : '0 6px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 0 rgba(255,255,255,0.9)',
                     '&:hover': {
                       borderColor: 'primary.main',
-                      bgcolor: 'rgba(0, 122, 61, 0.05)',
-                      boxShadow: '0 4px 12px rgba(0, 122, 61, 0.05)'
+                      bgcolor: 'rgba(0, 122, 61, 0.08)',
+                      boxShadow: '0 8px 20px rgba(0, 122, 61, 0.15), inset 0 1px 0 0 rgba(255,255,255,0.15)'
                     }
                   }}
                 >
@@ -1519,23 +1792,27 @@ export default function App() {
                   variant="outlined"
                   color="primary"
                   onClick={handleOpenExerciceMenu}
-                  endIcon={<ArrowDropDownIcon />}
-                  startIcon={<HistoryIcon />}
+                  endIcon={<ArrowDropDownIcon sx={{ color: '#ffffff' }} />}
+                  startIcon={<HistoryIcon sx={{ color: '#ffffff' }} />}
                   sx={{
                     borderRadius: 3,
                     px: 2,
-                    py: 0.75,
+                    py: 1,
                     fontWeight: 700,
                     fontSize: '0.75rem',
                     textTransform: 'none',
-                    bgcolor: 'background.paper',
-                    borderColor: 'divider',
-                    color: 'text.primary',
+                    bgcolor: theme === 'dark' ? 'rgba(24, 24, 27, 0.65)' : 'rgba(255, 255, 255, 0.85)',
+                    backdropFilter: 'blur(16px)',
+                    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)',
+                    color: theme === 'dark' ? '#ffffff' : 'text.primary',
                     borderLeft: '3px solid #007A3D', // Algerian Green Accent
+                    boxShadow: theme === 'dark' 
+                      ? '0 6px 18px -4px rgba(0,0,0,0.3), inset 0 1px 0 0 rgba(255,255,255,0.1)' 
+                      : '0 6px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 0 rgba(255,255,255,0.9)',
                     '&:hover': {
                       borderColor: 'primary.main',
-                      bgcolor: 'rgba(0, 122, 61, 0.05)',
-                      boxShadow: '0 4px 12px rgba(0, 122, 61, 0.05)'
+                      bgcolor: 'rgba(0, 122, 61, 0.08)',
+                      boxShadow: '0 8px 20px rgba(0, 122, 61, 0.15), inset 0 1px 0 0 rgba(255,255,255,0.15)'
                     }
                   }}
                 >
@@ -1553,6 +1830,7 @@ export default function App() {
                     borderColor: 'divider', 
                     borderRadius: 2.5,
                     bgcolor: 'background.paper',
+                    color: theme === 'dark' ? '#ffffff' : 'inherit',
                     animation: syncStatus === 'syncing' ? 'spin 1.5s linear infinite' : 'none',
                     '@keyframes spin': {
                       '0%': { transform: 'rotate(0deg)' },
@@ -1561,7 +1839,7 @@ export default function App() {
                   }}
                   title="Synchroniser maintenant"
                 >
-                  <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : 'inherit' }} />
+                  <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : theme === 'dark' ? '#ffffff' : 'inherit' }} />
                 </IconButton>
               </Box>
             </Box>

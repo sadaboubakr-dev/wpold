@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { Building2, Lock, Mail, AlertCircle, RefreshCw, UserX } from 'lucide-react';
+import { useI18n } from '../../i18n';
+import { Building2, Lock, Mail, AlertCircle, RefreshCw, UserX, Sun, Moon, Globe, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 // @ts-ignore
 import { supabase } from '../../supabaseClient';
@@ -14,6 +15,27 @@ export function Login() {
   const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
+  const { lang, setLang } = useI18n();
+  const dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const stored = localStorage.getItem('theme');
+    return stored === 'light' || stored === 'dark' ? stored : 'dark';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'light') {
+      root.classList.add('light');
+    } else {
+      root.classList.remove('light');
+    }
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   useEffect(() => {
     // Check if public signup is permitted by administrator
@@ -39,7 +61,11 @@ export function Login() {
     try {
       if (isSignUp) {
         if (!allowSignUp) {
-          setError("Les inscriptions de nouveaux utilisateurs sont actuellement désactivées par l'administrateur.");
+          setError(
+            lang === 'ar'
+              ? 'تسجيل المستخدمين الجدد معطل حالياً من طرف المسؤول.'
+              : "Les inscriptions de nouveaux utilisateurs sont actuellement désactivées par l'administrateur."
+          );
           setIsLoading(false);
           return;
         }
@@ -84,7 +110,11 @@ export function Login() {
               });
               return;
             } else if (data?.user && !data.session) {
-              setSuccess("Vérifiez vos emails pour confirmer votre compte avant de vous connecter.");
+              setSuccess(
+                lang === 'ar'
+                  ? 'يرجى التحقق من بريدك الإلكتروني لتأكيد حسابك قبل تسجيل الدخول.'
+                  : 'Vérifiez vos emails pour confirmer votre compte avant de vous connecter.'
+              );
               return;
             } else if (sbError && !sbError.message.includes('Invalid path')) {
               setError(sbError.message);
@@ -95,7 +125,11 @@ export function Login() {
           console.warn('Supabase signup error:', sbErr);
         }
 
-        setError("Une erreur est survenue lors de l'inscription.");
+        setError(
+          lang === 'ar'
+            ? 'حدث خطأ أثناء إنشاء الحساب.'
+            : "Une erreur est survenue lors de l'inscription."
+        );
       } else {
         // 1. Primary Authentication: Backend API (PostgreSQL + system database)
         try {
@@ -137,73 +171,138 @@ export function Login() {
           console.warn('Supabase auth fallback error:', sbErr);
         }
 
-        setError('Identifiants de connexion incorrects.');
+        setError(
+          lang === 'ar'
+            ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+            : 'Identifiants de connexion incorrects.'
+        );
       }
     } catch (err: any) {
       console.error('Login submit error:', err);
-      setError('Impossible de joindre le serveur. Veuillez réessayer.');
+      setError(
+        lang === 'ar'
+          ? 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.'
+          : 'Impossible de joindre le serveur. Veuillez réessayer.'
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 overflow-hidden selection:bg-blue-500 selection:text-white">
-      {/* Soft Light Ambient Lighting Orbs */}
-      <div className="absolute top-[-10%] left-[-5%] w-[550px] h-[550px] bg-blue-400/15 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-5%] w-[650px] h-[650px] bg-indigo-300/20 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-[35%] right-[15%] w-[400px] h-[400px] bg-sky-300/15 rounded-full blur-[110px] pointer-events-none" />
+    <div
+      dir={dir}
+      className="relative min-h-screen flex flex-col justify-center py-10 sm:px-6 lg:px-8 overflow-hidden selection:bg-[#007A3D] selection:text-white transition-colors duration-300"
+    >
+      {/* Ambient Lighting Orbs with Smooth Clear Green & Red Atmosphere */}
+      <div className="ambient-lighting-bg">
+        <div className="ambient-light-orb ambient-light-primary" />
+        <div className="ambient-light-orb ambient-light-secondary" />
+        <div className="ambient-light-orb ambient-light-accent" />
+        <div className="ambient-light-orb ambient-light-emerald-glow" />
+        <div className="ambient-light-orb ambient-light-red" />
+        <div className="ambient-light-orb ambient-light-subtle" />
+      </div>
 
       {/* Subtle Background Mesh Grid Overlay */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f080_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f080_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,122,61,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,122,61,0.04)_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none" />
+
+      {/* Top Bar Quick Controls (Language & Theme Toggle) Styled with Dashboard Aesthetic */}
+      <div className="absolute top-5 right-5 sm:top-8 sm:right-8 z-20 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')}
+          className="group flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all duration-300 backdrop-blur-2xl border border-white/10 dark:border-white/10 light:border-slate-200/90 border-l-[3px] border-l-[#007A3D] bg-zinc-900/65 dark:bg-zinc-900/65 light:bg-white/85 text-zinc-100 dark:text-zinc-100 light:text-slate-800 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.12)] light:shadow-[0_6px_16px_-4px_rgba(15,23,42,0.06),inset_0_1px_0_0_rgba(255,255,255,0.9)] hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-400 dark:hover:text-emerald-400 light:hover:text-emerald-600 hover:shadow-[0_8px_24px_rgba(0,122,61,0.2)] active:scale-95 cursor-pointer"
+          title="Changer de langue / تغيير اللغة"
+        >
+          <div className="p-1 rounded-lg bg-emerald-500/15 border border-emerald-500/25 group-hover:bg-emerald-500/25 transition-colors">
+            <Globe className="w-3.5 h-3.5 text-emerald-400 light:text-emerald-600" />
+          </div>
+          <span className="tracking-wide">{lang === 'fr' ? 'العربية' : 'Français'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="group p-2.5 rounded-2xl text-xs font-bold transition-all duration-300 backdrop-blur-2xl border border-white/10 dark:border-white/10 light:border-slate-200/90 border-l-[3px] border-l-[#D21034] bg-zinc-900/65 dark:bg-zinc-900/65 light:bg-white/85 text-zinc-100 dark:text-zinc-100 light:text-slate-800 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.12)] light:shadow-[0_6px_16px_-4px_rgba(15,23,42,0.06),inset_0_1px_0_0_rgba(255,255,255,0.9)] hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-400 dark:hover:text-rose-400 light:hover:text-rose-600 hover:shadow-[0_8px_24px_rgba(210,16,52,0.2)] active:scale-95 cursor-pointer"
+          title={theme === 'dark' ? 'Mode Clair' : 'Mode Sombre'}
+        >
+          <div className="p-1 rounded-lg bg-rose-500/15 border border-rose-500/25 group-hover:bg-rose-500/25 transition-colors">
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4 text-emerald-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-slate-700" />
+            )}
+          </div>
+        </button>
+      </div>
 
       <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
-        <motion.div 
+        {/* Brand Logo with Dashboard Emerald Gradient */}
+        <motion.div
           initial={{ scale: 0.85, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="flex justify-center"
         >
           <div className="relative group">
-            <div className="absolute -inset-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500 rounded-2xl blur-md opacity-25 group-hover:opacity-50 transition duration-500" />
-            <div className="relative w-16 h-16 bg-white/90 backdrop-blur-2xl border border-white/80 rounded-2xl flex items-center justify-center shadow-xl shadow-slate-200/50">
-              <Building2 className="h-9 w-9 text-blue-600" />
+            <div className="absolute -inset-2 bg-gradient-to-r from-[#00964b] via-[#007A3D] to-emerald-500 rounded-3xl blur-lg opacity-40 group-hover:opacity-65 transition duration-500" />
+            <div className="relative w-18 h-18 bg-gradient-to-br from-[#00964b] via-[#007A3D] to-[#014d26] border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-[#007A3D]/35">
+              <Building2 className="h-9 w-9 text-white drop-shadow-md" />
             </div>
           </div>
         </motion.div>
-        
+
+        {/* Title & Badge */}
         <motion.div
           initial={{ y: 15, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          className="text-center mt-5"
         >
-          <h2 className="mt-6 text-center text-3xl font-extrabold tracking-tight text-slate-900">
-            {isSignUp ? 'Créer un compte' : 'Comptabilité SCF'}
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10px] uppercase tracking-widest font-black bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 backdrop-blur-md mb-2 shadow-sm">
+            Système Comptable Financier (SCF) Algérien
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+            {isSignUp
+              ? lang === 'ar'
+                ? 'إنشاء حساب جديد'
+                : 'Créer un compte'
+              : lang === 'ar'
+                ? 'Comptabilité SCF Algérie'
+                : 'Comptabilité SCF Algérie'}
           </h2>
-          <p className="mt-2 text-center text-sm text-slate-500 font-medium tracking-wide">
-            {isSignUp ? 'Créez votre accès pour commencer la gestion' : 'Système Comptable Financier Algérien'}
+          <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-zinc-400 font-medium">
+            {isSignUp
+              ? lang === 'ar'
+                ? 'أنشئ حسابك لبدء إدارة المحاسبة والتصريحات'
+                : 'Créez votre accès pour commencer la gestion'
+              : lang === 'ar'
+                ? 'منصة المحاسبة المالية والتصريحات الجبائية G50 / G12'
+                : 'Gestion comptable, bilan, facturation et déclarations fiscales'}
           </p>
         </motion.div>
       </div>
 
-      <div className="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <motion.div 
+      {/* Main Glassmorphic Ambient Card */}
+      <div className="relative z-10 mt-7 sm:mx-auto sm:w-full sm:max-w-md">
+        <motion.div
           initial={{ y: 25, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="relative bg-white/70 backdrop-blur-2xl py-8 px-6 border border-white/90 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.06)] sm:px-10 overflow-hidden"
+          className="ambient-card py-8 px-6 sm:px-10 rounded-3xl relative overflow-hidden"
         >
-          {/* Top Inner Light Highlight Reflection */}
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-blue-200/60 to-transparent" />
+          {/* Top Emerald Specular Reflection Line */}
+          <div className="absolute top-0 left-6 right-6 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent pointer-events-none" />
 
           <form className="space-y-5" onSubmit={handleSubmit}>
             {error && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-red-50/80 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
+                className="bg-red-500/10 border border-red-500/25 text-red-700 dark:text-red-300 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
               >
-                <AlertCircle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p>{error}</p>
                 </div>
@@ -211,14 +310,12 @@ export function Login() {
             )}
 
             {success && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-emerald-50/80 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
+                className="bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
               >
-                <div className="w-5 h-5 bg-emerald-500/20 border border-emerald-500/30 rounded-full flex items-center justify-center shrink-0 mt-0.5">
-                  <span className="text-emerald-600 font-bold text-xs">✓</span>
-                </div>
+                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p>{success}</p>
                 </div>
@@ -226,64 +323,78 @@ export function Login() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Adresse Email
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5">
+                {lang === 'ar' ? 'البريد الإلكتروني' : 'Adresse Email'}
               </label>
               <div className="relative rounded-2xl">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-slate-400" />
+                  <Mail className="h-4.5 w-4.5 text-emerald-600/70 dark:text-emerald-400/70" />
                 </div>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-11 block w-full rounded-2xl border border-slate-200/80 bg-white/80 text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15 transition-all duration-200 p-3 text-sm outline-none apple-input shadow-sm"
-                  placeholder="votre-email@exemple.com"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-[#007A3D] dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-[#007A3D]/15 dark:focus:ring-emerald-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
+                  placeholder="admin@compta-algerie.dz"
                 />
               </div>
             </div>
 
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Mot de passe
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
+                  {lang === 'ar' ? 'كلمة المرور' : 'Mot de passe'}
                 </label>
               </div>
               <div className="relative rounded-2xl">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-slate-400" />
+                  <Lock className="h-4.5 w-4.5 text-emerald-600/70 dark:text-emerald-400/70" />
                 </div>
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-11 block w-full rounded-2xl border border-slate-200/80 bg-white/80 text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15 transition-all duration-200 p-3 text-sm outline-none apple-input shadow-sm"
-                  placeholder="******"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-[#007A3D] dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-[#007A3D]/15 dark:focus:ring-emerald-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
+                  placeholder="••••••••"
                 />
               </div>
             </div>
 
+            {/* Submit Button in Algerian Emerald Gradient matching Dashboard */}
             <div className="pt-2">
               <button
                 type="submit"
                 disabled={isLoading}
-                className="relative group w-full flex justify-center items-center gap-2 py-3.5 px-4 rounded-2xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 bg-[length:200%_auto] hover:bg-right transition-all duration-500 shadow-lg shadow-blue-500/20 active:scale-[0.99] disabled:opacity-50 cursor-pointer overflow-hidden"
+                className="relative group w-full flex justify-center items-center gap-2 py-3.5 px-5 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-[#00964b] via-[#007A3D] to-[#014d26] hover:brightness-110 transition-all duration-300 shadow-lg shadow-[#007A3D]/30 border border-white/20 active:scale-[0.99] disabled:opacity-50 cursor-pointer overflow-hidden"
               >
-                <div className="absolute inset-0 bg-white/15 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
                 {isLoading ? (
                   <>
                     <RefreshCw className="h-4 w-4 animate-spin" />
-                    {isSignUp ? 'Inscription...' : 'Connexion en cours...'}
+                    {isSignUp
+                      ? lang === 'ar'
+                        ? 'جاري الإنشاء...'
+                        : 'Inscription...'
+                      : lang === 'ar'
+                        ? 'جاري تسجيل الدخول...'
+                        : 'Connexion en cours...'}
                   </>
+                ) : isSignUp ? (
+                  lang === 'ar'
+                    ? 'تسجيل الحساب'
+                    : "S'inscrire"
                 ) : (
-                  isSignUp ? "S'inscrire" : 'Se connecter'
+                  lang === 'ar'
+                    ? 'تسجيل الدخول'
+                    : 'Se connecter'
                 )}
               </button>
             </div>
           </form>
 
+          {/* Toggle Login / Signup Mode */}
           {allowSignUp ? (
             <div className="text-center mt-5">
               <button
@@ -293,21 +404,35 @@ export function Login() {
                   setError('');
                   setSuccess('');
                 }}
-                className="text-sm font-semibold text-blue-600 hover:text-blue-700 transition cursor-pointer focus:outline-none"
+                className="text-xs sm:text-sm font-bold text-[#007A3D] dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 transition cursor-pointer focus:outline-none"
               >
-                {isSignUp ? 'Déjà un compte ? Se connecter' : "Pas de compte ? S'inscrire"}
+                {isSignUp
+                  ? lang === 'ar'
+                    ? 'لديك حساب بالفعل؟ تسجيل الدخول'
+                    : 'Déjà un compte ? Se connecter'
+                  : lang === 'ar'
+                    ? 'ليس لديك حساب؟ إنشاء حساب جديد'
+                    : "Pas de compte ? S'inscrire"}
               </button>
             </div>
           ) : (
-            <div className="mt-5 pt-4 border-t border-slate-200/60 text-center">
-              <p className="text-xs text-slate-400 font-medium flex items-center justify-center gap-1.5">
-                <UserX className="w-3.5 h-3.5 text-slate-400" />
-                Inscriptions de nouveaux comptes désactivées par l'administrateur
+            <div className="mt-5 pt-4 border-t border-slate-200/60 dark:border-white/10 text-center">
+              <p className="text-xs text-slate-500 dark:text-zinc-500 font-medium flex items-center justify-center gap-1.5">
+                <UserX className="w-3.5 h-3.5" />
+                {lang === 'ar'
+                  ? 'تسجيل الحسابات الجديدة معطل من طرف الإدارة'
+                  : "Inscriptions de nouveaux comptes désactivées par l'administrateur"}
               </p>
             </div>
           )}
         </motion.div>
       </div>
+
+      {/* Footer SCF Algérie */}
+      <div className="mt-8 text-center text-xs text-slate-500 dark:text-zinc-500 font-medium">
+        <p>© 2026 Système Comptable Financier (SCF) Algérie</p>
+      </div>
     </div>
   );
 }
+

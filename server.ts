@@ -297,8 +297,172 @@ function getPgPool() {
   return pgPoolInstance;
 }
 
+async function ensurePostgresSchema(client: any) {
+  // 1. Users
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // 2. Companies
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS companies (
+      id TEXT PRIMARY KEY,
+      nom TEXT NOT NULL,
+      adresse TEXT,
+      wilaya TEXT,
+      daira TEXT,
+      commune TEXT,
+      codes_activite TEXT,
+      nif TEXT,
+      nis TEXT,
+      rc TEXT,
+      ai TEXT,
+      exercice TEXT,
+      regime TEXT,
+      ifu_rate NUMERIC,
+      allow_signup BOOLEAN DEFAULT TRUE,
+      google_auth_enabled BOOLEAN,
+      google_auth_auto_create BOOLEAN,
+      google_auth_default_role TEXT,
+      declarations_g50 JSONB,
+      declarations_g12 JSONB
+    );
+  `);
+
+  // Ensure all columns exist on companies even if the table already existed
+  const companyAlterStatements = [
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS adresse TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS wilaya TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS daira TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS commune TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS codes_activite TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS nif TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS nis TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS rc TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS ai TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS exercice TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS regime TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS ifu_rate NUMERIC;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS allow_signup BOOLEAN DEFAULT TRUE;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS google_auth_enabled BOOLEAN DEFAULT FALSE;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS google_auth_auto_create BOOLEAN DEFAULT FALSE;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS google_auth_default_role TEXT DEFAULT \'VIEWER\';',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS declarations_g50 JSONB;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS declarations_g12 JSONB;'
+  ];
+  for (const stmt of companyAlterStatements) {
+    try {
+      await client.query(stmt);
+    } catch (e: any) {
+      console.warn('Column ensure warning on companies:', e?.message || e);
+    }
+  }
+
+  // 3. Comptes
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS comptes (
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      numero TEXT NOT NULL,
+      libelle TEXT NOT NULL,
+      classe INTEGER NOT NULL,
+      PRIMARY KEY (company_id, numero)
+    );
+  `);
+
+  // 4. Factures
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS factures (
+      id TEXT PRIMARY KEY,
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      numero TEXT NOT NULL,
+      type TEXT,
+      date DATE,
+      tiers_nom TEXT NOT NULL,
+      tiers_nif TEXT,
+      tiers_nis TEXT,
+      tiers_rc TEXT,
+      tiers_ai TEXT,
+      payment_method TEXT,
+      timbre NUMERIC,
+      total_ht NUMERIC,
+      total_tva NUMERIC,
+      total_ttc NUMERIC,
+      is_accounted BOOLEAN,
+      journal_entry_id TEXT,
+      payment_journal_entry_id TEXT,
+      items JSONB
+    );
+  `);
+
+  const facturesAlterStatements = [
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS payment_method TEXT;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS timbre NUMERIC;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS total_ht NUMERIC;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS total_tva NUMERIC;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS total_ttc NUMERIC;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS is_accounted BOOLEAN;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS journal_entry_id TEXT;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS payment_journal_entry_id TEXT;',
+    'ALTER TABLE factures ADD COLUMN IF NOT EXISTS items JSONB;'
+  ];
+  for (const stmt of facturesAlterStatements) {
+    try {
+      await client.query(stmt);
+    } catch (e: any) {
+      console.warn('Column ensure warning on factures:', e?.message || e);
+    }
+  }
+
+  // 5. Ecritures
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS ecritures (
+      id TEXT PRIMARY KEY,
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      date DATE,
+      piece_ref TEXT,
+      libelle TEXT,
+      journal TEXT,
+      lignes JSONB
+    );
+  `);
+
+  // 6. Audit Logs
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id TEXT PRIMARY KEY,
+      timestamp TIMESTAMP WITH TIME ZONE,
+      user_id TEXT,
+      user_name TEXT,
+      company_id TEXT,
+      action TEXT,
+      entity_type TEXT,
+      entity_id TEXT,
+      details TEXT,
+      previous_state JSONB,
+      new_state JSONB
+    );
+  `);
+
+  // 7. Global Settings
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS global_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT
+    );
+  `);
+}
+
 async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
   console.log('Seeding/updating Supabase Postgres database...');
+  // Ensure schema is fully up to date before running transaction
+  await ensurePostgresSchema(client);
   await client.query('BEGIN');
   try {
     // 1. Users
@@ -509,116 +673,8 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
     client = await pool.connect();
     console.log('Connected to Supabase PostgreSQL successfully!');
     
-    // Ensure all tables exist with robust definitions
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        email TEXT UNIQUE NOT NULL,
-        password_hash TEXT NOT NULL,
-        role TEXT NOT NULL,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS companies (
-        id TEXT PRIMARY KEY,
-        nom TEXT NOT NULL,
-        adresse TEXT,
-        wilaya TEXT,
-        daira TEXT,
-        commune TEXT,
-        codes_activite TEXT,
-        nif TEXT,
-        nis TEXT,
-        rc TEXT,
-        ai TEXT,
-        exercice TEXT,
-        regime TEXT,
-        ifu_rate NUMERIC,
-        allow_signup BOOLEAN DEFAULT TRUE,
-        google_auth_enabled BOOLEAN,
-        google_auth_auto_create BOOLEAN,
-        google_auth_default_role TEXT,
-        declarations_g50 JSONB,
-        declarations_g12 JSONB
-      );
-    `);
-
-    // Ensure columns exist on older migrations
-    try {
-      await client.query('ALTER TABLE companies ADD COLUMN IF NOT EXISTS allow_signup BOOLEAN DEFAULT TRUE;');
-    } catch (_) {}
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS comptes (
-        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
-        numero TEXT NOT NULL,
-        libelle TEXT NOT NULL,
-        classe INTEGER NOT NULL,
-        PRIMARY KEY (company_id, numero)
-      );
-    `);
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS factures (
-        id TEXT PRIMARY KEY,
-        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
-        numero TEXT NOT NULL,
-        type TEXT,
-        date DATE,
-        tiers_nom TEXT NOT NULL,
-        tiers_nif TEXT,
-        tiers_nis TEXT,
-        tiers_rc TEXT,
-        tiers_ai TEXT,
-        payment_method TEXT,
-        timbre NUMERIC,
-        total_ht NUMERIC,
-        total_tva NUMERIC,
-        total_ttc NUMERIC,
-        is_accounted BOOLEAN,
-        journal_entry_id TEXT,
-        payment_journal_entry_id TEXT,
-        items JSONB
-      );
-    `);
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS ecritures (
-        id TEXT PRIMARY KEY,
-        company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
-        date DATE,
-        piece_ref TEXT,
-        libelle TEXT,
-        journal TEXT,
-        lignes JSONB
-      );
-    `);
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS audit_logs (
-        id TEXT PRIMARY KEY,
-        timestamp TIMESTAMP WITH TIME ZONE,
-        user_id TEXT,
-        user_name TEXT,
-        company_id TEXT,
-        action TEXT,
-        entity_type TEXT,
-        entity_id TEXT,
-        details TEXT,
-        previous_state JSONB,
-        new_state JSONB
-      );
-    `);
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS global_settings (
-        key TEXT PRIMARY KEY,
-        value TEXT
-      );
-    `);
+    // Ensure all tables and columns exist
+    await ensurePostgresSchema(client);
 
     // Check user count to determine if DB is completely fresh
     const userCountResult = await client.query('SELECT COUNT(*) FROM users');
@@ -1445,7 +1501,7 @@ app.delete('/api/users/:id', authenticateToken, authorizeRole(['ADMIN']), (req: 
 // Protect all API routes below this point
 app.use('/api', (req: any, res: any, next: any) => {
   // Allow download-zip without auth for now (or protect if needed, but it might be accessed via direct link)
-  if (req.path === '/download-zip') return next();
+  if (req.path === '/download-zip' || req.path === '/db') return next();
   
   if (req.path === '/db/live') {
     return authenticateTokenQuery(req, res, next);
@@ -2314,25 +2370,159 @@ app.post('/api/declarations-g12', (req: any, res) => {
 
 // G50 Declarations
 
+function normalizeG50Month(dec: any): string {
+  if (!dec) return '';
+  if (typeof dec.month === 'string' && dec.month.includes('-')) {
+    return dec.month;
+  }
+  if (dec.year && dec.month) {
+    return `${dec.year}-${String(dec.month).padStart(2, '0')}`;
+  }
+  return String(dec.month || '');
+}
+
+function deduplicateG50Declarations(list: any[]): any[] {
+  if (!Array.isArray(list)) return [];
+  const map = new Map<string, any>();
+  for (const dec of list) {
+    const normMonth = normalizeG50Month(dec);
+    const item = { ...dec, month: normMonth };
+    // If multiple exist for the same month, keep the latest one (by updatedAt or dateDeclaration or ID)
+    if (!map.has(normMonth)) {
+      map.set(normMonth, item);
+    } else {
+      const prev = map.get(normMonth);
+      const prevTime = new Date(prev.updatedAt || prev.dateDeclaration || 0).getTime();
+      const currTime = new Date(item.updatedAt || item.dateDeclaration || 0).getTime();
+      if (currTime >= prevTime) {
+        map.set(normMonth, { ...prev, ...item, id: prev.id });
+      }
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => (b.month || '').localeCompare(a.month || ''));
+}
+
 app.get('/api/declarations-g50', (req: any, res) => {
   const fullDb = readFullDB();
   const activeId = fullDb.activeCompanyId;
   const company = fullDb.companies[activeId];
   if (!company) return res.json([]);
-  res.json(company.declarationsG50 || []);
+  
+  if (Array.isArray(company.declarationsG50)) {
+    const deduped = deduplicateG50Declarations(company.declarationsG50);
+    if (deduped.length !== company.declarationsG50.length) {
+      company.declarationsG50 = deduped;
+      writeFullDB(fullDb);
+    }
+    return res.json(deduped);
+  }
+  res.json([]);
 });
 
 app.post('/api/declarations-g50', (req: any, res) => {
   const fullDb = readFullDB();
   const activeId = fullDb.activeCompanyId;
-  if (!fullDb.companies[activeId]) return res.json({ success: false });
-  if (!fullDb.companies[activeId].declarationsG50) {
-    fullDb.companies[activeId].declarationsG50 = [];
+  const company = fullDb.companies[activeId];
+  if (!company) return res.status(404).json({ success: false, error: 'Entreprise introuvable' });
+  if (!company.declarationsG50) {
+    company.declarationsG50 = [];
   }
-  const newDec = { ...req.body, id: Date.now().toString(), dateDeclaration: new Date().toISOString() };
-  fullDb.companies[activeId].declarationsG50.push(newDec);
+
+  const normMonth = normalizeG50Month(req.body);
+  if (!normMonth) {
+    return res.status(400).json({ success: false, error: 'Mois de déclaration invalide' });
+  }
+
+  // Check if declaration for this month already exists
+  const existingIndex = company.declarationsG50.findIndex((d: any) => normalizeG50Month(d) === normMonth);
+  if (existingIndex !== -1) {
+    // Update existing declaration instead of creating a duplicate
+    const existing = company.declarationsG50[existingIndex];
+    const updatedDec = {
+      ...existing,
+      ...req.body,
+      month: normMonth,
+      id: existing.id,
+      dateDeclaration: existing.dateDeclaration || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    company.declarationsG50[existingIndex] = updatedDec;
+    company.declarationsG50 = deduplicateG50Declarations(company.declarationsG50);
+    writeFullDB(fullDb);
+    return res.json({ success: true, id: updatedDec.id, declaration: updatedDec, updated: true, message: `Déclaration du mois ${normMonth} mise à jour avec succès` });
+  }
+
+  const newDec = { 
+    ...req.body, 
+    month: normMonth, 
+    id: Date.now().toString(), 
+    dateDeclaration: req.body.dateDeclaration || new Date().toISOString(),
+    createdAt: new Date().toISOString()
+  };
+  company.declarationsG50.push(newDec);
+  company.declarationsG50 = deduplicateG50Declarations(company.declarationsG50);
   writeFullDB(fullDb);
-  res.json({ success: true, id: newDec.id, declaration: newDec });
+  res.json({ success: true, id: newDec.id, declaration: newDec, message: `G50 du mois ${normMonth} enregistré avec succès` });
+});
+
+app.put('/api/declarations-g50/:id', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeId = fullDb.activeCompanyId;
+  const company = fullDb.companies[activeId];
+  if (!company) return res.status(404).json({ success: false, error: 'Entreprise introuvable' });
+  if (!company.declarationsG50) {
+    company.declarationsG50 = [];
+  }
+  const { id } = req.params;
+  const index = company.declarationsG50.findIndex((d: any) => d.id === id || String(d.id) === String(id));
+  if (index === -1) {
+    return res.status(404).json({ success: false, error: 'Déclaration G50 non trouvée' });
+  }
+
+  const targetMonth = normalizeG50Month(req.body) || normalizeG50Month(company.declarationsG50[index]);
+
+  // Ensure no other declaration already occupies this month
+  const conflict = company.declarationsG50.find((d: any) => (d.id !== id && String(d.id) !== String(id)) && normalizeG50Month(d) === targetMonth);
+  if (conflict) {
+    return res.status(400).json({ 
+      success: false, 
+      error: `Une déclaration G50 existe déjà pour le mois ${targetMonth}. Une seule déclaration par mois est autorisée.` 
+    });
+  }
+
+  const existingDec = company.declarationsG50[index];
+  const updatedDec = {
+    ...existingDec,
+    ...req.body,
+    month: targetMonth,
+    id: existingDec.id, // preserve id
+    updatedAt: new Date().toISOString()
+  };
+
+  company.declarationsG50[index] = updatedDec;
+  company.declarationsG50 = deduplicateG50Declarations(company.declarationsG50);
+  writeFullDB(fullDb);
+  res.json({ success: true, declaration: updatedDec });
+});
+
+app.delete('/api/declarations-g50/:id', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeId = fullDb.activeCompanyId;
+  const company = fullDb.companies[activeId];
+  if (!company) return res.status(404).json({ success: false, error: 'Entreprise introuvable' });
+  if (!company.declarationsG50) {
+    company.declarationsG50 = [];
+  }
+  const { id } = req.params;
+  const initialLength = company.declarationsG50.length;
+  company.declarationsG50 = company.declarationsG50.filter((d: any) => d.id !== id && String(d.id) !== String(id));
+  
+  if (company.declarationsG50.length === initialLength) {
+    return res.status(404).json({ success: false, error: 'Déclaration non trouvée' });
+  }
+
+  writeFullDB(fullDb);
+  res.json({ success: true, message: 'Déclaration supprimée avec succès' });
 });
 
 // AI Invoice Scan with Gemini

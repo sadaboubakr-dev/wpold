@@ -1,7 +1,7 @@
 import { toJpeg } from "html-to-image";
 import React, { useState, useEffect } from 'react';
 import { Facture, Ecriture, EnterpriseInfo, DeclarationG50 } from '../types';
-import { Save, List, History, FileText, Percent, Info, AlertTriangle, Printer, Calendar, CheckSquare, X, ShieldAlert, ShieldCheck, Check, AlertCircle, ThumbsUp, RefreshCw, BookOpen, Download, CheckCircle } from 'lucide-react';
+import { Save, List, History, FileText, Percent, Info, AlertTriangle, Printer, Calendar, CheckSquare, X, ShieldAlert, ShieldCheck, Check, AlertCircle, ThumbsUp, RefreshCw, BookOpen, Download, CheckCircle, Edit2, Trash2, Calculator, Sparkles } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import G50Instructions from './G50Instructions';
 import { useAuth } from '../contexts/AuthContext';
@@ -89,13 +89,83 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
   const [isSaving, setIsSaving] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
+  // Edit Declaration Modal State
+  const [editingDeclaration, setEditingDeclaration] = useState<DeclarationG50 | null>(null);
+  const [editForm, setEditForm] = useState<{
+    month: string;
+    chiffreAffaire: number;
+    tap: number;
+    tvaCollectee: number;
+    tvaDeductible: number;
+    tvaAPayer: number;
+    irgSalaires: number;
+    totalAPayer: number;
+    status: 'DRAFT' | 'FINAL';
+    dateDeclaration: string;
+  }>({
+    month: '',
+    chiffreAffaire: 0,
+    tap: 0,
+    tvaCollectee: 0,
+    tvaDeductible: 0,
+    tvaAPayer: 0,
+    irgSalaires: 0,
+    totalAPayer: 0,
+    status: 'FINAL',
+    dateDeclaration: ''
+  });
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  // Delete modal state
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Toast feedback
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
+  const showToast = (text: string, type: 'success' | 'info' | 'error' = 'success') => {
+    setToastMessage({ text, type });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const cleanAndDedupDeclarations = (list: any[]): DeclarationG50[] => {
+    if (!Array.isArray(list)) return [];
+    const map = new Map<string, DeclarationG50>();
+    for (const dec of list) {
+      const monthKey = dec.month && String(dec.month).includes('-')
+        ? String(dec.month)
+        : dec.year && dec.month
+        ? `${dec.year}-${String(dec.month).padStart(2, '0')}`
+        : String(dec.month || '');
+      
+      if (!monthKey) continue;
+      const item: DeclarationG50 = { ...dec, month: monthKey };
+      if (!map.has(monthKey)) {
+        map.set(monthKey, item);
+      } else {
+        const existing = map.get(monthKey)!;
+        const existingDate = new Date(existing.dateDeclaration || 0).getTime();
+        const itemDate = new Date(item.dateDeclaration || 0).getTime();
+        if (itemDate >= existingDate) {
+          map.set(monthKey, { ...existing, ...item, id: existing.id });
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => (b.month || '').localeCompare(a.month || ''));
+  };
+
   useEffect(() => {
     if (!token) return;
     fetch('/api/declarations-g50', {
       headers: { 'Authorization': `Bearer ${token}` }
     })
       .then(r => r.json())
-      .then(data => setDeclarations(Array.isArray(data) ? data : []))
+      .then(data => {
+        if (Array.isArray(data)) {
+          setDeclarations(cleanAndDedupDeclarations(data));
+        } else {
+          setDeclarations([]);
+        }
+      })
       .catch(e => console.error('Failed to fetch declarations', e));
   }, [token]);
 
@@ -507,12 +577,9 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
   const totalG50Payment = tapTax + tvaDue + irgSalaires;
 
   const isAlreadyDeclared = Array.isArray(declarations) && declarations.some(dec => dec.month === selectedMonth);
+  const existingDeclarationForSelectedMonth = Array.isArray(declarations) ? declarations.find(dec => dec.month === selectedMonth) : null;
 
   const handleSaveDeclaration = () => {
-    if (isAlreadyDeclared) {
-      alert(`Le G50 pour la période ${selectedMonth} a déjà été déclaré !`);
-      return;
-    }
     setIsConfirmOpen(true);
   };
 
@@ -531,25 +598,162 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
         totalAPayer: totalG50Payment,
         status: 'FINAL'
       };
-      const res = await fetch('/api/declarations-g50', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (data.success && data.declaration) {
-        setDeclarations(prev => Array.isArray(prev) ? [...prev, data.declaration] : [data.declaration]);
-        alert('G50 déclaré avec succès !');
-        setSubTab('history');
+
+      if (existingDeclarationForSelectedMonth) {
+        // Update existing declaration
+        const res = await fetch(`/api/declarations-g50/${existingDeclarationForSelectedMonth.id}`, {
+          method: 'PUT',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success && data.declaration) {
+          setDeclarations(prev => cleanAndDedupDeclarations(
+            (Array.isArray(prev) ? prev : []).map(d => (d.id === existingDeclarationForSelectedMonth.id || d.month === payload.month ? data.declaration : d))
+          ));
+          showToast(`Déclaration G50 pour ${monthLabel} mise à jour avec succès !`, 'success');
+          setSubTab('history');
+        } else {
+          showToast(data.error || 'Erreur lors de la mise à jour.', 'error');
+        }
+      } else {
+        // Create new declaration
+        const res = await fetch('/api/declarations-g50', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success && data.declaration) {
+          setDeclarations(prev => cleanAndDedupDeclarations([data.declaration, ...(Array.isArray(prev) ? prev : [])]));
+          showToast(data.message || `G50 pour ${monthLabel} déclaré avec succès !`, 'success');
+          setSubTab('history');
+        } else {
+          showToast(data.error || 'Erreur lors de la déclaration.', 'error');
+        }
       }
     } catch (e) {
       console.error(e);
-      alert('Erreur lors de la déclaration.');
+      showToast('Erreur lors de l\'enregistrement de la déclaration.', 'error');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const openEditModal = (dec: DeclarationG50) => {
+    setEditingDeclaration(dec);
+    setEditForm({
+      month: dec.month || '',
+      chiffreAffaire: dec.chiffreAffaire ?? 0,
+      tap: dec.tap ?? 0,
+      tvaCollectee: dec.tvaCollectee ?? 0,
+      tvaDeductible: dec.tvaDeductible ?? 0,
+      tvaAPayer: dec.tvaAPayer ?? 0,
+      irgSalaires: dec.irgSalaires ?? 0,
+      totalAPayer: dec.totalAPayer ?? 0,
+      status: dec.status || 'FINAL',
+      dateDeclaration: dec.dateDeclaration ? dec.dateDeclaration.split('T')[0] : new Date().toISOString().split('T')[0]
+    });
+  };
+
+  const isEditMonthConflict = Boolean(
+    editingDeclaration &&
+    editForm.month &&
+    Array.isArray(declarations) &&
+    declarations.some(
+      d => (d.id !== editingDeclaration.id && String(d.id) !== String(editingDeclaration.id)) &&
+           d.month === editForm.month
+    )
+  );
+
+  const handleSaveEdit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!editingDeclaration) return;
+
+    if (isEditMonthConflict) {
+      alert(`Une déclaration G50 existe déjà pour le mois ${editForm.month}. Impossible d'enregistrer deux déclarations pour le même mois.`);
+      return;
+    }
+
+    setIsUpdating(true);
+    try {
+      const res = await fetch(`/api/declarations-g50/${editingDeclaration.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          ...editForm,
+          dateDeclaration: new Date(editForm.dateDeclaration).toISOString()
+        })
+      });
+      const data = await res.json();
+      if (data.success && data.declaration) {
+        setDeclarations(prev => cleanAndDedupDeclarations(
+          (Array.isArray(prev) ? prev : []).map(d => (d.id === editingDeclaration.id ? data.declaration : d))
+        ));
+        setEditingDeclaration(null);
+        showToast('Déclaration G50 modifiée avec succès !', 'success');
+      } else {
+        alert(data.error || 'Erreur lors de la modification de la déclaration');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Erreur lors de la communication avec le serveur.');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const recalculateEditTotals = () => {
+    const tvaNetVal = Math.max(0, (editForm.tvaCollectee || 0) - (editForm.tvaDeductible || 0));
+    const totalVal = (editForm.tap || 0) + tvaNetVal + (editForm.irgSalaires || 0);
+    setEditForm(prev => ({
+      ...prev,
+      tvaAPayer: tvaNetVal,
+      totalAPayer: totalVal
+    }));
+    showToast('Totaux recalculés automatiquement (TVA due + TAP + IRG)', 'info');
+  };
+
+  const loadDeclarationIntoForm = (dec: DeclarationG50) => {
+    setSelectedMonth(dec.month);
+    if (dec.irgSalaires !== undefined) {
+      setIrgSalaires(dec.irgSalaires);
+    }
+    setSubTab('form');
+    showToast(`Période ${dec.month} chargée dans le formulaire de calcul`, 'info');
+  };
+
+  const handleDeleteDeclaration = async (id: string) => {
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/declarations-g50/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setDeclarations(prev => prev.filter(d => d.id !== id && String(d.id) !== String(id)));
+        setDeleteConfirmId(null);
+        showToast('Déclaration G50 supprimée de l\'historique', 'success');
+      } else {
+        alert(data.error || 'Erreur lors de la suppression');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Erreur lors de la suppression de la déclaration.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -1464,21 +1668,22 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
           <button
             onClick={handleSaveDeclaration}
-            disabled={isSaving || isAlreadyDeclared}
-            className={`inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg transition-all ${
+            disabled={isSaving}
+            className={`inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
               isAlreadyDeclared 
-                ? 'bg-zinc-800 text-zinc-500 border border-zinc-700/60 shadow-none cursor-not-allowed' 
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/10 cursor-pointer active:scale-95 disabled:opacity-50'
+                ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/20 border border-amber-500/50' 
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/10'
             }`}
+            title={isAlreadyDeclared ? "Une déclaration existe déjà. Cliquer pour actualiser les montants." : "Enregistrer la déclaration G50"}
           >
             {isSaving ? (
               <RefreshCw className="w-4 h-4 animate-spin" />
             ) : isAlreadyDeclared ? (
-              <CheckCircle className="w-4 h-4 text-emerald-500 animate-pulse" />
+              <Edit2 className="w-4 h-4" />
             ) : (
               <Check className="w-4 h-4" />
             )}
-            {isAlreadyDeclared ? 'Déjà Déclaré' : 'Déclarer G50'}
+            {isAlreadyDeclared ? 'Mettre à jour G50' : 'Déclarer G50'}
           </button>
           <button
             onClick={handleExportPDF}
@@ -1513,10 +1718,10 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           </div>
 
           {isAlreadyDeclared && (
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-extrabold rounded-xl text-[10px] uppercase tracking-wider">
-              <CheckCircle className="w-3.5 h-3.5" />
-              G50 Déclaré
-            </span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 font-extrabold rounded-xl text-[10px] uppercase tracking-wider">
+              <AlertCircle className="w-3.5 h-3.5" />
+              Déclaré (Édition active)
+            </div>
           )}
         </div>
       </div>
@@ -1612,43 +1817,133 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
       
       {subTab === 'history' ? (
         <div className="space-y-6">
-          <h2 className="text-xl font-black text-white">Historique des déclarations G50</h2>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-zinc-900/40 p-5 rounded-2xl border border-zinc-800/80">
+            <div>
+              <h2 className="text-lg font-black text-white flex items-center gap-2">
+                <History className="w-5 h-5 text-emerald-400" />
+                Historique des Déclarations G50
+              </h2>
+              <p className="text-xs text-zinc-400 font-medium mt-0.5">
+                Consultez, modifiez, recalculez ou supprimez les déclarations mensuelles enregistrées.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="px-3 py-1 bg-zinc-800 border border-zinc-700 text-zinc-300 rounded-xl text-xs font-bold font-mono">
+                {declarations.length} déclaration{declarations.length > 1 ? 's' : ''}
+              </span>
+            </div>
+          </div>
+
           {declarations.length === 0 ? (
-            <div className="p-8 text-center bg-zinc-900/40 border border-zinc-800/80 rounded-3xl text-zinc-500 font-bold">
-              Aucune déclaration G50 enregistrée.
+            <div className="p-12 text-center bg-zinc-900/40 border border-zinc-800/80 rounded-3xl space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-zinc-800/80 border border-zinc-700 flex items-center justify-center mx-auto text-zinc-500">
+                <FileText className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-bold text-zinc-300">Aucune déclaration G50 enregistrée</h3>
+              <p className="text-xs text-zinc-500 max-w-md mx-auto">
+                Effectuez un calcul dans le formulaire puis cliquez sur "Déclarer G50" pour archiver votre première déclaration.
+              </p>
+              <button
+                onClick={() => setSubTab('form')}
+                className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md"
+              >
+                Aller au formulaire G50
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Array.isArray(declarations) && declarations.map((dec, i) => (
-                <div key={dec.id || i} className="bg-zinc-900/60 p-5 rounded-2xl border border-zinc-800 hover:border-primary/50 transition-colors">
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="bg-primary/20 text-primary px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wide">
-                      {dec.month}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {Array.isArray(declarations) && declarations.map((dec, i) => {
+                const decMonthParts = dec.month ? dec.month.split('-') : ['2026', '01'];
+                const formattedMonthName = decMonthParts.length === 2 && monthsFr[parseInt(decMonthParts[1]) - 1] 
+                  ? `${monthsFr[parseInt(decMonthParts[1]) - 1]} ${decMonthParts[0]}`
+                  : dec.month;
+
+                return (
+                  <div key={dec.id || i} className="bg-zinc-900/70 p-5 rounded-2xl border border-zinc-800 hover:border-zinc-700/80 transition-all flex flex-col justify-between space-y-4 shadow-md group">
+                    <div>
+                      {/* Card Header */}
+                      <div className="flex justify-between items-start mb-3.5 pb-3 border-b border-zinc-800/60">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="bg-primary/20 border border-primary/30 text-primary px-2.5 py-0.5 rounded-lg text-xs font-black uppercase tracking-wider font-mono">
+                              {dec.month}
+                            </span>
+                            <span className="text-xs font-black text-white">
+                              {formattedMonthName}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-zinc-500 font-mono mt-1 flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-zinc-600" />
+                            Déclaré le {new Date(dec.dateDeclaration).toLocaleDateString('fr-FR')}
+                          </div>
+                        </div>
+
+                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${
+                          dec.status === 'DRAFT' 
+                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' 
+                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                        }`}>
+                          {dec.status === 'DRAFT' ? 'Brouillon' : 'Validé'}
+                        </span>
+                      </div>
+
+                      {/* Card Details */}
+                      <div className="space-y-2 text-xs text-zinc-300">
+                        <div className="flex justify-between items-center py-0.5">
+                          <span className="text-zinc-400 font-medium">Chiffre d'Affaires HT :</span>
+                          <span className="font-mono font-bold text-zinc-200">{(dec.chiffreAffaire || 0).toLocaleString('fr-DZ')} DA</span>
+                        </div>
+                        <div className="flex justify-between items-center py-0.5">
+                          <span className="text-zinc-400 font-medium">TVA à Payer :</span>
+                          <span className="font-mono font-bold text-orange-400">{(dec.tvaAPayer || 0).toLocaleString('fr-DZ')} DA</span>
+                        </div>
+                        <div className="flex justify-between items-center py-0.5">
+                          <span className="text-zinc-400 font-medium">TAP Due :</span>
+                          <span className="font-mono font-bold text-zinc-400">{(dec.tap || 0).toLocaleString('fr-DZ')} DA</span>
+                        </div>
+                        <div className="flex justify-between items-center py-0.5">
+                          <span className="text-zinc-400 font-medium">IRG Salaires :</span>
+                          <span className="font-mono font-bold text-blue-400">{(dec.irgSalaires || 0).toLocaleString('fr-DZ')} DA</span>
+                        </div>
+                        <div className="pt-2.5 mt-2 border-t border-zinc-800/80 flex justify-between items-center bg-zinc-950/40 p-2 rounded-xl">
+                          <span className="text-zinc-300 font-black uppercase text-[10px] tracking-wider">Total à Payer :</span>
+                          <span className="font-mono font-extrabold text-emerald-400 text-sm">{(dec.totalAPayer || 0).toLocaleString('fr-DZ')} DA</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-xs text-zinc-500 font-mono">
-                      {new Date(dec.dateDeclaration).toLocaleDateString()}
+
+                    {/* Card Actions */}
+                    <div className="pt-3 border-t border-zinc-800/60 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-1">
+                        <button
+                          onClick={() => openEditModal(dec)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer border border-zinc-700 active:scale-95"
+                          title="Modifier les montants de cette déclaration"
+                        >
+                          <Edit2 className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Modifier</span>
+                        </button>
+                        <button
+                          onClick={() => loadDeclarationIntoForm(dec)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-zinc-800/70 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer border border-zinc-700/80 active:scale-95"
+                          title="Charger cette période dans le formulaire de calcul pour recalculer"
+                        >
+                          <Calculator className="w-3.5 h-3.5 text-primary" />
+                          <span className="hidden sm:inline">Calculer</span>
+                        </button>
+                      </div>
+
+                      <button
+                        onClick={() => setDeleteConfirmId(dec.id)}
+                        className="p-2 bg-zinc-800/40 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 rounded-xl transition-all cursor-pointer border border-zinc-700/50 hover:border-red-500/30 active:scale-95"
+                        title="Supprimer cette déclaration"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="space-y-2 text-sm text-zinc-300">
-                    <div className="flex justify-between">
-                      <span className="text-zinc-500">Chiffre d'Affaire:</span>
-                      <span className="font-mono font-bold">{dec.chiffreAffaire?.toLocaleString('fr-DZ')} DA</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-zinc-500">TVA à Payer:</span>
-                      <span className="font-mono font-bold text-orange-400">{dec.tvaAPayer?.toLocaleString('fr-DZ')} DA</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-zinc-500">IRG Salaires:</span>
-                      <span className="font-mono font-bold text-blue-400">{dec.irgSalaires?.toLocaleString('fr-DZ')} DA</span>
-                    </div>
-                    <div className="pt-2 mt-2 border-t border-zinc-800 flex justify-between">
-                      <span className="text-zinc-400 font-bold uppercase text-xs">Total:</span>
-                      <span className="font-mono font-black text-primary">{dec.totalAPayer?.toLocaleString('fr-DZ')} DA</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -2021,8 +2316,14 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
             {/* Header */}
             <div className="p-6 pb-4 border-b border-zinc-800/60 flex items-center justify-between bg-zinc-900/50">
               <div className="flex items-center gap-2.5">
-                <AlertTriangle className="w-5 h-5 text-emerald-400 animate-pulse" />
-                <h3 className="text-base font-black text-white">Confirmation de Déclaration</h3>
+                {existingDeclarationForSelectedMonth ? (
+                  <Edit2 className="w-5 h-5 text-amber-400 animate-pulse" />
+                ) : (
+                  <AlertTriangle className="w-5 h-5 text-emerald-400 animate-pulse" />
+                )}
+                <h3 className="text-base font-black text-white">
+                  {existingDeclarationForSelectedMonth ? 'Mise à jour de Déclaration' : 'Confirmation de Déclaration'}
+                </h3>
               </div>
               <button
                 onClick={() => setIsConfirmOpen(false)}
@@ -2035,7 +2336,15 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
             {/* Content */}
             <div className="p-6 space-y-4 text-xs">
               <p className="text-zinc-400 font-medium leading-relaxed">
-                Vous êtes sur le point de valider et de déclarer officiellement le G50 de l'entreprise <span className="text-white font-extrabold">{enterprise.nom}</span> pour la période <span className="text-emerald-400 font-extrabold">{monthLabel}</span>.
+                {existingDeclarationForSelectedMonth ? (
+                  <>
+                    Une déclaration G50 existe déjà pour l'entreprise <span className="text-white font-extrabold">{enterprise.nom}</span> sur la période <span className="text-amber-400 font-extrabold">{monthLabel}</span>. La validation mettra à jour l'historique existant avec les nouvelles valeurs calculées.
+                  </>
+                ) : (
+                  <>
+                    Vous êtes sur le point de valider et de déclarer officiellement le G50 de l'entreprise <span className="text-white font-extrabold">{enterprise.nom}</span> pour la période <span className="text-emerald-400 font-extrabold">{monthLabel}</span>.
+                  </>
+                )}
               </p>
 
               <div className="bg-zinc-950/80 rounded-xl border border-zinc-800/80 p-4 space-y-3 shadow-inner">
@@ -2072,9 +2381,17 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 </div>
               </div>
 
-              <div className="flex gap-2.5 p-3.5 bg-emerald-500/5 rounded-xl border border-emerald-500/10 text-[11px] text-emerald-400/90 leading-relaxed font-medium">
+              <div className={`flex gap-2.5 p-3.5 rounded-xl border text-[11px] leading-relaxed font-medium ${
+                existingDeclarationForSelectedMonth 
+                  ? 'bg-amber-500/10 border-amber-500/20 text-amber-300' 
+                  : 'bg-emerald-500/5 border-emerald-500/10 text-emerald-400/90'
+              }`}>
                 <CheckSquare className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>En confirmant, cette déclaration sera enregistrée définitivement dans l'historique et ne pourra plus être modifiée pour cette période.</span>
+                <span>
+                  {existingDeclarationForSelectedMonth
+                    ? 'Les nouvelles valeurs remplaceront les montants précédemment archivés dans l\'historique.'
+                    : 'Cette déclaration sera archivée dans l\'historique et pourra être modifiée ou consultée à tout moment.'}
+                </span>
               </div>
             </div>
 
@@ -2089,13 +2406,277 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
               <button
                 onClick={executeSaveDeclaration}
                 disabled={isSaving}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs uppercase tracking-wider cursor-pointer shadow-lg shadow-emerald-600/15 transition-all active:scale-95 disabled:opacity-50"
+                className={`inline-flex items-center gap-2 px-5 py-2.5 text-white font-black rounded-xl text-xs uppercase tracking-wider cursor-pointer shadow-lg transition-all active:scale-95 disabled:opacity-50 ${
+                  existingDeclarationForSelectedMonth 
+                    ? 'bg-amber-600 hover:bg-amber-500 shadow-amber-600/15' 
+                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/15'
+                }`}
               >
                 {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                Confirmer la déclaration
+                {existingDeclarationForSelectedMonth ? 'Confirmer la mise à jour' : 'Confirmer la déclaration'}
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Edit Declaration Modal (Direct inline editing of G50 history) */}
+      {editingDeclaration && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="p-6 border-b border-zinc-800 bg-zinc-950/40 flex justify-between items-center">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+                  <Edit2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-white">Éditer la Déclaration G50</h3>
+                  <p className="text-xs text-zinc-400 font-medium">
+                    Période fiscale : <span className="text-amber-400 font-bold font-mono">{editForm.month}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEditingDeclaration(null)}
+                className="text-zinc-400 hover:text-white p-2 rounded-xl hover:bg-zinc-800 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Form Body */}
+            <form onSubmit={handleSaveEdit} className="p-6 overflow-y-auto space-y-5 flex-1 text-xs">
+              {isEditMonthConflict && (
+                <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 flex items-center gap-2 text-xs font-bold">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>Une déclaration G50 existe déjà pour le mois {editForm.month}. Veuillez choisir un autre mois ou modifier directement la déclaration existante.</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1.5">
+                    Période (Mois)
+                  </label>
+                  <input
+                    type="month"
+                    value={editForm.month}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, month: e.target.value }))}
+                    required
+                    className={`w-full bg-zinc-950 border rounded-xl p-2.5 text-zinc-100 font-mono font-bold focus:outline-none ${
+                      isEditMonthConflict ? 'border-red-500 focus:border-red-500 text-red-300' : 'border-zinc-800 focus:border-amber-500'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1.5">
+                    Date Déclaration
+                  </label>
+                  <input
+                    type="date"
+                    value={editForm.dateDeclaration}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, dateDeclaration: e.target.value }))}
+                    required
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 font-mono font-bold focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1.5">
+                    Statut Déclaration
+                  </label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, status: e.target.value as 'DRAFT' | 'FINAL' }))}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 font-bold focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="FINAL">Validé / Déclaré (FINAL)</option>
+                    <option value="DRAFT">Brouillon (DRAFT)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Fiscal Values Grid */}
+              <div className="p-4 bg-zinc-950/60 rounded-2xl border border-zinc-800/80 space-y-4">
+                <div className="flex justify-between items-center pb-2 border-b border-zinc-800/60">
+                  <h4 className="text-[11px] font-black text-zinc-300 uppercase tracking-wider">
+                    Montants Fiscaux Déclarés (DA)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={recalculateEditTotals}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-amber-400 rounded-lg text-[10px] font-bold border border-zinc-700 transition-all cursor-pointer"
+                    title="Calculer automatiquement le Total à partir de la TVA, TAP et IRG"
+                  >
+                    <Calculator className="w-3 h-3" />
+                    Auto-calculer Total
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-400 mb-1">
+                      Chiffre d'Affaires Imposable (HT)
+                    </label>
+                    <input
+                      type="number"
+                      value={editForm.chiffreAffaire}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, chiffreAffaire: parseFloat(e.target.value) || 0 }))}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 font-mono font-bold focus:outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-400 mb-1">
+                      TAP Due (DA)
+                    </label>
+                    <input
+                      type="number"
+                      value={editForm.tap}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, tap: parseFloat(e.target.value) || 0 }))}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 font-mono font-bold focus:outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-400 mb-1">
+                      TVA Collectée (DA)
+                    </label>
+                    <input
+                      type="number"
+                      value={editForm.tvaCollectee}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, tvaCollectee: parseFloat(e.target.value) || 0 }))}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 font-mono font-bold focus:outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-400 mb-1">
+                      TVA Déductible (DA)
+                    </label>
+                    <input
+                      type="number"
+                      value={editForm.tvaDeductible}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, tvaDeductible: parseFloat(e.target.value) || 0 }))}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 font-mono font-bold focus:outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-orange-400 mb-1">
+                      TVA Nette Due à Payer (DA)
+                    </label>
+                    <input
+                      type="number"
+                      value={editForm.tvaAPayer}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, tvaAPayer: parseFloat(e.target.value) || 0 }))}
+                      className="w-full bg-zinc-900 border border-orange-500/30 rounded-xl p-2.5 text-orange-300 font-mono font-bold focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-blue-400 mb-1">
+                      IRG s/Salaires (DA)
+                    </label>
+                    <input
+                      type="number"
+                      value={editForm.irgSalaires}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, irgSalaires: parseFloat(e.target.value) || 0 }))}
+                      className="w-full bg-zinc-900 border border-blue-500/30 rounded-xl p-2.5 text-blue-300 font-mono font-bold focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-zinc-800/60 flex justify-between items-center bg-zinc-900/80 p-3.5 rounded-xl border border-zinc-800">
+                  <div>
+                    <label className="block text-[10px] font-black text-emerald-400 uppercase tracking-wider">
+                      Total Global à Payer (DA)
+                    </label>
+                    <span className="text-[10px] text-zinc-500">Montant total net de la quittance G50</span>
+                  </div>
+                  <input
+                    type="number"
+                    value={editForm.totalAPayer}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, totalAPayer: parseFloat(e.target.value) || 0 }))}
+                    className="bg-zinc-950 border border-emerald-500/40 rounded-xl p-2.5 text-emerald-400 font-mono font-extrabold text-base text-end w-48 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+
+              {/* Modal Actions */}
+              <div className="pt-4 border-t border-zinc-800 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingDeclaration(null)}
+                  className="px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdating || isEditMonthConflict}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-black rounded-xl text-xs uppercase tracking-wider cursor-pointer shadow-lg shadow-amber-600/20 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isUpdating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  Enregistrer les modifications
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmId && (
+        <div className="fixed inset-0 z-[170] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
+            <div className="flex items-center gap-3 text-red-400">
+              <div className="p-2.5 bg-red-500/10 rounded-xl border border-red-500/20">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-white">Supprimer la Déclaration</h3>
+                <p className="text-xs text-zinc-400">Cette action est irréversible.</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Êtes-vous sûr de vouloir supprimer cette déclaration G50 de l'historique ? Vous pourrez toujours en recréer une nouvelle plus tard depuis le formulaire.
+            </p>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                onClick={() => setDeleteConfirmId(null)}
+                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={() => handleDeleteDeclaration(deleteConfirmId)}
+                disabled={isDeleting}
+                className="inline-flex items-center gap-2 px-4.5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                Supprimer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Action Toast Notification */}
+      {toastMessage && (
+        <div className={`fixed bottom-6 right-6 z-[200] px-5 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 text-xs font-bold animate-slide-up ${
+          toastMessage.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200' :
+          toastMessage.type === 'error' ? 'bg-red-950/90 border-red-500/40 text-red-200' :
+          'bg-blue-950/90 border-blue-500/40 text-blue-200'
+        }`}>
+          {toastMessage.type === 'success' && <CheckCircle className="w-4 h-4 text-emerald-400" />}
+          {toastMessage.type === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
+          {toastMessage.type === 'info' && <Info className="w-4 h-4 text-blue-400" />}
+          <span>{toastMessage.text}</span>
         </div>
       )}
     </div>
