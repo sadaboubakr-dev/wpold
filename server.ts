@@ -916,8 +916,10 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
       const fallbackPaths = [
         path.join(process.cwd(), 'database.json'),
         path.join(process.cwd(), 'api', 'database.json'),
-        path.join(__dirname, 'database.json'),
-        path.join(__dirname, '..', 'database.json')
+        ...(typeof __dirname !== 'undefined' ? [
+          path.join(__dirname, 'database.json'),
+          path.join(__dirname, '..', 'database.json')
+        ] : [])
       ];
       for (const p of fallbackPaths) {
         if (fs.existsSync(p)) {
