@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { Facture, FactureItem, Compte } from '../types';
 import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText } from 'lucide-react';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 interface FacturesProps {
   factures: Facture[];
@@ -146,24 +147,18 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
       const response = await fetch('/api/factures/scan', {
         method: 'POST',
         headers: {
+          'Accept': 'application/json',
           ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
         body: formData
       });
 
-      let resData;
-        const contentType = response.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-          resData = await response.json();
-        } else {
-          const text = await response.text();
-          resData = { success: false, error: text || "Une erreur est survenue lors du scannage de la facture." };
-        }
-        if (!response.ok || !resData.success) {
-          throw new Error(resData.error || "Une erreur est survenue lors du scannage de la facture.");
-        }
+      const resData = await parseJsonSafe<any>(response);
+      if (!response.ok || !resData || !resData.success) {
+        throw new Error(resData?.error || "Une erreur est survenue lors du scannage de la facture.");
+      }
 
-        const data = resData.data;
+      const data = resData.data;
 
         // Populate fields with fallback to current state if empty/null
         if (data.numero) setNumero(data.numero);

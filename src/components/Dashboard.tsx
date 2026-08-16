@@ -8,6 +8,7 @@ import { Facture, Ecriture, Compte, EnterpriseInfo, DeclarationG50 } from '../ty
 import { FileText, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, CheckCircle, AlertCircle, FileSpreadsheet, Calendar, Award, Fingerprint, X, Check } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useAuth } from '../contexts/AuthContext';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 interface DashboardProps {
   factures: Facture[];
@@ -26,11 +27,20 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
   useEffect(() => {
     if (!token) return;
     fetch('/api/declarations-g50', {
-      headers: { 'Authorization': `Bearer ${token}` }
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json'
+      }
     })
-      .then(res => res.json())
-      .then(data => setDeclarations(Array.isArray(data) ? data : []))
-      .catch(e => console.error('Failed to fetch declarations', e));
+      .then(async res => {
+        if (res.ok) {
+          const data = await parseJsonSafe<DeclarationG50[]>(res, []);
+          return Array.isArray(data) ? data : [];
+        }
+        return [];
+      })
+      .then(data => setDeclarations(data))
+      .catch(() => setDeclarations([]));
   }, [token]);
 
   // Helper to normalize declaration month into YYYY-MM

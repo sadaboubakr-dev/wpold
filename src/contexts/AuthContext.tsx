@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '../types';
 import { supabase } from '../supabaseClient';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 interface AuthContextType {
   user: User | null;
@@ -41,11 +42,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (savedToken) {
         try {
           const res = await fetch('/api/auth/me', {
-            headers: { Authorization: `Bearer ${savedToken}` }
+            headers: { 
+              Authorization: `Bearer ${savedToken}`,
+              Accept: 'application/json'
+            }
           });
           if (res.ok) {
-            const data = await res.json();
-            if (data.success && data.user) {
+            const data = await parseJsonSafe<any>(res);
+            if (data && data.success && data.user) {
               setUser(data.user);
               setToken(savedToken);
               setIsLoading(false);

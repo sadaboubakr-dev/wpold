@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { parseJsonSafe } from './apiUtils';
 
 export interface StorageFile {
   name: string;
@@ -31,10 +32,12 @@ export async function listBuckets(): Promise<{ data: BucketInfo[] | null; error:
     const { data, error } = await supabase.storage.listBuckets();
     if (error) {
       // Fallback via server API endpoint if direct Supabase client call fails
-      const res = await fetch('/api/storage/buckets');
+      const res = await fetch('/api/storage/buckets', {
+        headers: { Accept: 'application/json' }
+      });
       if (res.ok) {
-        const json = await res.json();
-        return { data: json.buckets || [], error: null };
+        const json = await parseJsonSafe<any>(res);
+        return { data: json?.buckets || [], error: null };
       }
       return { data: null, error };
     }
@@ -118,18 +121,19 @@ export async function uploadFileToSupabase(
 
       const res = await fetch('/api/storage/upload', {
         method: 'POST',
+        headers: { Accept: 'application/json' },
         body: formData,
       });
 
       if (!res.ok) {
-        const errJson = await res.json().catch(() => ({ error: 'Upload failed' }));
-        return { path: null, publicUrl: null, error: errJson.error || 'Server upload failed' };
+        const errJson = await parseJsonSafe<any>(res);
+        return { path: null, publicUrl: null, error: errJson?.error || 'Server upload failed' };
       }
 
-      const resJson = await res.json();
+      const resJson = await parseJsonSafe<any>(res);
       return {
-        path: resJson.path || filePath,
-        publicUrl: resJson.publicUrl || getPublicStorageUrl(bucketName, filePath),
+        path: resJson?.path || filePath,
+        publicUrl: resJson?.publicUrl || getPublicStorageUrl(bucketName, filePath),
         error: null,
       };
     }
@@ -157,10 +161,12 @@ export async function listStorageFiles(
 
     if (error) {
       // Fallback via server API
-      const res = await fetch(`/api/storage/files?bucket=${encodeURIComponent(bucketName)}&path=${encodeURIComponent(folderPath)}`);
+      const res = await fetch(`/api/storage/files?bucket=${encodeURIComponent(bucketName)}&path=${encodeURIComponent(folderPath)}`, {
+        headers: { Accept: 'application/json' }
+      });
       if (res.ok) {
-        const json = await res.json();
-        return { files: json.files || [], error: null };
+        const json = await parseJsonSafe<any>(res);
+        return { files: json?.files || [], error: null };
       }
       return { files: [], error };
     }

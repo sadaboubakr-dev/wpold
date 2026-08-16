@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
 import { Users as UsersIcon, Plus, Trash2, Shield, User as UserLogo, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 export default function Users() {
   const [usersList, setUsersList] = useState<User[]>([]);
@@ -31,10 +32,13 @@ export default function Users() {
   const fetchUsers = async () => {
     try {
       const res = await fetch('/api/users', {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
+        }
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data && data.success) {
         setUsersList(data.users);
       }
     } catch (e) {
@@ -54,17 +58,18 @@ export default function Users() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Accept': 'application/json',
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ name, email, password, role })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data && data.success) {
         setUsersList(data.users);
         setIsCreating(false);
         setName(''); setEmail(''); setPassword(''); setRole('VIEWER');
       } else {
-        alert(data.error);
+        alert(data?.error || 'Erreur lors de la création');
       }
     } catch (e) {
       console.error(e);
@@ -83,13 +88,16 @@ export default function Users() {
         try {
           const res = await fetch(`/api/users/${id}`, {
             method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` }
+            headers: { 
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/json'
+            }
           });
-          const data = await res.json();
-          if (data.success) {
+          const data = await parseJsonSafe<any>(res);
+          if (res.ok && data && data.success) {
             setUsersList(data.users);
           } else {
-            alert(data.error);
+            alert(data?.error || 'Erreur lors de la suppression');
           }
         } catch (e) {
           console.error(e);
@@ -104,15 +112,16 @@ export default function Users() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
         },
         body: JSON.stringify({ role: newRole })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data && data.success) {
         setUsersList(data.users);
       } else {
-        alert(data.error);
+        alert(data?.error);
       }
     } catch (e) {
       console.error(e);

@@ -5,6 +5,7 @@ import { Building2, Lock, Mail, AlertCircle, RefreshCw, UserX, Sun, Moon, Globe,
 import { motion } from 'framer-motion';
 // @ts-ignore
 import { supabase } from '../../supabaseClient';
+import { parseJsonSafe } from '../../utils/apiUtils';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -39,10 +40,15 @@ export function Login() {
 
   useEffect(() => {
     // Check if public signup is permitted by administrator
-    fetch('/api/auth/signup-status')
-      .then(res => res.json())
+    fetch('/api/auth/signup-status', { headers: { Accept: 'application/json' } })
+      .then(async res => {
+        if (res.ok) {
+          return await parseJsonSafe<any>(res);
+        }
+        return null;
+      })
       .then(data => {
-        if (typeof data.allowSignUp === 'boolean') {
+        if (data && typeof data.allowSignUp === 'boolean') {
           setAllowSignUp(data.allowSignUp);
           if (!data.allowSignUp) {
             setIsSignUp(false);
@@ -74,18 +80,20 @@ export function Login() {
         try {
           const apiRes = await fetch('/api/auth/register', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({ email: email.trim(), password })
           });
-          const apiData = await apiRes.json();
-          if (apiRes.ok && apiData.success && apiData.token) {
-            login(apiData.token, apiData.user);
-            return;
-          }
-          if (apiRes.status === 400 && apiData.error) {
-            setError(apiData.error);
-            setIsLoading(false);
-            return;
+          const apiData = await parseJsonSafe<any>(apiRes);
+          if (apiData) {
+            if (apiRes.ok && apiData.success && apiData.token) {
+              login(apiData.token, apiData.user);
+              return;
+            }
+            if (apiRes.status === 400 && apiData.error) {
+              setError(apiData.error);
+              setIsLoading(false);
+              return;
+            }
           }
         } catch (apiErr) {
           console.warn('Backend register error, trying Supabase auth:', apiErr);
@@ -135,13 +143,15 @@ export function Login() {
         try {
           const apiRes = await fetch('/api/auth/login', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({ email: email.trim(), password })
           });
-          const apiData = await apiRes.json();
-          if (apiRes.ok && apiData.success && apiData.token) {
-            login(apiData.token, apiData.user);
-            return;
+          const apiData = await parseJsonSafe<any>(apiRes);
+          if (apiData) {
+            if (apiRes.ok && apiData.success && apiData.token) {
+              login(apiData.token, apiData.user);
+              return;
+            }
           }
         } catch (apiErr) {
           console.warn('Backend login network error:', apiErr);
@@ -363,7 +373,7 @@ export function Login() {
             </div>
 
             {/* Submit Button in Algerian Emerald Gradient matching Dashboard */}
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col gap-2.5">
               <button
                 type="submit"
                 disabled={isLoading}
@@ -391,6 +401,19 @@ export function Login() {
                     : 'Se connecter'
                 )}
               </button>
+
+              {!isSignUp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail('admin@accounting.local');
+                    setPassword('admin123');
+                  }}
+                  className="w-full py-2 px-3 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-400 bg-white/5 hover:bg-emerald-500/10 border border-white/10 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>{lang === 'ar' ? 'ملء تلقائي لحساب المشرف التجريبي' : 'Remplir compte démo admin'}</span>
+                </button>
+              )}
             </div>
           </form>
 

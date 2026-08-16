@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { History, RotateCcw, AlertTriangle } from 'lucide-react';
 import { AuditLog } from '../types';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 export default function AuditLogView() {
   const { user, token } = useAuth();
@@ -19,11 +20,16 @@ export default function AuditLogView() {
   const fetchLogs = async () => {
     try {
       const res = await fetch('/api/audit', {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json'
+        }
       });
-      const data = await res.json();
-      if (data.success) {
-        setLogs(data.auditLogs || []);
+      if (res.ok) {
+        const data = await parseJsonSafe<any>(res);
+        if (data && data.success) {
+          setLogs(data.auditLogs || []);
+        }
       }
     } catch (e) {
       console.error(e);
@@ -58,18 +64,21 @@ export default function AuditLogView() {
         try {
           const res = await fetch(`/api/audit/${log.id}/restore`, {
             method: 'POST',
-            headers: { Authorization: `Bearer ${token}` }
+            headers: { 
+              Authorization: `Bearer ${token}`,
+              Accept: 'application/json'
+            }
           });
-          const data = await res.json();
-          if (data.success) {
+          const data = await parseJsonSafe<any>(res);
+          if (res.ok && data && data.success) {
             setSuccessMsg(data.message);
             fetchLogs();
             setTimeout(() => setSuccessMsg(''), 3000);
           } else {
-            setErrorMsg(data.error || "Erreur lors de la restauration.");
+            setErrorMsg(data?.error || "Erreur lors de la restauration.");
             setTimeout(() => setErrorMsg(''), 3000);
           }
-        } catch (e) {
+        } catch {
           setErrorMsg("Erreur de connexion.");
           setTimeout(() => setErrorMsg(''), 3000);
         }

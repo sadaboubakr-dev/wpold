@@ -10,6 +10,7 @@ import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, A
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 import SupabaseStorageManager from './SupabaseStorageManager';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 interface SettingsProps {
   enterprise: EnterpriseInfo;
@@ -90,12 +91,15 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
     
     // 1. Test Server/Postgres connection
     try {
-      const res = await fetch('/api/debug/db-status');
-      if (!res.ok) {
+      const res = await fetch('/api/debug/db-status', {
+        headers: { Accept: 'application/json' }
+      });
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data) {
+        setDbStatus(data);
+      } else {
         throw new Error(`Erreur serveur : ${res.status}`);
       }
-      const data = await res.json();
-      setDbStatus(data);
     } catch (err: any) {
       setTestError(err.message || 'Impossible de se connecter au serveur de diagnostics.');
     }
@@ -273,18 +277,19 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           const res = await fetch('/api/db/import', {
             method: 'POST',
             headers: {
-              'Authorization': `Bearer ${token}`
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/json'
             },
             body: formData
           });
-          const data = await res.json();
-          if (data.success) {
+          const data = await parseJsonSafe<any>(res);
+          if (res.ok && data && data.success) {
             setSaveSuccess(true);
             setTimeout(() => {
               window.location.reload();
             }, 1500);
           } else {
-            setErrorMsg(data.error || 'Erreur lors de la restauration de la sauvegarde.');
+            setErrorMsg(data?.error || 'Erreur lors de la restauration de la sauvegarde.');
           }
         } catch (err: any) {
           console.error(err);
@@ -305,11 +310,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       // Fetch full DB JSON
       const res = await fetch('/api/db/export', {
         headers: {
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
         }
       });
       if (!res.ok) throw new Error('Impossible de récupérer les données comptables locales.');
-      const dbData = await res.json();
+      const dbData = await parseJsonSafe<any>(res);
+      if (!dbData) throw new Error('Format de réponse invalide.');
       
       // Generate SQL script
       const sql = generateSupabaseSQL(dbData, enterprise);

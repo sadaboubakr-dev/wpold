@@ -224,11 +224,29 @@ const defaultAdmin: User = {
   createdAt: new Date().toISOString()
 };
 
+const adminCompta: User = {
+  id: 'admin_compta',
+  name: 'Admin SCF',
+  email: 'admin@compta-algerie.dz',
+  passwordHash: defaultAdminHash,
+  role: 'ADMIN',
+  createdAt: new Date().toISOString()
+};
+
 const adminSadouHash = bcrypt.hashSync('5943Sad', 10);
 const adminSadou: User = {
   id: '0a8861c1-34df-460d-ba8c-a43140c349d3',
   name: 'Sadou Aboubakr',
   email: 'sadaboubakr@gmail.com',
+  passwordHash: adminSadouHash,
+  role: 'ADMIN',
+  createdAt: new Date().toISOString()
+};
+
+const adminSadou2: User = {
+  id: 'user_sadou_direct',
+  name: 'Sadou Aboubakr',
+  email: 'sadou.aboubakr@gmail.com',
   passwordHash: adminSadouHash,
   role: 'ADMIN',
   createdAt: new Date().toISOString()
@@ -258,7 +276,7 @@ function broadcastDbUpdate(state: MultiCompanyDB) {
 function createDefaultState(): MultiCompanyDB {
   return {
     activeCompanyId: 'default',
-    users: [defaultAdmin, adminSadou],
+    users: [defaultAdmin, adminCompta, adminSadou, adminSadou2],
     companies: {
       'default': {
         id: 'default',
@@ -1389,8 +1407,9 @@ app.post('/api/auth/login', (req: any, res) => {
   const { email, password } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
 
+  const cleanEmail = email.trim().toLowerCase();
   const fullDb = readFullDB();
-  const user = fullDb.users.find(u => u.email === email);
+  const user = fullDb.users.find(u => u.email.toLowerCase() === cleanEmail);
   if (!user) return res.status(401).json({ error: 'Identifiants incorrects.' });
 
   const isMatch = bcrypt.compareSync(password, user.passwordHash);
@@ -1502,8 +1521,17 @@ app.delete('/api/users/:id', authenticateToken, authorizeRole(['ADMIN']), (req: 
 
 // Protect all API routes below this point
 app.use('/api', (req: any, res: any, next: any) => {
-  // Allow download-zip without auth for now (or protect if needed, but it might be accessed via direct link)
-  if (req.path === '/download-zip' || req.path === '/db') return next();
+  // Allow public/unprotected endpoints
+  if (
+    req.path === '/download-zip' ||
+    req.path === '/db' ||
+    req.path === '/db/' ||
+    req.path === '/health' ||
+    req.path === '/debug/db-status' ||
+    req.path.startsWith('/auth/')
+  ) {
+    return next();
+  }
   
   if (req.path === '/db/live') {
     return authenticateTokenQuery(req, res, next);
@@ -1573,23 +1601,66 @@ app.get('/api/db/live', (req: any, res: any) => {
   });
 });
 
-app.get('/api/db', (req: any, res) => {
-  const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId] || Object.values(fullDb.companies)[0];
-  res.json({
-    comptes: active.comptes,
-    enterprise: active.enterprise,
-    factures: active.factures,
-    ecritures: active.ecritures,
-    activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).map(c => ({
-      id: c.id,
-      nom: c.enterprise.nom,
-      nif: c.enterprise.nif,
-      regime: c.enterprise.regime,
-      exercice: c.enterprise.exercice
-    }))
-  });
+app.get(['/api/db', '/api/db/'], (req: any, res) => {
+  try {
+    const fullDb = readFullDB();
+    if (!fullDb || !fullDb.companies) {
+      const def = createDefaultState();
+      return res.json({
+        comptes: def.companies['default']?.comptes || DEFAULT_COMPTES,
+        enterprise: def.companies['default']?.enterprise || DEFAULT_ENTERPRISE,
+        factures: def.companies['default']?.factures || DEFAULT_FACTURES,
+        ecritures: def.companies['default']?.ecritures || DEFAULT_ECRITURES,
+        activeCompanyId: 'default',
+        companiesList: [{
+          id: 'default',
+          nom: DEFAULT_ENTERPRISE.nom,
+          nif: DEFAULT_ENTERPRISE.nif,
+          regime: DEFAULT_ENTERPRISE.regime,
+          exercice: DEFAULT_ENTERPRISE.exercice
+        }]
+      });
+    }
+
+    const activeId = fullDb.activeCompanyId || Object.keys(fullDb.companies)[0] || 'default';
+    const active = fullDb.companies[activeId] || Object.values(fullDb.companies)[0];
+
+    if (!active) {
+      const def = createDefaultState();
+      return res.json({
+        comptes: def.companies['default']?.comptes || DEFAULT_COMPTES,
+        enterprise: def.companies['default']?.enterprise || DEFAULT_ENTERPRISE,
+        factures: def.companies['default']?.factures || DEFAULT_FACTURES,
+        ecritures: def.companies['default']?.ecritures || DEFAULT_ECRITURES,
+        activeCompanyId: 'default',
+        companiesList: [{
+          id: 'default',
+          nom: DEFAULT_ENTERPRISE.nom,
+          nif: DEFAULT_ENTERPRISE.nif,
+          regime: DEFAULT_ENTERPRISE.regime,
+          exercice: DEFAULT_ENTERPRISE.exercice
+        }]
+      });
+    }
+
+    res.json({
+      comptes: active.comptes || [],
+      enterprise: active.enterprise || DEFAULT_ENTERPRISE,
+      factures: active.factures || [],
+      ecritures: active.ecritures || [],
+      activeCompanyId: activeId,
+      companiesList: Object.values(fullDb.companies || {}).map(c => ({
+        id: c.id,
+        nom: c.enterprise?.nom || 'Entreprise',
+        nif: c.enterprise?.nif || '',
+        regime: c.enterprise?.regime || 'REEL',
+        exercice: c.enterprise?.exercice || '2026'
+      }))
+    });
+  } catch (err: any) {
+    console.error('Error serving /api/db:', err);
+    res.status(500).json({ error: 'Erreur lors de la lecture de la base de données' });
+  }
 });
 
 app.get('/api/db/export', (req: any, res) => {

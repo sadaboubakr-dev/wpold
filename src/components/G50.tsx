@@ -5,6 +5,7 @@ import { Save, List, History, FileText, Percent, Info, AlertTriangle, Printer, C
 import { jsPDF } from 'jspdf';
 import G50Instructions from './G50Instructions';
 import { useAuth } from '../contexts/AuthContext';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 interface G50Props {
   factures: Facture[];
@@ -156,17 +157,20 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
   useEffect(() => {
     if (!token) return;
     fetch('/api/declarations-g50', {
-      headers: { 'Authorization': `Bearer ${token}` }
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json'
+      }
     })
-      .then(r => r.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          setDeclarations(cleanAndDedupDeclarations(data));
-        } else {
-          setDeclarations([]);
+      .then(async r => {
+        if (r.ok) {
+          const data = await parseJsonSafe<DeclarationG50[]>(r, []);
+          return Array.isArray(data) ? cleanAndDedupDeclarations(data) : [];
         }
+        return [];
       })
-      .catch(e => console.error('Failed to fetch declarations', e));
+      .then(data => setDeclarations(data))
+      .catch(() => setDeclarations([]));
   }, [token]);
 
   
@@ -605,19 +609,20 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           method: 'PUT',
           headers: { 
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/json'
           },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        if (data.success && data.declaration) {
+        const data = await parseJsonSafe<any>(res);
+        if (res.ok && data && data.success && data.declaration) {
           setDeclarations(prev => cleanAndDedupDeclarations(
             (Array.isArray(prev) ? prev : []).map(d => (d.id === existingDeclarationForSelectedMonth.id || d.month === payload.month ? data.declaration : d))
           ));
           showToast(`Déclaration G50 pour ${monthLabel} mise à jour avec succès !`, 'success');
           setSubTab('history');
         } else {
-          showToast(data.error || 'Erreur lors de la mise à jour.', 'error');
+          showToast(data?.error || 'Erreur lors de la mise à jour.', 'error');
         }
       } else {
         // Create new declaration
@@ -625,17 +630,18 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/json'
           },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        if (data.success && data.declaration) {
+        const data = await parseJsonSafe<any>(res);
+        if (res.ok && data && data.success && data.declaration) {
           setDeclarations(prev => cleanAndDedupDeclarations([data.declaration, ...(Array.isArray(prev) ? prev : [])]));
           showToast(data.message || `G50 pour ${monthLabel} déclaré avec succès !`, 'success');
           setSubTab('history');
         } else {
-          showToast(data.error || 'Erreur lors de la déclaration.', 'error');
+          showToast(data?.error || 'Erreur lors de la déclaration.', 'error');
         }
       }
     } catch (e) {
@@ -687,22 +693,23 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
         },
         body: JSON.stringify({
           ...editForm,
           dateDeclaration: new Date(editForm.dateDeclaration).toISOString()
         })
       });
-      const data = await res.json();
-      if (data.success && data.declaration) {
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data && data.success && data.declaration) {
         setDeclarations(prev => cleanAndDedupDeclarations(
           (Array.isArray(prev) ? prev : []).map(d => (d.id === editingDeclaration.id ? data.declaration : d))
         ));
         setEditingDeclaration(null);
         showToast('Déclaration G50 modifiée avec succès !', 'success');
       } else {
-        alert(data.error || 'Erreur lors de la modification de la déclaration');
+        alert(data?.error || 'Erreur lors de la modification de la déclaration');
       }
     } catch (err) {
       console.error(err);
@@ -738,16 +745,17 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
       const res = await fetch(`/api/declarations-g50/${id}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
         }
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data && data.success) {
         setDeclarations(prev => prev.filter(d => d.id !== id && String(d.id) !== String(id)));
         setDeleteConfirmId(null);
         showToast('Déclaration G50 supprimée de l\'historique', 'success');
       } else {
-        alert(data.error || 'Erreur lors de la suppression');
+        alert(data?.error || 'Erreur lors de la suppression');
       }
     } catch (err) {
       console.error(err);

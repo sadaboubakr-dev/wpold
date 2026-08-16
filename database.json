@@ -10,9 +10,25 @@
       "createdAt": "2026-07-17T07:49:33.180Z"
     },
     {
+      "id": "admin_compta",
+      "name": "Admin SCF",
+      "email": "admin@compta-algerie.dz",
+      "passwordHash": "$2b$10$t.37X6NhiWaZCzsuzf7qm.1s2s9k4Vfyg9LWsZs5rCm6jS1ZQ4M1G",
+      "role": "ADMIN",
+      "createdAt": "2026-07-17T07:49:33.180Z"
+    },
+    {
       "id": "0a8861c1-34df-460d-ba8c-a43140c349d3",
       "name": "Sadou Aboubakr",
       "email": "sadaboubakr@gmail.com",
+      "passwordHash": "$2b$10$Mm/nbXGA9QSe2sjmo.P.Me0owlqgN7FnXBToDGBfh6O9s2zEjACHW",
+      "role": "ADMIN",
+      "createdAt": "2026-08-07T13:21:31.756Z"
+    },
+    {
+      "id": "user_sadou_direct",
+      "name": "Sadou Aboubakr",
+      "email": "sadou.aboubakr@gmail.com",
       "passwordHash": "$2b$10$Mm/nbXGA9QSe2sjmo.P.Me0owlqgN7FnXBToDGBfh6O9s2zEjACHW",
       "role": "ADMIN",
       "createdAt": "2026-08-07T13:21:31.756Z"

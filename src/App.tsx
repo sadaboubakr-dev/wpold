@@ -23,6 +23,7 @@ import { Building2 } from 'lucide-react';
 import { useI18n } from './i18n';
 import { useAuth } from './contexts/AuthContext';
 import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './defaultData';
+import { parseJsonSafe } from './utils/apiUtils';
 
 // Emotion / RTL Imports
 import { CacheProvider } from '@emotion/react';
@@ -430,6 +431,52 @@ const handleDemoRequest = async (urlStr: string, init?: RequestInit): Promise<Re
 export default function App() {
   const { token, logout, user } = useAuth();
 
+  const getFallbackDatabaseState = (): DatabaseState => {
+    try {
+      const cached = localStorage.getItem('accounting_last_cached_db');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.comptes && parsed.enterprise) {
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const demoDb = getDemoDB();
+      const active = demoDb.companies[demoDb.activeCompanyId] || Object.values(demoDb.companies)[0];
+      return {
+        comptes: active?.comptes || DEFAULT_COMPTES,
+        enterprise: active?.enterprise || DEFAULT_ENTERPRISE,
+        factures: active?.factures || DEFAULT_FACTURES,
+        ecritures: active?.ecritures || DEFAULT_ECRITURES,
+        activeCompanyId: demoDb.activeCompanyId || 'default',
+        companiesList: Object.values(demoDb.companies || {}).map(c => ({
+          id: c.id,
+          nom: c.enterprise?.nom || 'Entreprise',
+          nif: c.enterprise?.nif || '',
+          regime: c.enterprise?.regime || 'REEL',
+          exercice: c.enterprise?.exercice || '2026'
+        }))
+      };
+    } catch (_) {
+      return {
+        comptes: DEFAULT_COMPTES,
+        enterprise: DEFAULT_ENTERPRISE,
+        factures: DEFAULT_FACTURES,
+        ecritures: DEFAULT_ECRITURES,
+        activeCompanyId: 'default',
+        companiesList: [{
+          id: 'default',
+          nom: DEFAULT_ENTERPRISE.nom,
+          nif: DEFAULT_ENTERPRISE.nif,
+          regime: DEFAULT_ENTERPRISE.regime,
+          exercice: DEFAULT_ENTERPRISE.exercice
+        }]
+      };
+    }
+  };
+
   const fetchWithAuth = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const urlStr = typeof input === 'string' ? input : (input as any).url || '';
     if (token === 'demo-token-12345') {
@@ -437,24 +484,37 @@ export default function App() {
     }
 
     const headers = new Headers(init?.headers);
+    if (!headers.has('Accept')) {
+      headers.set('Accept', 'application/json');
+    }
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
-    const response = await fetch(input, { ...init, headers });
-    if (response.status === 401 || response.status === 403) {
-      const cloned = response.clone();
-      try {
-        const contentType = cloned.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-          const data = await cloned.json();
-          if (data.error) alert(data.error);
+
+    try {
+      const response = await fetch(input, { ...init, headers });
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+
+      // Intercept HTML fallback/error pages for API requests to prevent JSON parse errors
+      if (urlStr.includes('/api/')) {
+        if (contentType.includes('text/html') || (!contentType.includes('application/json') && !response.ok)) {
+          return new Response(JSON.stringify({ error: 'Service initializing' }), {
+            status: response.status === 200 ? 503 : response.status,
+            headers: { 'Content-Type': 'application/json' }
+          });
         }
-      } catch (e) {}
+      }
+
       if (response.status === 401) {
         logout();
       }
+      return response;
+    } catch {
+      return new Response(JSON.stringify({ error: 'Offline fallback active' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
-    return response;
   };
 
   const { t, lang, setLang } = useI18n();
@@ -547,74 +607,76 @@ export default function App() {
     try {
       const response = await fetchWithAuth('/api/db');
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        
-        const newDbStr = JSON.stringify({
-          factures: data.factures,
-          ecritures: data.ecritures,
-          comptes: data.comptes,
-          enterprise: data.enterprise,
-          activeCompanyId: data.activeCompanyId
-        });
+        const data = await parseJsonSafe<DatabaseState>(response);
+        if (data && data.comptes && data.enterprise) {
+          const newDbStr = JSON.stringify({
+            factures: data.factures,
+            ecritures: data.ecritures,
+            comptes: data.comptes,
+            enterprise: data.enterprise,
+            activeCompanyId: data.activeCompanyId
+          });
 
-        if (dbStringCache.current !== newDbStr) {
-          dbStringCache.current = newDbStr;
-          setDb(data);
+          if (dbStringCache.current !== newDbStr) {
+            dbStringCache.current = newDbStr;
+            setDb(data);
+          }
+          localStorage.setItem('accounting_last_cached_db', JSON.stringify(data));
+          setSyncStatus('synced');
+          const now = new Date();
+          setLastSyncedAt(now.toLocaleTimeString(lang === 'ar' ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          return;
         }
-        setSyncStatus('synced');
-        const now = new Date();
-        setLastSyncedAt(now.toLocaleTimeString(lang === 'ar' ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-      } else {
-        if (!silent) setSyncStatus('error');
       }
-    } catch (err) {
-      console.error('Database synchronization failed', err);
+      if (!silent) setSyncStatus('error');
+    } catch {
       if (!silent) setSyncStatus('error');
     }
   };
 
-  // Fetch full DB state from API with retry mechanism
+  // Fetch full DB state from API with retry mechanism and graceful offline fallback
   const fetchDB = async (attemptsLeft = 3, delay = 1500) => {
     setIsLoading(true);
     setError(null);
     try {
       const response = await fetchWithAuth('/api/db');
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        const newDbStr = JSON.stringify({
-          factures: data.factures,
-          ecritures: data.ecritures,
-          comptes: data.comptes,
-          enterprise: data.enterprise,
-          activeCompanyId: data.activeCompanyId
-        });
-        dbStringCache.current = newDbStr;
-        setDb(data);
-        setSyncStatus('synced');
-        const now = new Date();
-        setLastSyncedAt(now.toLocaleTimeString(lang === 'ar' ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-      } else {
-        if (attemptsLeft > 1) {
-          console.warn(`Fetch DB failed. Retrying in ${delay}ms... (${attemptsLeft - 1} attempts left)`);
-          await new Promise(resolve => setTimeout(resolve, delay));
-          return fetchDB(attemptsLeft - 1, delay * 1.5);
+        const data = await parseJsonSafe<DatabaseState>(response);
+        if (data && data.comptes && data.enterprise) {
+          const newDbStr = JSON.stringify({
+            factures: data.factures,
+            ecritures: data.ecritures,
+            comptes: data.comptes,
+            enterprise: data.enterprise,
+            activeCompanyId: data.activeCompanyId
+          });
+          dbStringCache.current = newDbStr;
+          setDb(data);
+          localStorage.setItem('accounting_last_cached_db', JSON.stringify(data));
+          setSyncStatus('synced');
+          const now = new Date();
+          setLastSyncedAt(now.toLocaleTimeString(lang === 'ar' ? 'ar-DZ' : 'fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          setIsLoading(false);
+          return;
         }
-        setError('Impossible de récupérer la base de données comptable auprès du serveur.');
-        console.error('Failed to fetch accounting database');
-        setSyncStatus('error');
       }
-    } catch (err: any) {
+
       if (attemptsLeft > 1) {
-        console.warn(`Network error fetching DB. Retrying in ${delay}ms... (${attemptsLeft - 1} attempts left)`, err);
         await new Promise(resolve => setTimeout(resolve, delay));
         return fetchDB(attemptsLeft - 1, delay * 1.5);
       }
-      setError('Erreur de connexion réseau lors du chargement de la base de données.');
-      console.error('Network error fetching database (cached proxy HTML)', err);
+
+      // Recover gracefully with cached/default database state
+      const fallback = getFallbackDatabaseState();
+      setDb(fallback);
+      setSyncStatus('error');
+    } catch {
+      if (attemptsLeft > 1) {
+        await new Promise(resolve => setTimeout(resolve, delay));
+        return fetchDB(attemptsLeft - 1, delay * 1.5);
+      }
+      const fallback = getFallbackDatabaseState();
+      setDb(fallback);
       setSyncStatus('error');
     } finally {
       setIsLoading(false);
@@ -644,8 +706,8 @@ export default function App() {
               syncDB(true);
             }
           }
-        } catch (e) {
-          console.error("SSE parse error", e);
+        } catch {
+          // Ignore SSE parse errors safely
         }
       };
 
@@ -673,16 +735,14 @@ export default function App() {
         body: JSON.stringify(compte)
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.comptes) {
           setDb({ ...db, comptes: data.comptes });
         }
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleAddOrUpdateCompte error:', err);
     }
     return false;
   };
@@ -693,16 +753,14 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.comptes) {
           setDb({ ...db, comptes: data.comptes });
         }
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleDeleteCompte error:', err);
     }
     return false;
   };
@@ -716,10 +774,8 @@ export default function App() {
         body: JSON.stringify(facture)
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.factures) {
           setDb({
             ...db,
             factures: data.factures,
@@ -729,7 +785,7 @@ export default function App() {
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleAddOrUpdateFacture error:', err);
     }
     return false;
   };
@@ -740,16 +796,14 @@ export default function App() {
         method: 'POST'
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.factures) {
           setDb({ ...db, factures: data.factures, ecritures: data.ecritures });
         }
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleComptabiliserFacture error:', err);
     }
     return false;
   };
@@ -760,16 +814,14 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.factures) {
           setDb({ ...db, factures: data.factures, ecritures: data.ecritures });
         }
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleDeleteFacture error:', err);
     }
     return false;
   };
@@ -783,16 +835,14 @@ export default function App() {
         body: JSON.stringify(ecriture)
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.ecritures) {
           setDb({ ...db, ecritures: data.ecritures });
         }
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleAddOrUpdateEcriture error:', err);
     }
     return false;
   };
@@ -803,16 +853,14 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.ecritures) {
           setDb({ ...db, ecritures: data.ecritures, factures: data.factures });
         }
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleDeleteEcriture error:', err);
     }
     return false;
   };
@@ -826,16 +874,14 @@ export default function App() {
         body: JSON.stringify(info)
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        if (db) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.enterprise) {
           setDb({ ...db, enterprise: data.enterprise });
         }
         return true;
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleUpdateEnterprise error:', err);
     }
     return false;
   };
@@ -845,14 +891,14 @@ export default function App() {
     try {
       const response = await fetchWithAuth('/api/reset', { method: 'POST' });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        setDb(data);
-        return true;
+        const data = await parseJsonSafe<DatabaseState>(response);
+        if (data) {
+          setDb(data);
+          return true;
+        }
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleResetDB error:', err);
     }
     return false;
   };
@@ -866,14 +912,14 @@ export default function App() {
         body: JSON.stringify({ id })
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        setDb(data);
-        return true;
+        const data = await parseJsonSafe<DatabaseState>(response);
+        if (data) {
+          setDb(data);
+          return true;
+        }
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleSelectCompany error:', err);
     }
     return false;
   };
@@ -886,12 +932,14 @@ export default function App() {
         body: JSON.stringify(data)
       });
       if (response.ok) {
-        const resData = await response.json();
-        setDb(resData);
-        return true;
+        const resData = await parseJsonSafe<DatabaseState>(response);
+        if (resData) {
+          setDb(resData);
+          return true;
+        }
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleCreateCompany error:', err);
     }
     return false;
   };
@@ -903,16 +951,16 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
-      const resData = await response.json();
-      if (response.ok) {
+      const resData = await parseJsonSafe<any>(response);
+      if (response.ok && resData) {
         setDb(resData);
         return { success: true };
       } else {
-        return { success: false, error: resData.error || "Une erreur est survenue." };
+        return { success: false, error: resData?.error || "Une erreur est survenue." };
       }
     } catch (err: any) {
-      console.error(err);
-      return { success: false, error: err.message || "Erreur de connexion." };
+      console.warn('handleCreateNewExercice error:', err);
+      return { success: false, error: err?.message || "Erreur de connexion." };
     }
   };
 
@@ -922,14 +970,14 @@ export default function App() {
         method: 'DELETE'
       });
       if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) throw new Error('Invalid content type, expected JSON');
-        const data = await response.json();
-        setDb(data);
-        return true;
+        const data = await parseJsonSafe<DatabaseState>(response);
+        if (data) {
+          setDb(data);
+          return true;
+        }
       }
     } catch (err) {
-      console.error(err);
+      console.warn('handleDeleteCompany error:', err);
     }
     return false;
   };

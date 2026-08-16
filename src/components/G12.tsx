@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { Facture, EnterpriseInfo, DeclarationG12 } from '../types';
 import { Percent, Printer, Info, CheckCircle, FileText, RefreshCw, Save, History, List } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 interface G12Props {
   factures: Facture[];
@@ -31,14 +32,21 @@ export default function G12({ factures, enterprise }: G12Props) {
   useEffect(() => {
     if (!token) return;
     fetch('/api/declarations-g12', {
-      headers: { 'Authorization': `Bearer ${token}` }
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json'
+      }
     })
-      .then(r => r.json())
-      .then(data => setDeclarations(Array.isArray(data) ? data : []))
-      .catch(e => console.error('Failed to fetch declarations', e));
+      .then(async r => {
+        if (r.ok) {
+          const data = await parseJsonSafe<DeclarationG12[]>(r, []);
+          return Array.isArray(data) ? data : [];
+        }
+        return [];
+      })
+      .then(data => setDeclarations(data))
+      .catch(() => setDeclarations([]));
   }, [token]);
-
-
 
   const handleSaveDeclaration = async () => {
     if (!window.confirm('Voulez-vous enregistrer cette déclaration G12 ?')) return;
@@ -57,19 +65,20 @@ export default function G12({ factures, enterprise }: G12Props) {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
         },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success && data.declaration) {
-        setDeclarations(prev => Array.isArray(prev) ? [...prev, data.declaration] : [data.declaration]);
-        alert('Déclaration enregistrée avec succès !');
-        setSubTab('history');
+      if (res.ok) {
+        const data = await parseJsonSafe<any>(res);
+        if (data && data.success && data.declaration) {
+          setDeclarations(prev => Array.isArray(prev) ? [...prev, data.declaration] : [data.declaration]);
+          setSubTab('history');
+        }
       }
     } catch (e) {
       console.error(e);
-      alert('Erreur lors de l\'enregistrement.');
     } finally {
       setIsSaving(false);
     }
