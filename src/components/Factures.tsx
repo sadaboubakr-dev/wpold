@@ -93,55 +93,60 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
   };
 
   const handleFileScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const isImage = file.type.startsWith('image/');
-    const isPdf = file.type === 'application/pdf';
-    if (!isImage && !isPdf) {
-      setScanError("Veuillez sélectionner un fichier image valide (JPEG, PNG) ou un document PDF.");
-      return;
-    }
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
     setIsScanning(true);
     setScanError('');
     setScanSuccess('');
 
     try {
-      let fileToSend: File | Blob = file;
-
-      if (isImage) {
-        // Compress image using Canvas
-        const bitmap = await createImageBitmap(file);
-        const canvas = document.createElement('canvas');
-        let width = bitmap.width;
-        let height = bitmap.height;
-        const maxDim = 1200;
-
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(bitmap, 0, 0, width, height);
-          const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
-          if (blob) {
-            fileToSend = blob;
-          }
-        }
-      }
-
       const formData = new FormData();
-      formData.append('file', fileToSend, file.name);
+      
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const isImage = file.type.startsWith('image/');
+        const isPdf = file.type === 'application/pdf';
+
+        if (!isImage && !isPdf) {
+          setScanError(`Le fichier ${file.name} n'est ni une image ni un PDF valide.`);
+          setIsScanning(false);
+          return;
+        }
+
+        let fileToSend: File | Blob = file;
+
+        if (isImage) {
+          // Compress image using Canvas
+          const bitmap = await createImageBitmap(file);
+          const canvas = document.createElement('canvas');
+          let width = bitmap.width;
+          let height = bitmap.height;
+          const maxDim = 1200;
+
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(bitmap, 0, 0, width, height);
+            const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+            if (blob) {
+              fileToSend = blob;
+            }
+          }
+        }
+        formData.append('files', fileToSend, file.name);
+      }
 
       const token = localStorage.getItem('token');
       const response = await fetch('/api/factures/scan', {
@@ -545,6 +550,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                     id="ai-scan-file-input"
                     type="file"
                     accept="image/*,application/pdf"
+                    multiple
                     onChange={handleFileScan}
                     disabled={isScanning}
                     className="absolute inset-0 opacity-0 cursor-pointer z-10"
@@ -554,7 +560,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                       <Upload className="w-5 h-5 group-hover:scale-110 transition-transform duration-300" />
                     </div>
                     <div className="text-xs font-bold text-zinc-200 group-hover:text-white transition-colors">
-                      Glissez-déposez ou cliquez pour importer
+                      Glissez-déposez ou cliquez pour importer (plusieurs images possibles)
                     </div>
                     <p className="text-[10px] text-zinc-500">PNG, JPG, PDF jusqu'à 10 Mo</p>
                     <div className="pt-2">

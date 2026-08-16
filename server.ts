@@ -1528,6 +1528,8 @@ app.use('/api', (req: any, res: any, next: any) => {
     req.path === '/db/' ||
     req.path === '/health' ||
     req.path === '/debug/db-status' ||
+    req.path === '/cache/clear' ||
+    req.path === '/clear-cache' ||
     req.path.startsWith('/auth/')
   ) {
     return next();
@@ -1660,6 +1662,25 @@ app.get(['/api/db', '/api/db/'], (req: any, res) => {
   } catch (err: any) {
     console.error('Error serving /api/db:', err);
     res.status(500).json({ error: 'Erreur lors de la lecture de la base de données' });
+  }
+});
+
+// Clear Cache & Reload Database from persistent storage
+app.all(['/api/cache/clear', '/api/clear-cache'], async (req: any, res) => {
+  try {
+    console.log('Clearing server cache and reloading state from persistent storage...');
+    cachedDb = null;
+    const freshDb = await initializeDBFromJson();
+    cachedDb = freshDb;
+    broadcastDbUpdate(freshDb);
+    res.json({
+      success: true,
+      message: 'Cache du serveur vidé et données rechargées avec succès.',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error: any) {
+    console.error('Error while clearing server cache:', error);
+    res.status(500).json({ success: false, error: 'Erreur lors du vidage du cache serveur: ' + error.message });
   }
 });
 
@@ -2600,7 +2621,7 @@ app.delete('/api/declarations-g50/:id', (req: any, res) => {
 
 // AI Invoice Scan with Gemini
 
-app.post('/api/factures/scan', upload.single('file'), async (req: any, res) => {
+app.post('/api/factures/scan', upload.array('files', 10), async (req: any, res) => {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -2609,11 +2630,17 @@ app.post('/api/factures/scan', upload.single('file'), async (req: any, res) => {
       });
     }
 
-    if (!req.file) {
-      return res.status(400).json({ error: "Le fichier de la facture (image ou PDF) est requis." });
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: "Le(s) fichier(s) de la facture (image ou PDF) sont requis." });
     }
-    const base64 = req.file.buffer.toString('base64');
-    const mimeType = req.file.mimetype;
+
+    // Prepare contents array for Gemini
+    const fileContents = req.files.map((file: any) => ({
+      inlineData: {
+        mimeType: file.mimetype,
+        data: file.buffer.toString('base64')
+      }
+    }));
 
     // Lazy initialization of the GoogleGenAI SDK with appropriate User-Agent headers
     const { GoogleGenAI, Type } = await import('@google/genai');
@@ -2637,12 +2664,7 @@ app.post('/api/factures/scan', upload.single('file'), async (req: any, res) => {
         response = await ai.models.generateContent({
           model: model,
           contents: [
-            {
-              inlineData: {
-                mimeType: mimeType,
-                data: base64
-              }
-            },
+            ...fileContents,
             "Analyse cette facture d'achat ou de vente sous les réglementations fiscales algériennes (Système Comptable Financier - SCF). Extrais les informations requises de manière très précise. Si des taxes de type timbre fiscal ou TAP sont présentes, ne les inclus pas dans les articles, mais assure-toi que les taux de TVA (0, 9 ou 19) sont correctement extraits pour chaque article."
           ],
           config: {

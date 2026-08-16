@@ -11,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 import SupabaseStorageManager from './SupabaseStorageManager';
 import { parseJsonSafe } from '../utils/apiUtils';
+import { clearAppCache } from '../utils/cacheUtils';
 
 interface SettingsProps {
   enterprise: EnterpriseInfo;
@@ -208,19 +209,15 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
     setConfirmState({
       isOpen: true,
       title: 'Vider le cache',
-      message: 'Êtes-vous sûr de vouloir vider le cache de l\'application ? Cela peut résoudre certains problèmes d\'affichage, mais rechargera la page.',
+      message: 'Êtes-vous sûr de vouloir vider le cache de l\'application et du serveur ? Cela va réinitialiser les données en cache et actualiser la page.',
       onConfirm: async () => {
         setConfirmState(prev => ({ ...prev, isOpen: false }));
         try {
-          if ('caches' in window) {
-            const cacheNames = await caches.keys();
-            for (const name of cacheNames) {
-              await caches.delete(name);
-            }
-          }
-          localStorage.clear();
-          sessionStorage.clear();
-          window.location.reload();
+          await clearAppCache(true);
+          setSaveSuccess(true);
+          setTimeout(() => {
+            window.location.reload();
+          }, 800);
         } catch (e) {
           console.error(e);
           window.location.reload();
