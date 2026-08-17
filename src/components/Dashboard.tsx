@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { Facture, Ecriture, Compte, EnterpriseInfo, DeclarationG50 } from '../types';
-import { FileText, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, CheckCircle, AlertCircle, FileSpreadsheet, Calendar, Award, Fingerprint, X, Check } from 'lucide-react';
+import { FileText, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, ArrowRight, CheckCircle, AlertCircle, FileSpreadsheet, Calendar, Award, Fingerprint, X, Check, Building2, Hash, Receipt, ChevronDown, Filter } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useAuth } from '../contexts/AuthContext';
 import { parseJsonSafe } from '../utils/apiUtils';
@@ -23,9 +23,23 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
   const { token } = useAuth();
   const [declarations, setDeclarations] = useState<DeclarationG50[]>([]);
   const [isAlertDismissed, setIsAlertDismissed] = useState(false);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>('ALL'); // 'ALL' or specific year 'YYYY' or month 'YYYY-MM'
 
   useEffect(() => {
     if (!token) return;
+    if (token === 'demo-token-12345') {
+      try {
+        const raw = localStorage.getItem('accounting_demo_db');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const active = parsed.companies?.[parsed.activeCompanyId] || Object.values(parsed.companies || {})[0];
+          if (active?.declarationsG50 && Array.isArray(active.declarationsG50)) {
+            setDeclarations(active.declarationsG50);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
     fetch('/api/declarations-g50', {
       headers: { 
         'Authorization': `Bearer ${token}`,
@@ -85,51 +99,20 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
     return Array.from(set).sort().reverse();
   }, [factures, ecritures]);
 
-  // Calculations
-  const getAccountBalance = (num: string): number => {
-    let debits = 0;
-    let credits = 0;
-    ecritures.forEach(e => {
-      e.lignes.forEach(l => {
-        if (l.compteNumero === num) {
-          debits += l.debit;
-          credits += l.credit;
-        }
-      });
+  // Available unique years from activity
+  const availableYears = useMemo(() => {
+    const yearsSet = new Set<string>();
+    if (enterprise.exercice) {
+      yearsSet.add(String(enterprise.exercice));
+    }
+    activityMonths.forEach(m => {
+      const y = m.substring(0, 4);
+      if (y) yearsSet.add(y);
     });
-    return debits - credits;
-  };
+    return Array.from(yearsSet).sort().reverse();
+  }, [activityMonths, enterprise.exercice]);
 
-  const getPrefixBalance = (prefix: string): number => {
-    let debits = 0;
-    let credits = 0;
-    ecritures.forEach(e => {
-      e.lignes.forEach(l => {
-        if (l.compteNumero.startsWith(prefix)) {
-          debits += l.debit;
-          credits += l.credit;
-        }
-      });
-    });
-    return debits - credits;
-  };
-
-  // KPI Calculations
-  const totalSalesHT = -getPrefixBalance('70'); // Credit balance normal
-  const totalPurchasesHT = getPrefixBalance('60'); // Debit balance normal
-  const rawResult = totalSalesHT - totalPurchasesHT;
-
-  const bankCCPBalance = getAccountBalance('512') + getAccountBalance('515');
-  const cashBalance = getAccountBalance('53');
-  const totalTreasury = bankCCPBalance + cashBalance;
-
-  // Pending actions
-  const draftInvoices = factures.filter(f => !f.isAccounted);
-
-  // G50 Deadline Alert (Deadline is 20th of each month in Algeria)
-  const today = new Date();
-  const currentDay = today.getDate();
-  const daysUntilDeadline = 20 - currentDay;
+  const currentYearStr = String(new Date().getFullYear());
 
   // Target period (previous month YYYY-MM)
   const getPreviousMonthString = (): string => {
@@ -150,17 +133,100 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
   const prevMonthStr = getPreviousMonthString();
   const currMonthStr = getCurrentMonthString();
 
-  // Check if G50 is already declared for the target month or the most recent activity month
-  const isTargetPeriodDeclared = 
-    declaredMonthsSet.has(prevMonthStr) || 
-    declaredMonthsSet.has(currMonthStr) ||
-    (activityMonths.length > 0 && activityMonths.every(m => declaredMonthsSet.has(m))) ||
-    (activityMonths.length > 0 && declaredMonthsSet.has(activityMonths[0]));
+  // Find undeclared activity periods strictly for the CURRENT YEAR
+  const currentYearActivityMonths = useMemo(() => {
+    return activityMonths.filter(m => m.startsWith(currentYearStr));
+  }, [activityMonths, currentYearStr]);
 
-  // Notification is completely hidden when G50 is declared, or if dismissed, or if not in REEL regime
-  const showG50Alert = enterprise.regime === 'REEL' && !isTargetPeriodDeclared && !isAlertDismissed && (
-    (daysUntilDeadline >= 0 && daysUntilDeadline <= 7) || (daysUntilDeadline < 0 && !isTargetPeriodDeclared)
+  const undeclaredCurrentYearMonths = useMemo(() => {
+    return currentYearActivityMonths.filter(m => !declaredMonthsSet.has(m));
+  }, [currentYearActivityMonths, declaredMonthsSet]);
+
+  // Latest undeclared target period for current year
+  const targetPeriodToDeclare = undeclaredCurrentYearMonths[0] || (
+    prevMonthStr.startsWith(currentYearStr) && !declaredMonthsSet.has(prevMonthStr)
+      ? prevMonthStr
+      : (currMonthStr.startsWith(currentYearStr) && !declaredMonthsSet.has(currMonthStr) ? currMonthStr : null)
   );
+
+  // Check if all relevant periods for the current year are declared
+  const isG50FullyDeclared = currentYearActivityMonths.length > 0
+    ? undeclaredCurrentYearMonths.length === 0
+    : (prevMonthStr.startsWith(currentYearStr) ? declaredMonthsSet.has(prevMonthStr) : true);
+
+  // G50 Deadline Alert (Deadline is 20th of each month in Algeria)
+  const today = new Date();
+  const currentDay = today.getDate();
+  const daysUntilDeadline = 20 - currentDay;
+
+  // Notification rule:
+  // Show notification ONLY for the current year when there are undeclared months in current year
+  const showG50Alert = enterprise.regime === 'REEL' && !isG50FullyDeclared && !isAlertDismissed && !!targetPeriodToDeclare && targetPeriodToDeclare.startsWith(currentYearStr);
+
+  // Filtered ecritures and factures according to selected period
+  const filteredEcritures = useMemo(() => {
+    if (selectedPeriod === 'ALL') return ecritures;
+    return ecritures.filter(e => {
+      if (!e.date) return false;
+      if (selectedPeriod.length === 4) { // Year format YYYY
+        return e.date.startsWith(selectedPeriod);
+      }
+      // Month format YYYY-MM
+      return e.date.startsWith(selectedPeriod);
+    });
+  }, [ecritures, selectedPeriod]);
+
+  const filteredFactures = useMemo(() => {
+    if (selectedPeriod === 'ALL') return factures;
+    return factures.filter(f => {
+      if (!f.date) return false;
+      if (selectedPeriod.length === 4) { // Year format YYYY
+        return f.date.startsWith(selectedPeriod);
+      }
+      return f.date.startsWith(selectedPeriod);
+    });
+  }, [factures, selectedPeriod]);
+
+  // Account calculations for KPIs
+  const getAccountBalance = (num: string): number => {
+    let debits = 0;
+    let credits = 0;
+    filteredEcritures.forEach(e => {
+      e.lignes.forEach(l => {
+        if (l.compteNumero === num) {
+          debits += l.debit;
+          credits += l.credit;
+        }
+      });
+    });
+    return debits - credits;
+  };
+
+  const getPrefixBalance = (prefix: string): number => {
+    let debits = 0;
+    let credits = 0;
+    filteredEcritures.forEach(e => {
+      e.lignes.forEach(l => {
+        if (l.compteNumero.startsWith(prefix)) {
+          debits += l.debit;
+          credits += l.credit;
+        }
+      });
+    });
+    return debits - credits;
+  };
+
+  // KPI Calculations
+  const totalSalesHT = -getPrefixBalance('70'); // Credit balance normal
+  const totalPurchasesHT = getPrefixBalance('60'); // Debit balance normal
+  const rawResult = totalSalesHT - totalPurchasesHT;
+
+  const bankCCPBalance = getAccountBalance('512') + getAccountBalance('515');
+  const cashBalance = getAccountBalance('53');
+  const totalTreasury = bankCCPBalance + cashBalance;
+
+  // Pending actions
+  const draftInvoices = filteredFactures.filter(f => !f.isAccounted);
 
   return (
     <div className="space-y-6">
@@ -175,7 +241,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
               <div className="flex items-center gap-2">
                 <h4 className="text-amber-300 font-black text-sm">Déclaration G50 - Échéance Proche</h4>
                 <span className="text-[10px] bg-amber-500/20 border border-amber-500/30 text-amber-300 px-2 py-0.5 rounded-full font-bold uppercase">
-                  Période {activityMonths[0] || prevMonthStr}
+                  Période {targetPeriodToDeclare || activityMonths[0] || prevMonthStr}
                 </span>
               </div>
               <p className="text-amber-200/80 text-xs mt-0.5">
@@ -190,14 +256,17 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
           <div className="flex items-center gap-2 self-end sm:self-center">
             <button 
               onClick={() => onSetTab('G50')}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-md active:scale-95 cursor-pointer"
+              className="p-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center hover:shadow-amber-500/20"
+              title="Déclarer le G50"
+              aria-label="Déclarer le G50"
             >
-              Déclarer le G50
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
             </button>
             <button
               onClick={() => setIsAlertDismissed(true)}
-              className="p-2 text-zinc-400 hover:text-white rounded-xl hover:bg-zinc-800/80 transition-colors"
+              className="p-2.5 text-amber-200/80 hover:text-white rounded-xl hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center justify-center"
               title="Fermer la notification"
+              aria-label="Fermer la notification"
             >
               <X className="w-4 h-4" />
             </button>
@@ -205,58 +274,179 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         </div>
       )}
 
-      {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-[#00964b] via-[#007A3D] to-[#014d26] text-white rounded-3xl p-8 shadow-2xl border border-white/25 relative overflow-hidden flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 reflection-shine">
-        {/* Ambient lighting highlight inside banner */}
-        <div className="absolute -left-12 -top-12 w-64 h-64 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute left-1/3 -top-10 w-72 h-72 bg-emerald-300/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute right-1/4 -bottom-12 w-72 h-72 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
-        
-        {/* Specular top highlight line */}
-        <div className="absolute top-0 left-6 right-6 h-[1px] bg-gradient-to-r from-transparent via-white/60 to-transparent pointer-events-none" />
+      {/* Welcome Banner - Ultra-Refined Apple Glass & Executive Design */}
+      <div 
+        className="banner-white-force group relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white transition-all duration-500 border border-white/20 dark:border-white/15" 
+        style={{ 
+          backgroundColor: '#007A3D',
+          backgroundImage: 'radial-gradient(140% 140% at 0% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(0, 0, 0, 0.15) 100%)',
+          boxShadow: '0 24px 48px -12px rgba(0, 80, 40, 0.38), inset 0 1px 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 1px 0 rgba(0, 0, 0, 0.12)',
+          color: '#ffffff'
+        }}
+      >
+        {/* Subtle Ambient Apple Sheen & Specular Reflections */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/[0.08] via-transparent to-black/[0.06] pointer-events-none" />
+        <div className="absolute -top-32 -left-32 w-80 h-80 rounded-full bg-white/[0.12] blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-32 -right-32 w-80 h-80 rounded-full bg-emerald-300/[0.12] blur-3xl pointer-events-none" />
 
-        <div className="space-y-2.5 z-10 max-w-2xl">
-          <span className="text-[10px] uppercase tracking-widest text-emerald-100 font-black px-3 py-1 bg-white/15 rounded-full border border-white/30 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">
-            Système Comptable Financier (SCF) Algérien
-          </span>
-          <h2 className="text-2xl md:text-3xl font-black font-sans tracking-tight leading-none text-white drop-shadow-md">{enterprise.nom}</h2>
-          <p className="text-sm text-emerald-50 leading-relaxed font-medium">
-            {t('dashboard.welcome')}
-          </p>
-        </div>
-        <div className="bg-black/35 backdrop-blur-2xl p-5 rounded-2xl border border-white/20 font-sans text-xs flex flex-col sm:flex-row lg:flex-col gap-4.5 shrink-0 z-10 w-full lg:w-64 shadow-2xl relative overflow-hidden">
-          {/* Top reflection line */}
-          <div className="absolute top-0 left-4 right-4 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
-          
-          <div className="flex items-center gap-3 border-b border-white/10 pb-2.5 sm:border-b-0 sm:pb-0 lg:border-b lg:pb-2.5">
-            <div className="p-2 bg-white/15 rounded-xl border border-white/20 text-white shrink-0 shadow-inner">
-              <Calendar className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <span className="block text-[9px] text-emerald-100/70 font-black uppercase tracking-widest leading-none">EXERCICE</span>
-              <span className="text-xs font-black font-mono text-white mt-1 block leading-none">{enterprise.exercice}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 border-b border-white/10 pb-2.5 sm:border-b-0 sm:pb-0 lg:border-b lg:pb-2.5">
-            <div className="p-2 bg-white/15 rounded-xl border border-white/20 text-white shrink-0 shadow-inner">
-              <Award className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <span className="block text-[9px] text-emerald-100/70 font-black uppercase tracking-widest leading-none">{t('dashboard.regime')}</span>
-              <span className="text-xs font-bold text-white mt-1 block leading-none">
-                {enterprise.regime === 'REEL' ? 'Régime du Réel (G50)' : `IFU (${enterprise.ifuRate}%)`}
+        <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-7">
+          {/* Left: Enterprise title & summary */}
+          <div className="space-y-4 max-w-2xl text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <span 
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/15 backdrop-blur-xl rounded-full text-white text-[11px] font-bold tracking-wide border border-white/25 shadow-sm"
+                style={{ color: '#ffffff' }}
+              >
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse shadow-sm" />
+                <span>Système Comptable Financier (SCF) Algérien</span>
+              </span>
+              {/* Static Exercice Year Badge */}
+              <span 
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white/15 backdrop-blur-xl rounded-full text-white text-[11px] font-bold border border-white/25 shadow-sm"
+                style={{ color: '#ffffff' }}
+              >
+                <Calendar className="w-3.5 h-3.5 text-white" />
+                <span>Exercice Fiscal {enterprise.exercice}</span>
               </span>
             </div>
+
+            <div className="flex items-start gap-4">
+              <div className="hidden sm:flex p-3 bg-white/15 backdrop-blur-xl rounded-2xl border border-white/25 text-white shrink-0 shadow-sm">
+                <Building2 className="w-7 h-7 text-white" />
+              </div>
+              <div>
+                <h2 
+                  className="text-2xl sm:text-3xl lg:text-[32px] font-extrabold font-sans tracking-tight text-white leading-tight" 
+                  style={{ color: '#ffffff' }}
+                >
+                  {enterprise.nom}
+                </h2>
+                <p 
+                  className="text-sm text-white mt-1.5 leading-relaxed font-normal max-w-xl" 
+                  style={{ color: '#ffffff', opacity: 1 }}
+                >
+                  {t('dashboard.welcome')}
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/15 rounded-xl border border-white/20 text-white shrink-0 shadow-inner">
-              <Fingerprint className="w-4 h-4 text-white" />
+          {/* Right: Apple Glass Metric Badges Grid (NIF, RC, NIS, AI, Exercice, Régime) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full xl:w-auto shrink-0 text-white">
+            {/* Metric 1: NIF */}
+            <div 
+              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
+              style={{ 
+                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
+                color: '#ffffff' 
+              }}
+            >
+              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
+                <Fingerprint className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
+                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>NIF</span>
+                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+                  {enterprise.nif || '—'}
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="block text-[9px] text-emerald-100/70 font-black uppercase tracking-widest leading-none">{t('dashboard.nif')}</span>
-              <span className="text-xs font-mono font-bold text-white mt-1 block leading-none tracking-wider">{enterprise.nif}</span>
+
+            {/* Metric 2: RC (Registre de Commerce) */}
+            <div 
+              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
+              style={{ 
+                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
+                color: '#ffffff' 
+              }}
+            >
+              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
+                <Building2 className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
+                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>RC</span>
+                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+                  {enterprise.rc || '—'}
+                </span>
+              </div>
+            </div>
+
+            {/* Metric 3: NIS */}
+            <div 
+              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
+              style={{ 
+                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
+                color: '#ffffff' 
+              }}
+            >
+              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
+                <Hash className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
+                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>NIS</span>
+                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+                  {enterprise.nis || '—'}
+                </span>
+              </div>
+            </div>
+
+            {/* Metric 4: AI (Article d'Imposition) */}
+            <div 
+              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
+              style={{ 
+                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
+                color: '#ffffff' 
+              }}
+            >
+              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
+                <Receipt className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
+                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>Art. Imp. (AI)</span>
+                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+                  {enterprise.ai || '—'}
+                </span>
+              </div>
+            </div>
+
+            {/* Metric 5: Exercice */}
+            <div 
+              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm relative overflow-hidden"
+              style={{ 
+                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
+                color: '#ffffff' 
+              }}
+            >
+              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
+                <Calendar className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
+                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>
+                  Exercice
+                </span>
+                <span className="text-xs font-bold font-mono text-white block truncate tracking-tight" style={{ color: '#ffffff' }}>
+                  {enterprise.exercice}
+                </span>
+              </div>
+            </div>
+
+            {/* Metric 6: Regime */}
+            <div 
+              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
+              style={{ 
+                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
+                color: '#ffffff' 
+              }}
+            >
+              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
+                <Award className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
+                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>{t('dashboard.regime')}</span>
+                <span className="text-xs font-bold text-white block truncate tracking-tight" style={{ color: '#ffffff' }}>
+                  {enterprise.regime === 'REEL' ? 'Régime du Réel' : `IFU (${enterprise.ifuRate}%)`}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -449,13 +639,23 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
             </div>
           </div>
 
-          <div className="ambient-card p-5 rounded-2xl space-y-2 text-xs">
-            <span className="flex items-center gap-1.5 font-extrabold text-warning uppercase tracking-wider text-[10px]">
-              <AlertCircle className="w-4 h-4 text-warning shrink-0" /> Note de conformité SCF
+          <div className="ambient-card p-4 rounded-2xl flex items-center justify-between gap-3 text-xs border border-zinc-800/80 hover:border-zinc-700/80 transition-all">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20 shrink-0">
+                <CheckCircle className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div className="min-w-0">
+                <span className="block font-bold text-zinc-200 text-xs truncate">
+                  Conformité SCF Algérien
+                </span>
+                <span className="block text-[10px] text-zinc-500 font-medium">
+                  Loi 07-11 • Règles comptables officielles
+                </span>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-wider rounded-full border border-emerald-500/25 shrink-0">
+              Certifié
             </span>
-            <p className="text-zinc-400 leading-relaxed font-medium text-[11px]">
-              Ce logiciel applique strictement le Système Comptable Financier algérien (loi 07-11) régissant la comptabilité financière des entités économiques opérant en Algérie.
-            </p>
           </div>
         </div>
       </div>

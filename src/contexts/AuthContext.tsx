@@ -38,8 +38,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async function initAuth() {
       const savedToken = localStorage.getItem('token');
 
-      // 1. Verify token with backend /api/auth/me
+      // 1. Verify token with backend /api/auth/me or local demo
       if (savedToken) {
+        if (savedToken === 'demo-token-12345') {
+          setUser({
+            id: 'demo-admin',
+            name: 'Utilisateur Démo',
+            email: 'demo@accounting.local',
+            passwordHash: '',
+            role: 'ADMIN',
+            createdAt: new Date().toISOString()
+          });
+          setToken(savedToken);
+          setIsLoading(false);
+          return;
+        }
+
         try {
           const res = await fetch('/api/auth/me', {
             headers: { 

@@ -31,6 +31,19 @@ export default function G12({ factures, enterprise }: G12Props) {
 
   useEffect(() => {
     if (!token) return;
+    if (token === 'demo-token-12345') {
+      try {
+        const raw = localStorage.getItem('accounting_demo_db');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const active = parsed.companies?.[parsed.activeCompanyId] || Object.values(parsed.companies || {})[0];
+          if (active?.declarationsG12 && Array.isArray(active.declarationsG12)) {
+            setDeclarations(active.declarationsG12);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
     fetch('/api/declarations-g12', {
       headers: { 
         'Authorization': `Bearer ${token}`,
@@ -130,35 +143,35 @@ export default function G12({ factures, enterprise }: G12Props) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 font-sans tracking-tight">Déclaration de l'Impôt Forfaitaire Unique (G12)</h1>
-          <p className="text-sm text-gray-500">
+          <h1 className="text-2xl font-black text-zinc-100 font-sans tracking-tight">Déclaration de l'Impôt Forfaitaire Unique (G12)</h1>
+          <p className="text-sm text-zinc-400 font-medium">
             Formulaire de déclaration de l'IFU (G12) destiné aux petites entreprises sous le régime forfaitaire en Algérie.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={handleRefill}
-            className="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-3 py-1.5 bg-zinc-900/40 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
             title="Réinitialiser les taux par défaut"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Re-remplir
           </button>
-          <label className="text-sm font-semibold text-gray-700">Année fiscale :</label>
+          <label className="text-sm font-semibold text-zinc-300">Année fiscale :</label>
           <select
             value={fiscalYear}
             onChange={(e) => setFiscalYear(e.target.value)}
-            className="bg-white border border-gray-200 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-medium"
+            className="bg-zinc-950 border border-zinc-850 text-zinc-100 rounded-xl p-2 text-xs focus:outline-none focus:border-primary font-mono font-bold"
           >
-            <option value="2026">2026 (Exercice Actuel)</option>
-            <option value="2025">2025</option>
+            <option value="2026" className="text-zinc-900 font-bold">2026 (Exercice Actuel)</option>
+            <option value="2025" className="text-zinc-900 font-bold">2025</option>
           </select>
         </div>
       </div>
 
       {enterprise.regime !== 'IFU' && (
-        <div className="p-4 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-100 flex gap-3 text-xs">
-          <Info className="w-5 h-5 shrink-0 text-emerald-600" />
+        <div className="p-4 bg-emerald-500/10 text-emerald-400 rounded-2xl border border-emerald-500/20 flex gap-3 text-xs">
+          <Info className="w-5 h-5 shrink-0 text-emerald-400" />
           <div>
             <strong className="block text-sm font-bold mb-0.5">Note sur le régime fiscal de l'entreprise</strong>
             Votre régime principal est configuré sur <span className="font-bold">REEL (G50)</span>. 
@@ -166,17 +179,17 @@ export default function G12({ factures, enterprise }: G12Props) {
           </div>
         </div>
       )}
-      <div className="flex justify-between items-center bg-white p-4 border border-gray-200 rounded-xl shadow-sm mb-6 print:hidden">
+      <div className="flex justify-between items-center bg-zinc-900/40 p-4 border border-zinc-800/80 rounded-2xl shadow-sm mb-6 print:hidden">
         <div className="flex gap-2">
           <button
             onClick={() => setSubTab('form')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg ${subTab === 'form' ? 'bg-primary text-white' : 'bg-gray-100 text-gray-600'}`}
+            className={`px-4 py-2 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${subTab === 'form' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-zinc-950 border border-zinc-850 text-zinc-400 hover:text-zinc-200'}`}
           >
             Formulaire G12
           </button>
           <button
             onClick={() => setSubTab('history')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg flex items-center gap-2 ${subTab === 'history' ? 'bg-primary text-white' : 'bg-gray-100 text-gray-600'}`}
+            className={`px-4 py-2 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-2 ${subTab === 'history' ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-zinc-950 border border-zinc-850 text-zinc-400 hover:text-zinc-200'}`}
           >
             <History className="w-4 h-4" /> Liste des G12
           </button>
@@ -184,28 +197,28 @@ export default function G12({ factures, enterprise }: G12Props) {
         <button
           onClick={handleSaveDeclaration}
           disabled={isSaving}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-success hover:bg-success/90 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-success/15 disabled:opacity-50 cursor-pointer"
         >
           {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Enregistrer G12
         </button>
       </div>
 
       {subTab === 'history' ? (
-        <div className="bg-white border border-gray-200 rounded-xl shadow-lg p-8">
-          <h2 className="text-xl font-black text-gray-900 mb-6">Historique des déclarations G12</h2>
+        <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-3xl shadow-lg p-8">
+          <h2 className="text-xl font-black text-zinc-100 mb-6">Historique des déclarations G12</h2>
           {declarations.length === 0 ? (
-            <div className="text-center text-gray-500 py-10">Aucune déclaration G12 enregistrée.</div>
+            <div className="text-center text-zinc-500 py-10 font-bold">Aucune déclaration G12 enregistrée.</div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {Array.isArray(declarations) && declarations.map((dec, i) => (
-                <div key={dec.id || i} className="border border-gray-200 p-5 rounded-xl">
+                <div key={dec.id || i} className="bg-zinc-950/60 border border-zinc-850 p-5 rounded-2xl">
                   <div className="flex justify-between items-center mb-4">
-                    <span className="bg-primary/10 text-primary font-bold px-3 py-1 rounded-full text-sm">Année {dec.year}</span>
-                    <span className="text-sm text-gray-500">{new Date(dec.dateDeclaration).toLocaleDateString()}</span>
+                    <span className="bg-primary/10 text-primary font-black px-3 py-1 rounded-full text-xs">Année {dec.year}</span>
+                    <span className="text-xs text-zinc-400 font-mono">{new Date(dec.dateDeclaration).toLocaleDateString()}</span>
                   </div>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between text-gray-600"><span>Chiffre d'Affaire Total:</span> <span className="font-semibold text-gray-900">{((dec.salesTurnover || 0) + (dec.servicesTurnover || 0))?.toLocaleString('fr-DZ')} DA</span></div>
-                    <div className="flex justify-between text-gray-600 border-t pt-2 mt-2 font-bold text-primary"><span>Impôt Total (IFU):</span> <span>{(dec.totalTax || 0)?.toLocaleString('fr-DZ')} DA</span></div>
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between text-zinc-400"><span>Chiffre d'Affaire Total:</span> <span className="font-black text-zinc-100">{((dec.salesTurnover || 0) + (dec.servicesTurnover || 0))?.toLocaleString('fr-DZ')} DA</span></div>
+                    <div className="flex justify-between text-zinc-400 border-t border-zinc-800 pt-2 mt-2 font-black text-primary"><span>Impôt Total (IFU):</span> <span>{(dec.totalTax || 0)?.toLocaleString('fr-DZ')} DA</span></div>
                   </div>
                 </div>
               ))}
@@ -216,52 +229,52 @@ export default function G12({ factures, enterprise }: G12Props) {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Parameters card */}
         <div className="lg:col-span-1 space-y-4">
-          <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm space-y-4">
-            <h3 className="font-bold text-gray-800 text-xs uppercase tracking-wider">Taux Légaux IFU</h3>
+          <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-3xl border border-zinc-800/80 shadow-sm space-y-4">
+            <h3 className="font-black text-zinc-100 text-xs uppercase tracking-wider">Taux Légaux IFU</h3>
             
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Production & Ventes (%)</label>
+              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Production & Ventes (%)</label>
               <input
                 type="number"
                 value={salesRate}
                 onChange={(e) => setSalesRate(parseInt(e.target.value) || 0)}
-                className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-xs focus:outline-none font-mono"
+                className="w-full bg-zinc-950 border border-zinc-850 text-zinc-100 rounded-xl p-2.5 text-xs focus:outline-none focus:border-primary font-mono font-bold"
               />
-              <span className="text-[10px] text-gray-400 mt-1 block">Taux légal d'Algérie: 5%</span>
+              <span className="text-[10px] text-zinc-500 mt-1 block">Taux légal d'Algérie: 5%</span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Services & Prestations (%)</label>
+              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Services & Prestations (%)</label>
               <input
                 type="number"
                 value={servicesRate}
                 onChange={(e) => setServicesRate(parseInt(e.target.value) || 0)}
-                className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-xs focus:outline-none font-mono"
+                className="w-full bg-zinc-950 border border-zinc-850 text-zinc-100 rounded-xl p-2.5 text-xs focus:outline-none focus:border-primary font-mono font-bold"
               />
-              <span className="text-[10px] text-gray-400 mt-1 block">Taux légal d'Algérie: 12%</span>
+              <span className="text-[10px] text-zinc-500 mt-1 block">Taux légal d'Algérie: 12%</span>
             </div>
 
-            <div className="pt-2 border-t border-gray-100 space-y-1 text-xs text-gray-500">
-              <span className="text-[10px] text-gray-400 block uppercase font-bold">Impôt Minimum</span>
+            <div className="pt-2 border-t border-zinc-800/60 space-y-1 text-xs text-zinc-400">
+              <span className="text-[10px] text-zinc-500 block uppercase font-black">Impôt Minimum</span>
               <p className="leading-relaxed text-[11px]">
-                En Algérie, l'impôt minimum forfaitaire annuel dû par tout contribuable éligible à l'IFU est fixé à <span className="font-bold">10 000 DA</span>.
+                En Algérie, l'impôt minimum forfaitaire annuel dû par tout contribuable éligible à l'IFU est fixé à <span className="font-bold text-zinc-100">10 000 DA</span>.
               </p>
             </div>
           </div>
         </div>
 
         {/* High-fidelity G12 Paper representation */}
-        <div className="lg:col-span-3 bg-white border border-gray-200 rounded-xl shadow-lg p-8 space-y-6 relative print:p-0 print:border-none print:shadow-none">
+        <div className="lg:col-span-3 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-3xl shadow-lg p-8 space-y-6 relative print:p-0 print:border-none print:shadow-none">
           
           {/* Header */}
-          <div className="border-b-2 border-gray-900 pb-4 text-center space-y-1">
-            <span className="text-xs font-bold uppercase tracking-widest text-gray-500">Ministère des Finances d'Algérie</span>
-            <h2 className="text-sm font-bold uppercase text-gray-800">Direction Générale des Impôts</h2>
-            <div className="text-[11px] font-mono text-gray-500">
+          <div className="border-b-2 border-zinc-700 pb-4 text-center space-y-1">
+            <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">Ministère des Finances d'Algérie</span>
+            <h2 className="text-sm font-bold uppercase text-zinc-100">Direction Générale des Impôts</h2>
+            <div className="text-[11px] font-mono text-zinc-400">
               Déclaration de l'Impôt Forfaitaire Unique (IFU) | NIF: {enterprise.nif}
             </div>
             <div className="pt-2">
-              <span className="inline-block bg-gray-900 text-white font-mono font-bold px-4 py-1 text-sm rounded">
+              <span className="inline-block bg-zinc-950 border border-zinc-800 text-zinc-100 font-mono font-bold px-4 py-1 text-sm rounded-xl">
                 FORMULAIRE G N° 12 - EXERCICE DE DECLARATION : {fiscalYear}
               </span>
             </div>
@@ -269,9 +282,9 @@ export default function G12({ factures, enterprise }: G12Props) {
 
           {/* Table of categories */}
           <div className="space-y-4">
-            <div className="border border-gray-900 rounded-lg overflow-hidden">
+            <div className="border border-zinc-800 rounded-2xl overflow-hidden">
               <table className="w-full text-xs text-start">
-                <thead className="bg-gray-900 text-white font-bold uppercase tracking-wider text-[11px]">
+                <thead className="bg-zinc-950/60 text-zinc-400 font-bold uppercase tracking-wider text-[11px] border-b border-zinc-800">
                   <tr>
                     <th className="p-3 w-1/2">Catégorie d'Activité / Chiffre d'Affaires éligible</th>
                     <th className="p-3 text-end">Chiffre d'Affaires HT (DA)</th>
@@ -279,43 +292,43 @@ export default function G12({ factures, enterprise }: G12Props) {
                     <th className="p-3 text-end">Impôt Calcule (DA)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 font-mono text-xs">
+                <tbody className="divide-y divide-zinc-800/60 font-mono text-xs">
                   <tr>
                     <td className="p-3 font-sans">
-                      <div className="font-semibold text-gray-800">Activités d'achat-revente et de production</div>
-                      <div className="text-[10px] text-gray-400 mt-0.5">Ventes de marchandises, biens manufacturés, produits agricoles, etc.</div>
+                      <div className="font-bold text-zinc-100">Activités d'achat-revente et de production</div>
+                      <div className="text-[10px] text-zinc-500 mt-0.5">Ventes de marchandises, biens manufacturés, produits agricoles, etc.</div>
                     </td>
-                    <td className="p-3 text-end text-gray-700">{salesTurnover?.toLocaleString()}</td>
-                    <td className="p-3 text-center">{salesRate}%</td>
-                    <td className="p-3 text-end font-bold">{salesTax?.toLocaleString()}</td>
+                    <td className="p-3 text-end text-zinc-300">{salesTurnover?.toLocaleString()}</td>
+                    <td className="p-3 text-center text-zinc-300">{salesRate}%</td>
+                    <td className="p-3 text-end font-bold text-zinc-100">{salesTax?.toLocaleString()}</td>
                   </tr>
                   <tr>
                     <td className="p-3 font-sans">
-                      <div className="font-semibold text-gray-800">Activités de prestations de services</div>
-                      <div className="text-[10px] text-gray-400 mt-0.5">Services de transport, numériques, intermédiations, conseil, etc.</div>
+                      <div className="font-bold text-zinc-100">Activités de prestations de services</div>
+                      <div className="text-[10px] text-zinc-500 mt-0.5">Services de transport, numériques, intermédiations, conseil, etc.</div>
                     </td>
-                    <td className="p-3 text-end text-gray-700">{servicesTurnover?.toLocaleString()}</td>
-                    <td className="p-3 text-center">{servicesRate}%</td>
-                    <td className="p-3 text-end font-bold">{servicesTax?.toLocaleString()}</td>
+                    <td className="p-3 text-end text-zinc-300">{servicesTurnover?.toLocaleString()}</td>
+                    <td className="p-3 text-center text-zinc-300">{servicesRate}%</td>
+                    <td className="p-3 text-end font-bold text-zinc-100">{servicesTax?.toLocaleString()}</td>
                   </tr>
 
                   {/* Calculations & minimum check */}
-                  <tr className="bg-gray-50 text-gray-900 font-bold font-sans">
+                  <tr className="bg-zinc-950/40 text-zinc-100 font-bold font-sans">
                     <td className="p-3" colSpan={3}>Total Cumulé des Impôts calculés</td>
-                    <td className="p-3 text-end font-mono text-gray-900">
+                    <td className="p-3 text-end font-mono text-zinc-100">
                       {totalIfuTax?.toLocaleString()} DA
                     </td>
                   </tr>
 
                   {isMinimumApplied && (
-                    <tr className="bg-amber-50 text-amber-900 text-xs font-sans">
+                    <tr className="bg-amber-500/10 text-amber-400 text-xs font-sans">
                       <td className="p-3" colSpan={3}>
                         <div className="font-bold">Application du minimum fiscal légal d'Algérie</div>
-                        <div className="text-[10px] text-amber-700">
+                        <div className="text-[10px] text-amber-300/80">
                           La loi de finances algérienne impose un minimum annuel de 10 000 DA si la somme est inférieure.
                         </div>
                       </td>
-                      <td className="p-3 text-end font-mono font-bold text-amber-900">
+                      <td className="p-3 text-end font-mono font-bold text-amber-400">
                         10,000 DA
                       </td>
                     </tr>
@@ -332,15 +345,15 @@ export default function G12({ factures, enterprise }: G12Props) {
           </div>
 
           {/* G12 print and instructions bottom */}
-          <div className="p-5 border-2 border-dashed border-gray-900 rounded-xl bg-gray-50 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <div className="p-5 border-2 border-dashed border-zinc-700 rounded-2xl bg-zinc-950/40 flex flex-col sm:flex-row justify-between items-center gap-4">
             <div>
-              <div className="text-[10px] font-bold text-gray-400 uppercase">Information dépôt</div>
-              <h3 className="text-sm font-bold text-gray-900 mt-0.5">DEPOT DE LA DECLARATION DEFINITIVE G12</h3>
-              <p className="text-xs text-gray-500 mt-1">Doit être souscrite au plus tard le 30 juin de chaque exercice.</p>
+              <div className="text-[10px] font-bold text-zinc-500 uppercase">Information dépôt</div>
+              <h3 className="text-sm font-bold text-zinc-100 mt-0.5">DEPOT DE LA DECLARATION DEFINITIVE G12</h3>
+              <p className="text-xs text-zinc-400 mt-1">Doit être souscrite au plus tard le 30 juin de chaque exercice.</p>
             </div>
             <button
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-lg transition-colors print:hidden"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-semibold rounded-xl transition-colors print:hidden cursor-pointer"
             >
               <Printer className="w-4 h-4" /> Imprimer formulaire G12
             </button>

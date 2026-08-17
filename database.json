@@ -10,31 +10,64 @@
       "createdAt": "2026-07-17T07:49:33.180Z"
     },
     {
-      "id": "admin_compta",
-      "name": "Admin SCF",
-      "email": "admin@compta-algerie.dz",
-      "passwordHash": "$2b$10$t.37X6NhiWaZCzsuzf7qm.1s2s9k4Vfyg9LWsZs5rCm6jS1ZQ4M1G",
-      "role": "ADMIN",
-      "createdAt": "2026-07-17T07:49:33.180Z"
-    },
-    {
       "id": "0a8861c1-34df-460d-ba8c-a43140c349d3",
       "name": "Sadou Aboubakr",
       "email": "sadaboubakr@gmail.com",
       "passwordHash": "$2b$10$Mm/nbXGA9QSe2sjmo.P.Me0owlqgN7FnXBToDGBfh6O9s2zEjACHW",
       "role": "ADMIN",
       "createdAt": "2026-08-07T13:21:31.756Z"
-    },
-    {
-      "id": "user_sadou_direct",
-      "name": "Sadou Aboubakr",
-      "email": "sadou.aboubakr@gmail.com",
-      "passwordHash": "$2b$10$Mm/nbXGA9QSe2sjmo.P.Me0owlqgN7FnXBToDGBfh6O9s2zEjACHW",
-      "role": "ADMIN",
-      "createdAt": "2026-08-07T13:21:31.756Z"
     }
   ],
-  "auditLogs": [],
+  "auditLogs": [
+    {
+      "id": "audit-1786708281417-5ksg0qv",
+      "timestamp": "2026-08-14T11:51:21.417Z",
+      "userId": "0a8861c1-34df-460d-ba8c-a43140c349d3",
+      "userName": "Sadou Aboubakr",
+      "companyId": "default",
+      "action": "CREATE",
+      "entityType": "FACTURE",
+      "entityId": "f-1786708280999",
+      "details": "Facture FAC-2026-000003 (VENTE)",
+      "previousState": null,
+      "newState": {
+        "id": "f-1786708280999",
+        "date": "2025-02-13",
+        "type": "VENTE",
+        "items": [
+          {
+            "id": "it-scan-1786708264874-0",
+            "tvaRate": 19,
+            "quantity": 1,
+            "unitPrice": 412500,
+            "description": "5677 Eu"
+          },
+          {
+            "id": "it-scan-1786708264874-1",
+            "tvaRate": 19,
+            "quantity": 1,
+            "unitPrice": 91000,
+            "description": "Armoire de brassage 22U 600*1000"
+          },
+          {
+            "id": "it-scan-1786708264874-2",
+            "tvaRate": 19,
+            "quantity": 1,
+            "unitPrice": 58800,
+            "description": "5677 Eu"
+          }
+        ],
+        "numero": "FAC-2026-000003",
+        "timbre": 0,
+        "totalHT": 562300,
+        "tiersNom": "MOUFFAK KAMEL",
+        "totalTTC": 669137,
+        "totalTVA": 106837,
+        "isAccounted": false,
+        "paymentMethod": "CREDIT"
+      }
+    }
+  ],
   "companies": {
     "default": {
       "id": "default",
@@ -48,217 +81,12 @@
         "exercice": "2026",
         "regime": "REEL",
         "ifuRate": 5,
-        "allowSignUp": true,
+        "allowSignUp": false,
         "googleAuthEnabled": false,
         "googleAuthAutoCreate": false,
         "googleAuthDefaultRole": "VIEWER"
       },
       "comptes": [
-        {
-          "numero": "101",
-          "libelle": "Capital émis (Capital social)",
-          "classe": 1
-        },
-        {
-          "numero": "103",
-          "libelle": "Primes liées au capital social",
-          "classe": 1
-        },
-        {
-          "numero": "104",
-          "libelle": "Écarts d'évaluation",
-          "classe": 1
-        },
-        {
-          "numero": "105",
-          "libelle": "Écarts de réévaluation",
-          "classe": 1
-        },
-        {
-          "numero": "106",
-          "libelle": "Réserves (Légale, statutaires, contractuelles)",
-          "classe": 1
-        },
-        {
-          "numero": "108",
-          "libelle": "Compte de l'exploitant",
-          "classe": 1
-        },
-        {
-          "numero": "110",
-          "libelle": "Report à nouveau (solde créditeur)",
-          "classe": 1
-        },
-        {
-          "numero": "119",
-          "libelle": "Report à nouveau (solde débiteur)",
-          "classe": 1
-        },
-        {
-          "numero": "120",
-          "libelle": "Résultat de l'exercice (Bénéfice)",
-          "classe": 1
-        },
-        {
-          "numero": "129",
-          "libelle": "Résultat de l'exercice (Perte)",
-          "classe": 1
-        },
-        {
-          "numero": "131",
-          "libelle": "Subventions d'équipement / d'investissement",
-          "classe": 1
-        },
-        {
-          "numero": "133",
-          "libelle": "Impôts différés actifs",
-          "classe": 1
-        },
-        {
-          "numero": "134",
-          "libelle": "Impôts différés passifs",
-          "classe": 1
-        },
-        {
-          "numero": "164",
-          "libelle": "Emprunts auprès des établissements de crédit",
-          "classe": 1
-        },
-        {
-          "numero": "168",
-          "libelle": "Autres emprunts et dettes assimilées",
-          "classe": 1
-        },
-        {
-          "numero": "203",
-          "libelle": "Frais de recherche et développement",
-          "classe": 2
-        },
-        {
-          "numero": "204",
-          "libelle": "Logiciels informatiques et assimilés",
-          "classe": 2
-        },
-        {
-          "numero": "205",
-          "libelle": "Concessions, brevets, licences, marques",
-          "classe": 2
-        },
-        {
-          "numero": "207",
-          "libelle": "Écart d'acquisition (Goodwill)",
-          "classe": 2
-        },
-        {
-          "numero": "211",
-          "libelle": "Terrains",
-          "classe": 2
-        },
-        {
-          "numero": "213",
-          "libelle": "Constructions / Bâtiments",
-          "classe": 2
-        },
-        {
-          "numero": "215",
-          "libelle": "Installations techniques, matériel et outillage",
-          "classe": 2
-        },
-        {
-          "numero": "218",
-          "libelle": "Matériel de transport, de bureau et informatique",
-          "classe": 2
-        },
-        {
-          "numero": "232",
-          "libelle": "Immobilisations corporelles en cours",
-          "classe": 2
-        },
-        {
-          "numero": "238",
-          "libelle": "Avances et acomptes sur commandes d'immobilisations",
-          "classe": 2
-        },
-        {
-          "numero": "261",
-          "libelle": "Titres de participation",
-          "classe": 2
-        },
-        {
-          "numero": "272",
-          "libelle": "Prêts accordés",
-          "classe": 2
-        },
-        {
-          "numero": "275",
-          "libelle": "Dépôts et cautionnements versés",
-          "classe": 2
-        },
-        {
-          "numero": "280",
-          "libelle": "Amortissements des immobilisations incorporelles",
-          "classe": 2
-        },
-        {
-          "numero": "281",
-          "libelle": "Amortissements des immobilisations corporelles",
-          "classe": 2
-        },
-        {
-          "numero": "291",
-          "libelle": "Pertes de valeur des immobilisations corporelles",
-          "classe": 2
-        },
-        {
-          "numero": "30",
-          "libelle": "Stocks de marchandises",
-          "classe": 3
-        },
-        {
-          "numero": "31",
-          "libelle": "Matières premières et fournitures",
-          "classe": 3
-        },
-        {
-          "numero": "32",
-          "libelle": "Autres approvisionnements (Matières consommables, emballages)",
-          "classe": 3
-        },
-        {
-          "numero": "33",
-          "libelle": "En-cours de production de biens",
-          "classe": 3
-        },
-        {
-          "numero": "34",
-          "libelle": "En-cours de production de services",
-          "classe": 3
-        },
-        {
-          "numero": "35",
-          "libelle": "Stocks de produits (Finis, intermédiaires, sous-produits)",
-          "classe": 3
-        },
-        {
-          "numero": "355",
-          "libelle": "Stocks de produits finis",
-          "classe": 3
-        },
-        {
-          "numero": "380",
-          "libelle": "Achats de marchandises stockés",
-          "classe": 3
-        },
-        {
-          "numero": "381",
-          "libelle": "Achats de matières premières stockés",
-          "classe": 3
-        },
-        {
-          "numero": "390",
-          "libelle": "Pertes de valeur des stocks de marchandises",
-          "classe": 3
-        },
         {
           "numero": "401",
           "libelle": "Fournisseurs de stocks et services",
@@ -335,9 +163,114 @@
           "classe": 4
         },
         {
-          "numero": "444",
-          "libelle": "État - Impôt sur les bénéfices (IBS ou IRG)",
-          "classe": 4
+          "numero": "685",
+          "libelle": "Dotations aux amortissements et provisions (actifs courants)",
+          "classe": 6
+        },
+        {
+          "numero": "695",
+          "libelle": "Impôts sur les bénéfices (IBS de l'exercice)",
+          "classe": 6
+        },
+        {
+          "numero": "698",
+          "libelle": "Autres impôts sur les résultats",
+          "classe": 6
+        },
+        {
+          "numero": "700",
+          "libelle": "Ventes de marchandises (revente en l'état)",
+          "classe": 7
+        },
+        {
+          "numero": "701",
+          "libelle": "Ventes de produits finis",
+          "classe": 7
+        },
+        {
+          "numero": "703",
+          "libelle": "Ventes de produits résiduels et sous-produits",
+          "classe": 7
+        },
+        {
+          "numero": "704",
+          "libelle": "Ventes de travaux et prestations de services",
+          "classe": 7
+        },
+        {
+          "numero": "705",
+          "libelle": "Études et prestations de services facturées",
+          "classe": 7
+        },
+        {
+          "numero": "706",
+          "libelle": "Autres produits des activités annexes",
+          "classe": 7
+        },
+        {
+          "numero": "709",
+          "libelle": "Rabais, remises et ristournes accordés",
+          "classe": 7
+        },
+        {
+          "numero": "723",
+          "libelle": "Variation des stocks de produits (En-cours et produits)",
+          "classe": 7
+        },
+        {
+          "numero": "731",
+          "libelle": "Production immobilisée d'actifs incorporels",
+          "classe": 7
+        },
+        {
+          "numero": "101",
+          "libelle": "Capital émis (Capital social)",
+          "classe": 1
+        },
+        {
+          "numero": "204",
+          "libelle": "Logiciels informatiques et assimilés",
+          "classe": 2
+        },
+        {
+          "numero": "205",
+          "libelle": "Concessions, brevets, licences, marques",
+          "classe": 2
+        },
+        {
+          "numero": "211",
+          "libelle": "Terrains",
+          "classe": 2
+        },
+        {
+          "numero": "213",
+          "libelle": "Constructions / Bâtiments",
+          "classe": 2
+        },
+        {
+          "numero": "215",
+          "libelle": "Installations techniques, matériel et outillage",
+          "classe": 2
+        },
+        {
+          "numero": "218",
+          "libelle": "Matériel de transport, de bureau et informatique",
+          "classe": 2
+        },
+        {
+          "numero": "232",
+          "libelle": "Immobilisations corporelles en cours",
+          "classe": 2
+        },
+        {
+          "numero": "238",
+          "libelle": "Avances et acomptes sur commandes d'immobilisations",
+          "classe": 2
+        },
+        {
+          "numero": "261",
+          "libelle": "Titres de participation",
+          "classe": 2
         },
         {
           "numero": "4455",
@@ -358,56 +291,6 @@
           "numero": "4457",
           "libelle": "État - TVA collectée",
           "classe": 4
-        },
-        {
-          "numero": "4458",
-          "libelle": "État - TVA à régulariser / autres TVA",
-          "classe": 4
-        },
-        {
-          "numero": "447",
-          "libelle": "État - TAP (Taxe sur Activité Professionnelle)",
-          "classe": 4
-        },
-        {
-          "numero": "448",
-          "libelle": "État - Autres impôts, charges à payer / TAP à payer",
-          "classe": 4
-        },
-        {
-          "numero": "455",
-          "libelle": "Associés - Comptes courants",
-          "classe": 4
-        },
-        {
-          "numero": "457",
-          "libelle": "Associés - Dividendes à payer",
-          "classe": 4
-        },
-        {
-          "numero": "467",
-          "libelle": "Autres créditeurs ou débiteurs divers",
-          "classe": 4
-        },
-        {
-          "numero": "486",
-          "libelle": "Charges constatées d'avance",
-          "classe": 4
-        },
-        {
-          "numero": "487",
-          "libelle": "Produits constatés d'avance",
-          "classe": 4
-        },
-        {
-          "numero": "503",
-          "libelle": "Valeurs mobilières de placement (Actions)",
-          "classe": 5
-        },
-        {
-          "numero": "506",
-          "libelle": "Valeurs mobilières de placement (Obligations)",
-          "classe": 5
         },
         {
           "numero": "512",
@@ -605,64 +488,19 @@
           "classe": 6
         },
         {
-          "numero": "685",
-          "libelle": "Dotations aux amortissements et provisions (actifs courants)",
-          "classe": 6
+          "numero": "272",
+          "libelle": "Prêts accordés",
+          "classe": 2
         },
         {
-          "numero": "695",
-          "libelle": "Impôts sur les bénéfices (IBS de l'exercice)",
-          "classe": 6
+          "numero": "275",
+          "libelle": "Dépôts et cautionnements versés",
+          "classe": 2
         },
         {
-          "numero": "698",
-          "libelle": "Autres impôts sur les résultats",
-          "classe": 6
-        },
-        {
-          "numero": "700",
-          "libelle": "Ventes de marchandises (revente en l'état)",
-          "classe": 7
-        },
-        {
-          "numero": "701",
-          "libelle": "Ventes de produits finis",
-          "classe": 7
-        },
-        {
-          "numero": "703",
-          "libelle": "Ventes de produits résiduels et sous-produits",
-          "classe": 7
-        },
-        {
-          "numero": "704",
-          "libelle": "Ventes de travaux et prestations de services",
-          "classe": 7
-        },
-        {
-          "numero": "705",
-          "libelle": "Études et prestations de services facturées",
-          "classe": 7
-        },
-        {
-          "numero": "706",
-          "libelle": "Autres produits des activités annexes",
-          "classe": 7
-        },
-        {
-          "numero": "709",
-          "libelle": "Rabais, remises et ristournes accordés",
-          "classe": 7
-        },
-        {
-          "numero": "723",
-          "libelle": "Variation des stocks de produits (En-cours et produits)",
-          "classe": 7
-        },
-        {
-          "numero": "731",
-          "libelle": "Production immobilisée d'actifs incorporels",
-          "classe": 7
+          "numero": "280",
+          "libelle": "Amortissements des immobilisations incorporelles",
+          "classe": 2
         },
         {
           "numero": "732",
@@ -723,9 +561,228 @@
           "numero": "785",
           "libelle": "Reprises sur amortissements et provisions (actifs courants)",
           "classe": 7
+        },
+        {
+          "numero": "103",
+          "libelle": "Primes liées au capital social",
+          "classe": 1
+        },
+        {
+          "numero": "104",
+          "libelle": "Écarts d'évaluation",
+          "classe": 1
+        },
+        {
+          "numero": "105",
+          "libelle": "Écarts de réévaluation",
+          "classe": 1
+        },
+        {
+          "numero": "106",
+          "libelle": "Réserves (Légale, statutaires, contractuelles)",
+          "classe": 1
+        },
+        {
+          "numero": "108",
+          "libelle": "Compte de l'exploitant",
+          "classe": 1
+        },
+        {
+          "numero": "110",
+          "libelle": "Report à nouveau (solde créditeur)",
+          "classe": 1
+        },
+        {
+          "numero": "119",
+          "libelle": "Report à nouveau (solde débiteur)",
+          "classe": 1
+        },
+        {
+          "numero": "120",
+          "libelle": "Résultat de l'exercice (Bénéfice)",
+          "classe": 1
+        },
+        {
+          "numero": "129",
+          "libelle": "Résultat de l'exercice (Perte)",
+          "classe": 1
+        },
+        {
+          "numero": "131",
+          "libelle": "Subventions d'équipement / d'investissement",
+          "classe": 1
+        },
+        {
+          "numero": "133",
+          "libelle": "Impôts différés actifs",
+          "classe": 1
+        },
+        {
+          "numero": "134",
+          "libelle": "Impôts différés passifs",
+          "classe": 1
+        },
+        {
+          "numero": "164",
+          "libelle": "Emprunts auprès des établissements de crédit",
+          "classe": 1
+        },
+        {
+          "numero": "168",
+          "libelle": "Autres emprunts et dettes assimilées",
+          "classe": 1
+        },
+        {
+          "numero": "203",
+          "libelle": "Frais de recherche et développement",
+          "classe": 2
+        },
+        {
+          "numero": "207",
+          "libelle": "Écart d'acquisition (Goodwill)",
+          "classe": 2
+        },
+        {
+          "numero": "281",
+          "libelle": "Amortissements des immobilisations corporelles",
+          "classe": 2
+        },
+        {
+          "numero": "291",
+          "libelle": "Pertes de valeur des immobilisations corporelles",
+          "classe": 2
+        },
+        {
+          "numero": "30",
+          "libelle": "Stocks de marchandises",
+          "classe": 3
+        },
+        {
+          "numero": "31",
+          "libelle": "Matières premières et fournitures",
+          "classe": 3
+        },
+        {
+          "numero": "32",
+          "libelle": "Autres approvisionnements (Matières consommables, emballages)",
+          "classe": 3
+        },
+        {
+          "numero": "33",
+          "libelle": "En-cours de production de biens",
+          "classe": 3
+        },
+        {
+          "numero": "34",
+          "libelle": "En-cours de production de services",
+          "classe": 3
+        },
+        {
+          "numero": "35",
+          "libelle": "Stocks de produits (Finis, intermédiaires, sous-produits)",
+          "classe": 3
+        },
+        {
+          "numero": "355",
+          "libelle": "Stocks de produits finis",
+          "classe": 3
+        },
+        {
+          "numero": "380",
+          "libelle": "Achats de marchandises stockés",
+          "classe": 3
+        },
+        {
+          "numero": "381",
+          "libelle": "Achats de matières premières stockés",
+          "classe": 3
+        },
+        {
+          "numero": "390",
+          "libelle": "Pertes de valeur des stocks de marchandises",
+          "classe": 3
+        },
+        {
+          "numero": "444",
+          "libelle": "État - Impôt sur les bénéfices (IBS ou IRG)",
+          "classe": 4
+        },
+        {
+          "numero": "4458",
+          "libelle": "État - TVA à régulariser / autres TVA",
+          "classe": 4
+        },
+        {
+          "numero": "447",
+          "libelle": "État - TAP (Taxe sur Activité Professionnelle)",
+          "classe": 4
+        },
+        {
+          "numero": "448",
+          "libelle": "État - Autres impôts, charges à payer / TAP à payer",
+          "classe": 4
+        },
+        {
+          "numero": "455",
+          "libelle": "Associés - Comptes courants",
+          "classe": 4
+        },
+        {
+          "numero": "457",
+          "libelle": "Associés - Dividendes à payer",
+          "classe": 4
+        },
+        {
+          "numero": "467",
+          "libelle": "Autres créditeurs ou débiteurs divers",
+          "classe": 4
+        },
+        {
+          "numero": "486",
+          "libelle": "Charges constatées d'avance",
+          "classe": 4
+        },
+        {
+          "numero": "487",
+          "libelle": "Produits constatés d'avance",
+          "classe": 4
+        },
+        {
+          "numero": "503",
+          "libelle": "Valeurs mobilières de placement (Actions)",
+          "classe": 5
+        },
+        {
+          "numero": "506",
+          "libelle": "Valeurs mobilières de placement (Obligations)",
+          "classe": 5
         }
       ],
       "factures": [
+        {
+          "id": "f-3",
+          "numero": "FACT-2026-003",
+          "type": "VENTE",
+          "date": "2026-06-22",
+          "tiersNom": "Client Comptant Alger",
+          "paymentMethod": "CASH",
+          "timbre": 2400,
+          "totalHT": 240000,
+          "totalTVA": 45600,
+          "totalTTC": 288000,
+          "isAccounted": true,
+          "journalEntryId": "ecr-auto-1786708330029",
+          "paymentJournalEntryId": "pay-auto-1786708330029",
+          "items": [
+            {
+              "id": "i-5",
+              "tvaRate": 19,
+              "quantity": 5,
+              "unitPrice": 48000,
+              "description": "Matériel informatique reconditionné"
+            }
+          ]
+        },
         {
           "id": "f-1",
           "numero": "FACT-2026-001",
@@ -795,101 +852,43 @@
           ]
         },
         {
-          "id": "f-3",
-          "numero": "FACT-2026-003",
+          "id": "f-1786708280999",
+          "numero": "FAC-2026-000003",
           "type": "VENTE",
-          "date": "2026-06-22",
-          "tiersNom": "Client Comptant Alger",
-          "paymentMethod": "CASH",
-          "timbre": 2400,
-          "totalHT": 240000,
-          "totalTVA": 45600,
-          "totalTTC": 288000,
+          "date": "2025-02-13",
+          "tiersNom": "MOUFFAK KAMEL",
+          "paymentMethod": "CREDIT",
+          "timbre": 0,
+          "totalHT": 562300,
+          "totalTVA": 106837,
+          "totalTTC": 669137,
           "isAccounted": false,
           "items": [
             {
-              "id": "i-5",
+              "id": "it-scan-1786708264874-0",
               "tvaRate": 19,
-              "quantity": 5,
-              "unitPrice": 48000,
-              "description": "Matériel informatique reconditionné"
+              "quantity": 1,
+              "unitPrice": 412500,
+              "description": "5677 Eu"
+            },
+            {
+              "id": "it-scan-1786708264874-1",
+              "tvaRate": 19,
+              "quantity": 1,
+              "unitPrice": 91000,
+              "description": "Armoire de brassage 22U 600*1000"
+            },
+            {
+              "id": "it-scan-1786708264874-2",
+              "tvaRate": 19,
+              "quantity": 1,
+              "unitPrice": 58800,
+              "description": "5677 Eu"
             }
           ]
         }
       ],
       "ecritures": [
-        {
-          "id": "ecr-0",
-          "date": "2026-01-01",
-          "pieceRef": "DEC-01",
-          "libelle": "Constitution du capital social",
-          "journal": "OD",
-          "lignes": [
-            {
-              "debit": 5000000,
-              "credit": 0,
-              "compteNumero": "512"
-            },
-            {
-              "debit": 0,
-              "credit": 5000000,
-              "compteNumero": "101"
-            }
-          ]
-        },
-        {
-          "id": "ecr-f1",
-          "date": "2026-06-15",
-          "pieceRef": "FACT-2026-001",
-          "libelle": "Vente client Boumerdes Distribution",
-          "journal": "VENTE",
-          "lignes": [
-            {
-              "debit": 1630300,
-              "credit": 0,
-              "compteNumero": "411"
-            },
-            {
-              "debit": 0,
-              "credit": 1370000,
-              "compteNumero": "700"
-            },
-            {
-              "debit": 0,
-              "credit": 260300,
-              "compteNumero": "4457"
-            }
-          ]
-        },
-        {
-          "id": "ecr-f2",
-          "date": "2026-06-10",
-          "pieceRef": "FACT-2026-002",
-          "libelle": "Achat grossiste Algiers Tech Spares",
-          "journal": "ACHAT",
-          "lignes": [
-            {
-              "debit": 700000,
-              "credit": 0,
-              "compteNumero": "600"
-            },
-            {
-              "debit": 45000,
-              "credit": 0,
-              "compteNumero": "607"
-            },
-            {
-              "debit": 137050,
-              "credit": 0,
-              "compteNumero": "44566"
-            },
-            {
-              "debit": 0,
-              "credit": 882050,
-              "compteNumero": "401"
-            }
-          ]
-        },
         {
           "id": "ecr-3",
           "date": "2026-06-25",
@@ -932,22 +931,143 @@
               "compteNumero": "421"
             }
           ]
+        },
+        {
+          "id": "ecr-0",
+          "date": "2026-01-01",
+          "pieceRef": "DEC-01",
+          "libelle": "Constitution du capital social",
+          "journal": "OD",
+          "lignes": [
+            {
+              "debit": 5000000,
+              "credit": 0,
+              "compteNumero": "512"
+            },
+            {
+              "debit": 0,
+              "credit": 5000000,
+              "compteNumero": "101"
+            }
+          ]
+        },
+        {
+          "id": "ecr-f2",
+          "date": "2026-06-10",
+          "pieceRef": "FACT-2026-002",
+          "libelle": "Achat grossiste Algiers Tech Spares",
+          "journal": "ACHAT",
+          "lignes": [
+            {
+              "debit": 700000,
+              "credit": 0,
+              "compteNumero": "600"
+            },
+            {
+              "debit": 45000,
+              "credit": 0,
+              "compteNumero": "607"
+            },
+            {
+              "debit": 137050,
+              "credit": 0,
+              "compteNumero": "44566"
+            },
+            {
+              "debit": 0,
+              "credit": 882050,
+              "compteNumero": "401"
+            }
+          ]
+        },
+        {
+          "id": "ecr-f1",
+          "date": "2026-06-15",
+          "pieceRef": "FACT-2026-001",
+          "libelle": "Vente client Boumerdes Distribution",
+          "journal": "VENTE",
+          "lignes": [
+            {
+              "debit": 1630300,
+              "credit": 0,
+              "compteNumero": "411"
+            },
+            {
+              "debit": 0,
+              "credit": 1370000,
+              "compteNumero": "700"
+            },
+            {
+              "debit": 0,
+              "credit": 260300,
+              "compteNumero": "4457"
+            }
+          ]
+        },
+        {
+          "id": "ecr-auto-1786708330029",
+          "date": "2026-06-22",
+          "pieceRef": "FACT-2026-003",
+          "libelle": "Vente - Client Comptant Alger (Automatique)",
+          "journal": "VENTE",
+          "lignes": [
+            {
+              "debit": 288000,
+              "credit": 0,
+              "compteNumero": "411"
+            },
+            {
+              "debit": 0,
+              "credit": 240000,
+              "compteNumero": "700"
+            },
+            {
+              "debit": 0,
+              "credit": 45600,
+              "compteNumero": "4457"
+            },
+            {
+              "debit": 0,
+              "credit": 2400,
+              "compteNumero": "447"
+            }
+          ]
+        },
+        {
+          "id": "pay-auto-1786708330029",
+          "date": "2026-06-22",
+          "pieceRef": "FACT-2026-003",
+          "libelle": "Encaissement Espèces - Facture FACT-2026-003 - Client Comptant Alger (Automatique)",
+          "journal": "CAISSE",
+          "lignes": [
+            {
+              "debit": 288000,
+              "credit": 0,
+              "compteNumero": "53"
+            },
+            {
+              "debit": 0,
+              "credit": 288000,
+              "compteNumero": "411"
+            }
+          ]
         }
       ],
       "declarationsG50": [
         {
-          "month": "06",
-          "year": "2026",
-          "caTotal": 150000,
-          "tvaDue": 28500,
-          "timbre": 0,
-          "tapDue": 0,
-          "irgDue": 0,
-          "ibsDue": 0,
-          "totalDue": 28500,
-          "isPaid": false,
-          "id": "1786701791064",
-          "dateDeclaration": "2026-08-14T10:03:11.064Z"
+          "id": "1786702481276",
+          "tap": 0,
+          "month": "2026-06",
+          "status": "FINAL",
+          "createdAt": "2026-08-14T10:14:41.276Z",
+          "tvaAPayer": 147200,
+          "updatedAt": "2026-08-14T10:15:15.896Z",
+          "irgSalaires": 34500,
+          "totalAPayer": 181700,
+          "tvaCollectee": 305900,
+          "tvaDeductible": 143700,
+          "chiffreAffaire": 1610000,
+          "dateDeclaration": "2026-08-14T10:14:41.276Z"
         }
       ],
       "declarationsG12": []

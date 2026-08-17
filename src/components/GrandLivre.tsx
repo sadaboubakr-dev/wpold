@@ -162,7 +162,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-zinc-100 tracking-tight flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-primary" />
             Grand Livre & Balance
           </h1>
@@ -252,7 +252,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
             <div className="bg-primary/5 p-5 rounded-3xl border border-primary/20 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-5">
               <div>
                 <span className="text-[10px] uppercase font-black text-primary tracking-wider">Fiche de Compte Actuelle</span>
-                <h3 className="text-lg font-black text-white mt-1.5 flex items-center gap-2">
+                <h3 className="text-lg font-black text-zinc-100 mt-1.5 flex items-center gap-2">
                   <span className="font-mono bg-primary text-white px-2.5 py-0.5 rounded-lg text-sm font-black tracking-tight">{selectedAccountObj.numero}</span>
                   {selectedAccountObj.libelle}
                 </h3>
@@ -260,11 +260,11 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
               <div className="flex flex-wrap gap-4 text-xs font-mono">
                 <div className="bg-zinc-950 px-4 py-2 rounded-2xl border border-zinc-850 text-end">
                   <span className="text-zinc-500 block text-[9px] uppercase font-black tracking-wider">Total Débit</span>
-                  <span className="font-extrabold text-white text-sm">{totalDebitGL?.toLocaleString()} DA</span>
+                  <span className="font-extrabold text-zinc-100 text-sm">{totalDebitGL?.toLocaleString()} DA</span>
                 </div>
                 <div className="bg-zinc-950 px-4 py-2 rounded-2xl border border-zinc-850 text-end">
                   <span className="text-zinc-500 block text-[9px] uppercase font-black tracking-wider">Total Crédit</span>
-                  <span className="font-extrabold text-white text-sm">{totalCreditGL?.toLocaleString()} DA</span>
+                  <span className="font-extrabold text-zinc-100 text-sm">{totalCreditGL?.toLocaleString()} DA</span>
                 </div>
                 <div className="bg-zinc-950 px-4 py-2 rounded-2xl border border-primary/10 text-end">
                   <span className="text-primary/70 block text-[9px] uppercase font-black tracking-wider">Solde Final</span>
@@ -305,7 +305,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
                           </span>
                         </td>
                         <td className="px-6 py-4 text-zinc-300">{line.pieceRef || '-'}</td>
-                        <td className="px-6 py-4 font-sans text-white font-bold">{line.libelle}</td>
+                        <td className="px-6 py-4 font-sans text-zinc-100 font-bold">{line.libelle}</td>
                         <td className="px-6 py-4 text-end text-zinc-100 font-bold">
                           {line.debit > 0 ? line.debit?.toLocaleString() : '-'}
                         </td>
@@ -339,7 +339,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
             <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-3xl border border-zinc-800/80 shadow-md flex items-center justify-between">
               <div>
                 <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider block">Mouvements Cumulés</span>
-                <div className="text-xl font-black font-mono text-white mt-1.5">
+                <div className="text-xl font-black font-mono text-zinc-100 mt-1.5">
                   {balanceTotalDebit?.toLocaleString()} DA
                 </div>
                 <div className="text-[10px] text-zinc-500 font-medium mt-1">Total débits égal total crédits ?</div>
@@ -364,8 +364,8 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
                 <div className="text-[10px] text-zinc-500 font-medium mt-1">Conforme au principe de clôture SCF</div>
               </div>
               <div className="text-end font-mono text-[10px] text-zinc-400 space-y-1">
-                <div>Soldes Débiteurs: <span className="font-extrabold text-white">{balanceTotalSoldeDebiteur?.toLocaleString()} DA</span></div>
-                <div>Soldes Créditeurs: <span className="font-extrabold text-white">{balanceTotalSoldeCrediteur?.toLocaleString()} DA</span></div>
+                <div>Soldes Débiteurs: <span className="font-extrabold text-zinc-100">{balanceTotalSoldeDebiteur?.toLocaleString()} DA</span></div>
+                <div>Soldes Créditeurs: <span className="font-extrabold text-zinc-100">{balanceTotalSoldeCrediteur?.toLocaleString()} DA</span></div>
               </div>
             </div>
           </div>
@@ -392,7 +392,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
                   {balanceRows.length > 0 ? (
                     balanceRows.map((row) => (
                       <tr key={row.numero} className="hover:bg-zinc-800/20 transition-all">
-                        <td className="px-6 py-4 text-white font-extrabold">{row.numero}</td>
+                        <td className="px-6 py-4 text-zinc-100 font-extrabold">{row.numero}</td>
                         <td className="px-6 py-4 font-sans text-zinc-300 font-bold">{row.libelle}</td>
                         
                         <td className="px-4 py-4 text-end text-zinc-400 border-s border-zinc-800/30">
@@ -419,7 +419,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
                   )}
                   {/* Totals row */}
                   {balanceRows.length > 0 && (
-                    <tr className="bg-zinc-950/60 font-black text-white uppercase tracking-wider text-[10px]">
+                    <tr className="bg-zinc-950/60 font-black text-zinc-100 uppercase tracking-wider text-[10px]">
                       <td className="px-6 py-5 font-sans text-center" colSpan={2}>
                         TOTAL GENERAL BALANCE
                       </td>

@@ -2,6 +2,73 @@
 @import "tailwindcss";
 
 :root {
+  --background: #f8fafc;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(16, 185, 129, 0.25) 0%, rgba(52, 211, 153, 0.12) 30%, rgba(5, 150, 105, 0.04) 55%, transparent 75%),
+                 radial-gradient(ellipse 85% 65% at 90% 15%, rgba(225, 29, 72, 0.14) 0%, rgba(239, 68, 68, 0.05) 40%, transparent 70%),
+                 radial-gradient(ellipse 75% 60% at 50% 50%, rgba(16, 185, 129, 0.14) 0%, rgba(52, 211, 153, 0.05) 35%, transparent 68%),
+                 radial-gradient(ellipse 90% 75% at 85% 85%, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.08) 35%, rgba(0, 122, 61, 0.04) 55%, transparent 75%),
+                 radial-gradient(ellipse 80% 65% at 15% 85%, rgba(225, 29, 72, 0.13) 0%, rgba(210, 16, 52, 0.04) 40%, transparent 70%),
+                 radial-gradient(ellipse 60% 50% at 50% 90%, rgba(52, 211, 153, 0.12) 0%, rgba(16, 185, 129, 0.04) 40%, transparent 70%),
+                 #f8fafc;
+  --foreground: #0f172a;
+  
+  /* High-contrast light mode tokens */
+  --zinc-50: #020617;
+  --zinc-100: #09090b;
+  --zinc-200: #0f172a;
+  --zinc-300: #1e293b;
+  --zinc-350: #334155;
+  --zinc-400: #475569;
+  --zinc-450: #64748b;
+  --zinc-500: #64748b;
+  --zinc-600: #cbd5e1;
+  --zinc-700: #cbd5e1;
+  --zinc-750: #cbd5e1;
+  --zinc-800: #e2e8f0;
+  --zinc-850: #e2e8f0;
+  --zinc-900: #f1f5f9;
+  --zinc-950: #ffffff;
+  
+  --content1: #f1f5f9;
+  --content2: #cbd5e1;
+  --content3: #cbd5e1;
+  --content4: #94a3b8;
+}
+
+:root.light {
+  --background: #f8fafc;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(16, 185, 129, 0.25) 0%, rgba(52, 211, 153, 0.12) 30%, rgba(5, 150, 105, 0.04) 55%, transparent 75%),
+                 radial-gradient(ellipse 85% 65% at 90% 15%, rgba(225, 29, 72, 0.14) 0%, rgba(239, 68, 68, 0.05) 40%, transparent 70%),
+                 radial-gradient(ellipse 75% 60% at 50% 50%, rgba(16, 185, 129, 0.14) 0%, rgba(52, 211, 153, 0.05) 35%, transparent 68%),
+                 radial-gradient(ellipse 90% 75% at 85% 85%, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.08) 35%, rgba(0, 122, 61, 0.04) 55%, transparent 75%),
+                 radial-gradient(ellipse 80% 65% at 15% 85%, rgba(225, 29, 72, 0.13) 0%, rgba(210, 16, 52, 0.04) 40%, transparent 70%),
+                 radial-gradient(ellipse 60% 50% at 50% 90%, rgba(52, 211, 153, 0.12) 0%, rgba(16, 185, 129, 0.04) 40%, transparent 70%),
+                 #f8fafc;
+  --foreground: #0f172a;
+  
+  --zinc-50: #020617;
+  --zinc-100: #09090b;
+  --zinc-200: #0f172a;
+  --zinc-300: #1e293b;
+  --zinc-350: #334155;
+  --zinc-400: #475569;
+  --zinc-450: #64748b;
+  --zinc-500: #64748b;
+  --zinc-600: #cbd5e1;
+  --zinc-700: #cbd5e1;
+  --zinc-750: #cbd5e1;
+  --zinc-800: #e2e8f0;
+  --zinc-850: #e2e8f0;
+  --zinc-900: #f1f5f9;
+  --zinc-950: #ffffff;
+  
+  --content1: #f1f5f9;
+  --content2: #cbd5e1;
+  --content3: #cbd5e1;
+  --content4: #94a3b8;
+}
+
+:root.dark {
   --background: #09090b;
   --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(16, 185, 129, 0.26) 0%, rgba(52, 211, 153, 0.12) 30%, rgba(5, 150, 105, 0.05) 55%, transparent 75%),
                  radial-gradient(ellipse 85% 65% at 90% 15%, rgba(225, 29, 72, 0.15) 0%, rgba(239, 68, 68, 0.06) 40%, transparent 70%),
@@ -32,40 +99,6 @@
   --content2: #27272a;
   --content3: #3f3f46;
   --content4: #52525b;
-}
-
-:root.light {
-  --background: #f8fafc;
-  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(16, 185, 129, 0.25) 0%, rgba(52, 211, 153, 0.12) 30%, rgba(5, 150, 105, 0.04) 55%, transparent 75%),
-                 radial-gradient(ellipse 85% 65% at 90% 15%, rgba(225, 29, 72, 0.14) 0%, rgba(239, 68, 68, 0.05) 40%, transparent 70%),
-                 radial-gradient(ellipse 75% 60% at 50% 50%, rgba(16, 185, 129, 0.14) 0%, rgba(52, 211, 153, 0.05) 35%, transparent 68%),
-                 radial-gradient(ellipse 90% 75% at 85% 85%, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.08) 35%, rgba(0, 122, 61, 0.04) 55%, transparent 75%),
-                 radial-gradient(ellipse 80% 65% at 15% 85%, rgba(225, 29, 72, 0.13) 0%, rgba(210, 16, 52, 0.04) 40%, transparent 70%),
-                 radial-gradient(ellipse 60% 50% at 50% 90%, rgba(52, 211, 153, 0.12) 0%, rgba(16, 185, 129, 0.04) 40%, transparent 70%),
-                 #f8fafc;
-  --foreground: #0f172a;
-  
-  /* Swapped zinc values for high-contrast light mode */
-  --zinc-50: #020617;
-  --zinc-100: #09090b;
-  --zinc-200: #0f172a;
-  --zinc-300: #1e293b;
-  --zinc-350: #334155;
-  --zinc-400: #475569;
-  --zinc-450: #64748b;
-  --zinc-500: #64748b;
-  --zinc-600: #cbd5e1;
-  --zinc-700: #cbd5e1;
-  --zinc-750: #cbd5e1;
-  --zinc-800: #e2e8f0;
-  --zinc-850: #e2e8f0;
-  --zinc-900: #f1f5f9;
-  --zinc-950: #ffffff;
-  
-  --content1: #f1f5f9;
-  --content2: #cbd5e1;
-  --content3: #cbd5e1;
-  --content4: #94a3b8;
 }
 
 @theme {
@@ -121,6 +154,43 @@
   --radius-xl: 12px;
   --radius-2xl: 16px;
   --radius-3xl: 24px;
+}
+
+/* Base Headings & Text Color Defaults */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    color: inherit;
+  }
+
+  ::selection {
+    background-color: #007A3D !important;
+    color: #ffffff !important;
+    text-shadow: none !important;
+  }
+
+  ::-moz-selection {
+    background-color: #007A3D !important;
+    color: #ffffff !important;
+    text-shadow: none !important;
+  }
+
+  *::selection {
+    background-color: #007A3D !important;
+    color: #ffffff !important;
+    text-shadow: none !important;
+  }
+
+  *::-moz-selection {
+    background-color: #007A3D !important;
+    color: #ffffff !important;
+    text-shadow: none !important;
+  }
+}
+
+/* Force pure white text on banner container in both light & dark modes */
+.banner-white-force,
+.banner-white-force * {
+  color: #ffffff !important;
 }
 
 /* Glassmorphism, Soft Gradients, Reflections & Ambient Light Utilities */

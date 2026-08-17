@@ -197,7 +197,7 @@ export default function Tiers({ factures, comptes }: TiersProps) {
               onClick={() => setFilterType('ALL')}
               className={`px-4 py-2 text-xs font-black tracking-wide rounded-xl transition-all cursor-pointer ${
                 filterType === 'ALL'
-                  ? 'bg-zinc-900 text-white shadow-lg border border-zinc-800/80'
+                  ? 'bg-zinc-900 text-zinc-100 shadow-lg border border-zinc-800/80'
                   : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >

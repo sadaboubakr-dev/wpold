@@ -6,7 +6,7 @@
 import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDairaId } from 'algeria-locations';
 import React, { useState, useEffect } from 'react';
 import { EnterpriseInfo } from '../types';
-import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy, UserCheck, UserX } from 'lucide-react';
+import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy, UserCheck, UserX, Check } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 import SupabaseStorageManager from './SupabaseStorageManager';
@@ -85,6 +85,8 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
   } | null>(null);
   const [isTestingDb, setIsTestingDb] = useState(false);
   const [testError, setTestError] = useState('');
+  const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const handleTestDbConnections = React.useCallback(async () => {
     setIsTestingDb(true);
@@ -138,6 +140,51 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       setIsTestingDb(false);
     }
   }, []);
+
+  const handleSyncPush = async () => {
+    setIsSyncingSupabase(true);
+    setSyncFeedback(null);
+    try {
+      const res = await fetch('/api/supabase/sync-push', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data?.success) {
+        setSyncFeedback({ type: 'success', message: data.message || 'Données synchronisées avec succès vers Supabase !' });
+        await handleTestDbConnections();
+      } else {
+        throw new Error(data?.error || 'Erreur lors de la synchronisation vers Supabase.');
+      }
+    } catch (err: any) {
+      setSyncFeedback({ type: 'error', message: err.message || 'Échec de la synchronisation vers Supabase.' });
+    } finally {
+      setIsSyncingSupabase(false);
+    }
+  };
+
+  const handleSyncPull = async () => {
+    setIsSyncingSupabase(true);
+    setSyncFeedback(null);
+    try {
+      const res = await fetch('/api/supabase/sync-pull', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data?.success) {
+        setSyncFeedback({ type: 'success', message: data.message || 'Données rechargées depuis Supabase avec succès !' });
+        await handleTestDbConnections();
+        try {
+          const entRes = await fetch('/api/enterprise');
+          const entData = await parseJsonSafe<any>(entRes);
+          if (entData) {
+            await onUpdateEnterprise(entData);
+          }
+        } catch (_) {}
+      } else {
+        throw new Error(data?.error || 'Erreur lors de la récupération depuis Supabase.');
+      }
+    } catch (err: any) {
+      setSyncFeedback({ type: 'error', message: err.message || 'Échec du rechargement depuis Supabase.' });
+    } finally {
+      setIsSyncingSupabase(false);
+    }
+  };
 
   useEffect(() => {
     handleTestDbConnections();
@@ -347,7 +394,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="space-y-1">
-        <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+        <h1 className="text-2xl font-black text-zinc-100 tracking-tight flex items-center gap-2">
           <SettingsIcon className="w-7 h-7 text-primary" />
           Configuration de l'Entreprise
         </h1>
@@ -669,6 +716,66 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             <span>{testError}</span>
           </div>
         )}
+
+        {syncFeedback && (
+          <div className={`p-4 rounded-2xl text-xs font-bold border flex items-center justify-between gap-3 animate-fade-in ${
+            syncFeedback.type === 'success' 
+              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+              : 'bg-danger/10 text-danger border-danger/20'
+          }`}>
+            <div className="flex items-center gap-2.5">
+              {syncFeedback.type === 'success' ? <Check className="w-5 h-5 shrink-0" /> : <AlertCircle className="w-5 h-5 shrink-0" />}
+              <span>{syncFeedback.message}</span>
+            </div>
+            <button
+              onClick={() => setSyncFeedback(null)}
+              className="text-xs opacity-75 hover:opacity-100 font-normal underline"
+            >
+              Fermer
+            </button>
+          </div>
+        )}
+
+        {/* Supabase Action Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-zinc-950/50 rounded-2xl border border-zinc-800/80">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-xs font-bold text-zinc-300">Connexion Directe Supabase</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSyncPush}
+              disabled={isSyncingSupabase || isTestingDb}
+              className="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
+              title="Envoyer l'état actuel vers Supabase PostgreSQL"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {isSyncingSupabase ? 'Synchronisation...' : 'Synchroniser vers Supabase (Push)'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSyncPull}
+              disabled={isSyncingSupabase || isTestingDb}
+              className="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
+              title="Recharger les données fraîches depuis Supabase PostgreSQL"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Recharger depuis Supabase (Pull)
+            </button>
+
+            <button
+              type="button"
+              onClick={handleTestDbConnections}
+              disabled={isTestingDb || isSyncingSupabase}
+              className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isTestingDb ? 'animate-spin' : ''}`} />
+              Tester connexion
+            </button>
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Supabase Card */}

@@ -216,7 +216,7 @@ export default function Companies({
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-zinc-100 tracking-tight flex items-center gap-2">
             <Building2 className="w-7 h-7 text-primary" />
             Gestion Multi-Sociétés
           </h1>
@@ -645,7 +645,7 @@ export default function Companies({
                           <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                          <h3 className="font-extrabold text-white text-sm line-clamp-1">{group.nom}</h3>
+                          <h3 className="font-extrabold text-zinc-100 text-sm line-clamp-1">{group.nom}</h3>
                           <p className="text-[10px] text-zinc-500 font-mono tracking-tight mt-0.5">
                             Régime : {group.regime === 'REEL' ? 'Réel' : 'IFU'}
                           </p>

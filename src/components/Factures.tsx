@@ -307,6 +307,10 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
     setItems(items.filter(it => it.id !== id));
   };
 
+  const handleUpdateItem = (id: string, updates: Partial<FactureItem>) => {
+    setItems(prev => prev.map(it => it.id === id ? { ...it, ...updates } : it));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -807,118 +811,267 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
 
             {/* Line Items Manager */}
             <div className="space-y-4">
-              <h4 className="text-xs font-black uppercase tracking-widest text-zinc-500">Lignes d'Articles / Prestations</h4>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h4 className="text-xs font-black uppercase tracking-widest text-zinc-400 flex items-center gap-2">
+                  Lignes d'Articles / Prestations
+                  <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">
+                    {items.length} {items.length <= 1 ? 'article' : 'articles'}
+                  </span>
+                </h4>
+                <span className="text-[11px] text-zinc-400 font-medium flex items-center gap-1.5 bg-zinc-900/60 px-2.5 py-1 rounded-lg border border-zinc-800/60">
+                  <Pencil className="w-3 h-3 text-emerald-400" />
+                  Désignation et valeurs modifiables directement
+                </span>
+              </div>
               
               {/* Item Adder Form */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end p-4 bg-zinc-950/40 border border-zinc-850 rounded-2xl">
-                <div className="md:col-span-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end p-4 bg-zinc-950/40 border border-zinc-850 rounded-2xl">
+                <div className="sm:col-span-2 md:col-span-5">
                   <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Désignation</label>
                   <input
                     type="text"
-                    placeholder="Description de l'article"
+                    placeholder="Ex: Prestation de conseil, Marchandise..."
                     value={itemDesc}
                     onChange={(e) => setItemDesc(e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
                   />
                 </div>
-                <div className="md:col-span-2">
+                <div>
                   <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Quantité</label>
                   <input
                     type="number"
                     min="1"
                     value={itemQty}
                     onChange={(e) => setItemQty(parseInt(e.target.value) || 1)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
                   />
                 </div>
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Prix Unitaire (DA)</label>
+                <div>
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Prix Unit. (DA)</label>
                   <input
                     type="number"
                     min="0"
                     value={itemPrice}
                     onChange={(e) => setItemPrice(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
                   />
                 </div>
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Taux TVA (%)</label>
+                <div>
+                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">TVA (%)</label>
                   <select
                     value={itemTva}
                     onChange={(e) => setItemTva(parseInt(e.target.value))}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
                   >
                     <option value="19">19% (Standard)</option>
                     <option value="9">9% (Réduit)</option>
                     <option value="0">0% (Exonéré)</option>
                   </select>
                 </div>
-                <div className="md:col-span-1">
+                <div className="sm:col-span-2 md:col-span-2">
                   <button
                     type="button"
                     onClick={handleAddItem}
-                    className="w-full bg-primary hover:bg-primary/90 text-white p-2 rounded-xl text-xs font-black flex items-center justify-center transition-all h-9 cursor-pointer shadow-md shadow-primary/10"
+                    className="w-full bg-primary hover:bg-primary/90 text-white p-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all h-[42px] cursor-pointer shadow-md shadow-primary/10"
                     title="Ajouter la ligne"
                   >
-                    <PlusCircle className="w-5 h-5" />
+                    <PlusCircle className="w-4.5 h-4.5" />
+                    <span>Ajouter</span>
                   </button>
                 </div>
               </div>
 
-              {/* Items List Table */}
-              <div className="border border-zinc-850 rounded-2xl overflow-hidden bg-zinc-950/20">
-                <table className="w-full border-collapse text-start text-xs text-zinc-300">
-                  <thead className="bg-zinc-900/50 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-850 tracking-wider">
-                    <tr>
-                      <th className="px-4 py-3">Désignation</th>
-                      <th className="px-4 py-3 text-center">Quantité</th>
-                      <th className="px-4 py-3 text-end">Prix Unitaire</th>
-                      <th className="px-4 py-3 text-center">TVA</th>
-                      <th className="px-4 py-3 text-end">Montant HT</th>
-                      <th className="px-4 py-3 text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-800/40">
-                    {items.length > 0 ? (
-                      items.map((it, idx) => {
-                        const desc = it.description || (it as any).libelle || "Article sans nom";
-                        const qty = it.quantity !== undefined ? it.quantity : ((it as any).quantite !== undefined ? (it as any).quantite : 0);
-                        const price = it.unitPrice !== undefined ? it.unitPrice : ((it as any).prixUnitaire !== undefined ? (it as any).prixUnitaire : 0);
-                        const tva = it.tvaRate !== undefined ? it.tvaRate : ((it as any).tva !== undefined ? (it as any).tva : 19);
-                        return (
-                          <tr key={it.id || idx} className="hover:bg-zinc-800/20 transition-colors">
-                            <td className="px-4 py-3 text-zinc-100 font-bold">{desc}</td>
-                            <td className="px-4 py-3 text-center font-mono font-semibold">{qty}</td>
-                            <td className="px-4 py-3 text-end font-mono">{(price || 0)?.toLocaleString()} DA</td>
-                            <td className="px-4 py-3 text-center">
-                              <span className="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700/50 text-zinc-400 font-mono text-[10px] font-bold">
-                                {tva}%
+              {/* Items List (Mobile Friendly Card View for small screens & Full Editable Table for desktop) */}
+              <div className="space-y-3">
+                {/* Mobile View (Cards) */}
+                <div className="block md:hidden space-y-3">
+                  {items.length > 0 ? (
+                    items.map((it, idx) => {
+                      const desc = it.description || (it as any).libelle || "";
+                      const qty = it.quantity !== undefined ? it.quantity : ((it as any).quantite !== undefined ? (it as any).quantite : 0);
+                      const price = it.unitPrice !== undefined ? it.unitPrice : ((it as any).prixUnitaire !== undefined ? (it as any).prixUnitaire : 0);
+                      const tva = it.tvaRate !== undefined ? it.tvaRate : ((it as any).tva !== undefined ? (it as any).tva : 19);
+                      const lineTotal = (qty || 0) * (price || 0);
+
+                      return (
+                        <div key={it.id || idx} className="bg-zinc-950/60 border border-zinc-850 rounded-2xl p-4 space-y-3 shadow-md">
+                          <div className="flex items-center justify-between gap-2 border-b border-zinc-850/60 pb-2.5">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">
+                              Ligne #{idx + 1}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-black font-mono text-zinc-100">
+                                {lineTotal.toLocaleString()} DA HT
                               </span>
-                            </td>
-                            <td className="px-4 py-3 text-end font-mono font-bold text-zinc-100">
-                              {((qty || 0) * (price || 0))?.toLocaleString()} DA
-                            </td>
-                            <td className="px-4 py-3 text-end">
                               <button
                                 type="button"
                                 onClick={() => handleRemoveItem(it.id)}
-                                className="text-danger hover:text-danger/80 p-1.5 rounded-lg hover:bg-zinc-800/50 transition-all cursor-pointer"
+                                className="text-red-400 hover:text-red-300 p-1.5 rounded-lg hover:bg-red-500/10 transition-all cursor-pointer"
+                                title="Supprimer la ligne"
                               >
                                 <Trash className="w-4 h-4" />
                               </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+                              <Pencil className="w-3 h-3 text-emerald-400" />
+                              Désignation (Modifiable)
+                            </label>
+                            <input
+                              type="text"
+                              value={desc}
+                              onChange={(e) => handleUpdateItem(it.id, { description: e.target.value })}
+                              placeholder="Désignation de l'article"
+                              className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 font-bold text-xs focus:outline-none transition-colors"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2">
+                            <div>
+                              <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1">
+                                Qté
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={qty}
+                                onChange={(e) => handleUpdateItem(it.id, { quantity: Math.max(1, parseInt(e.target.value) || 1) })}
+                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1">
+                                Prix U. (DA)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={price}
+                                onChange={(e) => handleUpdateItem(it.id, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
+                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2 py-1.5 text-end font-mono font-bold text-xs text-zinc-100 focus:outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1">
+                                TVA
+                              </label>
+                              <select
+                                value={tva}
+                                onChange={(e) => handleUpdateItem(it.id, { tvaRate: parseInt(e.target.value) })}
+                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-1.5 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none"
+                              >
+                                <option value="19">19%</option>
+                                <option value="9">9%</option>
+                                <option value="0">0%</option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="p-6 text-center text-zinc-500 font-bold bg-zinc-950/30 rounded-2xl border border-zinc-850 text-xs">
+                      Aucun article saisi. Ajoutez des lignes ci-dessus.
+                    </div>
+                  )}
+                </div>
+
+                {/* Desktop View (Table with inline editable Designation & values) */}
+                <div className="hidden md:block border border-zinc-850 rounded-2xl overflow-hidden bg-zinc-950/20">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-start text-xs text-zinc-300 min-w-[650px]">
+                      <thead className="bg-zinc-900/60 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-850 tracking-wider">
+                        <tr>
+                          <th className="px-4 py-3 text-start min-w-[240px]">Désignation / Article</th>
+                          <th className="px-3 py-3 text-center w-24">Quantité</th>
+                          <th className="px-3 py-3 text-end w-36">Prix Unitaire</th>
+                          <th className="px-3 py-3 text-center w-24">TVA</th>
+                          <th className="px-4 py-3 text-end w-36">Montant HT</th>
+                          <th className="px-3 py-3 text-end w-16">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-800/40">
+                        {items.length > 0 ? (
+                          items.map((it, idx) => {
+                            const desc = it.description || (it as any).libelle || "";
+                            const qty = it.quantity !== undefined ? it.quantity : ((it as any).quantite !== undefined ? (it as any).quantite : 0);
+                            const price = it.unitPrice !== undefined ? it.unitPrice : ((it as any).prixUnitaire !== undefined ? (it as any).prixUnitaire : 0);
+                            const tva = it.tvaRate !== undefined ? it.tvaRate : ((it as any).tva !== undefined ? (it as any).tva : 19);
+                            return (
+                              <tr key={it.id || idx} className="hover:bg-zinc-800/20 transition-colors group">
+                                <td className="px-4 py-2.5">
+                                  <div className="relative flex items-center">
+                                    <input
+                                      type="text"
+                                      value={desc}
+                                      onChange={(e) => handleUpdateItem(it.id, { description: e.target.value })}
+                                      placeholder="Désignation de l'article"
+                                      className="w-full bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-zinc-100 font-bold text-xs focus:outline-none transition-all"
+                                    />
+                                    <Pencil className="w-3 h-3 text-zinc-600 group-hover:text-zinc-400 absolute end-2.5 pointer-events-none transition-colors" />
+                                  </div>
+                                </td>
+                                <td className="px-3 py-2.5 text-center">
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    value={qty}
+                                    onChange={(e) => handleUpdateItem(it.id, { quantity: Math.max(1, parseInt(e.target.value) || 1) })}
+                                    className="w-16 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none transition-all mx-auto"
+                                  />
+                                </td>
+                                <td className="px-3 py-2.5 text-end">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={price}
+                                      onChange={(e) => handleUpdateItem(it.id, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
+                                      className="w-24 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2 py-1.5 text-end font-mono font-bold text-xs text-zinc-100 focus:outline-none transition-all"
+                                    />
+                                    <span className="text-[10px] text-zinc-500 font-bold font-mono">DA</span>
+                                  </div>
+                                </td>
+                                <td className="px-3 py-2.5 text-center">
+                                  <select
+                                    value={tva}
+                                    onChange={(e) => handleUpdateItem(it.id, { tvaRate: parseInt(e.target.value) })}
+                                    className="bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-200 focus:outline-none transition-all"
+                                  >
+                                    <option value="19">19%</option>
+                                    <option value="9">9%</option>
+                                    <option value="0">0%</option>
+                                  </select>
+                                </td>
+                                <td className="px-4 py-2.5 text-end font-mono font-bold text-emerald-400">
+                                  {((qty || 0) * (price || 0))?.toLocaleString()} DA
+                                </td>
+                                <td className="px-3 py-2.5 text-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveItem(it.id)}
+                                    className="text-zinc-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-zinc-800/60 transition-all cursor-pointer"
+                                    title="Supprimer la ligne"
+                                  >
+                                    <Trash className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        ) : (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-8 text-center text-zinc-500 font-bold">
+                              Aucun article saisi. Ajoutez des lignes ci-dessus.
                             </td>
                           </tr>
-                        );
-                      })
-                    ) : (
-                      <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-zinc-500 font-bold">
-                          Aucun article saisi. Ajoutez des lignes ci-dessus.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1055,7 +1208,30 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
             </div>
           </div>
 
-          <div className="border border-zinc-850 rounded-2xl overflow-hidden bg-zinc-950/20">
+          {/* Invoice detail items on mobile (cards) and desktop (table) */}
+          <div className="block md:hidden space-y-2">
+            <div className="text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-1">Articles & Prestations</div>
+            {selectedFacture.items.map((it, i) => {
+              const desc = it.description || (it as any).libelle || "Article sans nom";
+              const qty = it.quantity !== undefined ? it.quantity : ((it as any).quantite !== undefined ? (it as any).quantite : 0);
+              const price = it.unitPrice !== undefined ? it.unitPrice : ((it as any).prixUnitaire !== undefined ? (it as any).prixUnitaire : 0);
+              const tva = it.tvaRate !== undefined ? it.tvaRate : ((it as any).tva !== undefined ? (it as any).tva : 19);
+              return (
+                <div key={it.id || i} className="p-3 bg-zinc-950/60 border border-zinc-850 rounded-xl space-y-1.5 text-xs">
+                  <div className="flex justify-between items-start">
+                    <span className="font-bold text-zinc-100">{desc}</span>
+                    <span className="font-mono font-bold text-emerald-400">{((qty || 0) * (price || 0))?.toLocaleString()} DA HT</span>
+                  </div>
+                  <div className="flex justify-between text-[11px] text-zinc-400 font-mono">
+                    <span>{qty} × {(price || 0)?.toLocaleString()} DA</span>
+                    <span className="bg-zinc-900 px-1.5 py-0.5 rounded border border-zinc-800 text-[10px]">TVA {tva}%</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block border border-zinc-850 rounded-2xl overflow-hidden bg-zinc-950/20">
             <table className="w-full text-start text-xs">
               <thead className="bg-zinc-900/50 text-[10px] font-black uppercase tracking-wider text-zinc-400 border-b border-zinc-850">
                 <tr>
@@ -1149,7 +1325,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
         </div>
       )}
 
-      {/* Invoices List Table */}
+      {/* Invoices List (Mobile Cards & Desktop Table) */}
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl overflow-hidden">
         <div className="px-6 py-4.5 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-900/20">
           <h3 className="font-black text-white text-xs uppercase tracking-widest flex items-center gap-2">
@@ -1157,7 +1333,89 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
           </h3>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile View (Cards) */}
+        <div className="block md:hidden divide-y divide-zinc-800/60">
+          {filteredFactures.length > 0 ? (
+            filteredFactures.map((facture) => (
+              <div key={facture.id} className="p-4 space-y-3 hover:bg-zinc-900/30 transition-colors">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-mono font-black text-zinc-100 text-sm block">{facture.numero}</span>
+                    <span className="text-zinc-500 font-medium text-[11px]">{facture.date}</span>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wide border ${
+                      facture.isAccounted ? 'bg-success-500/10 text-success border-success-500/20' : 'bg-warning/10 text-warning border-warning/20'
+                    }`}>
+                      {facture.isAccounted ? 'Comptabilisé' : 'Brouillon'}
+                    </span>
+                    {facture.isAccounted && facture.paymentMethod !== 'CREDIT' && (
+                      <span className="text-[8px] bg-primary/10 text-primary font-black uppercase tracking-wider px-2 py-0.5 rounded-md border border-primary/20">
+                        {facture.type === 'VENTE' ? 'Encaissé auto' : 'Décaissé auto'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="text-xs font-bold text-zinc-200">
+                  <span className="text-zinc-500 text-[10px] uppercase font-bold block">Tiers / Client</span>
+                  {facture.tiersNom}
+                </div>
+
+                <div className="flex justify-between items-center bg-zinc-950/60 p-3 rounded-xl border border-zinc-850">
+                  <div>
+                    <span className="text-zinc-500 text-[10px] uppercase font-bold block">Total TTC</span>
+                    <span className="font-mono font-black text-emerald-400 text-sm">{(facture.totalTTC || 0)?.toLocaleString()} DA</span>
+                  </div>
+                  <span className="inline-flex items-center rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[10px] font-black text-zinc-300 font-mono uppercase">
+                    {facture.paymentMethod}
+                  </span>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-1 border-t border-zinc-850/60">
+                  <button
+                    onClick={() => { setSelectedFacture(facture); setIsFormOpen(false); }}
+                    className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Voir
+                  </button>
+                  <button
+                    onClick={() => handleEditClick(facture)}
+                    className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Modifier
+                  </button>
+                  {!facture.isAccounted && (
+                    <button
+                      onClick={() => handleComptabiliser(facture.id)}
+                      disabled={isProcessingComptabiliser === facture.id}
+                      className="px-3 py-1.5 bg-warning/10 hover:bg-warning/20 text-warning border border-warning/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      SCF
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleDelete(facture.id)}
+                    className="p-1.5 text-red-400 hover:bg-red-500/10 rounded-lg cursor-pointer transition-colors"
+                    title="Supprimer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="p-8 text-center text-zinc-500 font-bold text-xs">
+              Aucune facture enregistrée dans cette catégorie.
+            </div>
+          )}
+        </div>
+
+        {/* Desktop View (Table) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full border-collapse text-start text-xs text-zinc-300">
             <thead className="bg-zinc-900/50 text-[10px] font-black uppercase tracking-widest text-zinc-400 border-b border-zinc-800/80">
               <tr>

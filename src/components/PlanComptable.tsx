@@ -296,7 +296,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
         {/* Classes quick list */}
         <div className="lg:col-span-1 space-y-2">
           <div className="bg-zinc-900/40 backdrop-blur-md p-4.5 rounded-2xl border border-zinc-800/80 shadow-md">
-            <h3 className="font-black text-white text-xs uppercase tracking-wider mb-3.5">Synthèse par Classe</h3>
+            <h3 className="font-black text-zinc-100 text-xs uppercase tracking-wider mb-3.5">Synthèse par Classe</h3>
             <div className="space-y-1.5">
               {classes.map((cls) => {
                 const count = comptes.filter(c => c.classe === cls.num).length;
@@ -337,7 +337,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
                 {filteredComptes.length > 0 ? (
                   filteredComptes.map((compte) => (
                     <tr key={compte.numero} className="hover:bg-zinc-800/20 transition-all">
-                      <td className="px-6 py-4 font-mono text-white font-extrabold text-sm">{compte.numero}</td>
+                      <td className="px-6 py-4 font-mono text-zinc-100 font-extrabold text-sm">{compte.numero}</td>
                       <td className="px-6 py-4">
                         <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-950 px-2.5 py-1 text-[10px] font-black uppercase text-primary border border-primary/10">
                           Classe {compte.classe}

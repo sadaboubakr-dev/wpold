@@ -136,16 +136,41 @@ const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
     },
     typography: {
       fontFamily: '"Lato", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      allVariants: {
+        color: mode === 'dark' ? '#fafafa' : '#0f172a',
+      },
+      h1: {
+        color: mode === 'dark' ? '#ffffff' : '#0f172a',
+        fontWeight: 800,
+      },
+      h2: {
+        color: mode === 'dark' ? '#ffffff' : '#0f172a',
+        fontWeight: 800,
+      },
+      h3: {
+        color: mode === 'dark' ? '#ffffff' : '#0f172a',
+        fontWeight: 700,
+      },
+      h4: {
+        color: mode === 'dark' ? '#ffffff' : '#0f172a',
+        fontWeight: 700,
+      },
+      h5: {
+        color: mode === 'dark' ? '#ffffff' : '#0f172a',
+        fontWeight: 700,
+      },
+      h6: {
+        color: mode === 'dark' ? '#ffffff' : '#0f172a',
+        fontWeight: 800,
+        letterSpacing: '-0.025em',
+      },
       button: {
         textTransform: 'none',
         fontWeight: 600,
         fontSize: '0.85rem',
       },
-      h6: {
-        fontWeight: 800,
-        letterSpacing: '-0.025em',
-      },
       subtitle1: {
+        color: mode === 'dark' ? 'rgba(255, 255, 255, 0.85)' : 'rgba(0, 0, 0, 0.7)',
         fontWeight: 600,
       },
       body1: {
@@ -156,6 +181,26 @@ const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
       },
     },
     components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          '::selection': {
+            backgroundColor: '#007A3D !important',
+            color: '#ffffff !important',
+          },
+          '::-moz-selection': {
+            backgroundColor: '#007A3D !important',
+            color: '#ffffff !important',
+          },
+          '*::selection': {
+            backgroundColor: '#007A3D !important',
+            color: '#ffffff !important',
+          },
+          '*::-moz-selection': {
+            backgroundColor: '#007A3D !important',
+            color: '#ffffff !important',
+          },
+        },
+      },
       MuiButton: {
         styleOverrides: {
           root: {
@@ -193,6 +238,8 @@ interface DemoDB {
       comptes: any[];
       ecritures: any[];
       factures: any[];
+      declarationsG50?: any[];
+      declarationsG12?: any[];
     };
   };
 }
@@ -383,6 +430,56 @@ const handleDemoRequest = async (urlStr: string, init?: RequestInit): Promise<Re
           responseData = activeCompany.factures;
         }
       }
+    }
+  } else if (urlStr.includes('/api/declarations-g50')) {
+    if (!activeCompany.declarationsG50) {
+      activeCompany.declarationsG50 = [];
+    }
+    const parts = urlStr.split('/');
+    const lastPart = parts[parts.length - 1];
+    const isSingle = lastPart !== 'declarations-g50' && lastPart !== '' && !lastPart.includes('?');
+
+    if (isSingle) {
+      const id = lastPart.split('?')[0];
+      if (method === 'DELETE') {
+        activeCompany.declarationsG50 = activeCompany.declarationsG50.filter((d: any) => String(d.id) !== String(id));
+        saveDemoDB(db);
+        responseData = { success: true };
+      } else if (method === 'PUT') {
+        activeCompany.declarationsG50 = activeCompany.declarationsG50.map((d: any) => String(d.id) === String(id) ? { ...d, ...body } : d);
+        saveDemoDB(db);
+        responseData = { success: true, declaration: body };
+      } else {
+        responseData = activeCompany.declarationsG50.find((d: any) => String(d.id) === String(id)) || null;
+      }
+    } else {
+      if (method === 'POST') {
+        const newDec = { ...body, id: body.id || Date.now().toString(), dateDeclaration: body.dateDeclaration || new Date().toISOString() };
+        // Check if month already exists
+        const normMonth = newDec.month;
+        const existingIndex = activeCompany.declarationsG50.findIndex((d: any) => d.month === normMonth);
+        if (existingIndex !== -1) {
+          activeCompany.declarationsG50[existingIndex] = { ...activeCompany.declarationsG50[existingIndex], ...newDec };
+        } else {
+          activeCompany.declarationsG50.push(newDec);
+        }
+        saveDemoDB(db);
+        responseData = { success: true, declaration: newDec };
+      } else {
+        responseData = activeCompany.declarationsG50 || [];
+      }
+    }
+  } else if (urlStr.includes('/api/declarations-g12')) {
+    if (!activeCompany.declarationsG12) {
+      activeCompany.declarationsG12 = [];
+    }
+    if (method === 'POST') {
+      const newDec = { ...body, id: body.id || Date.now().toString(), dateDeclaration: body.dateDeclaration || new Date().toISOString() };
+      activeCompany.declarationsG12.push(newDec);
+      saveDemoDB(db);
+      responseData = { success: true, declaration: newDec };
+    } else {
+      responseData = activeCompany.declarationsG12 || [];
     }
   } else if (urlStr.includes('/api/companies/select')) {
     db.activeCompanyId = body.companyId;
@@ -579,15 +676,17 @@ export default function App() {
     if (stored === 'light' || stored === 'dark') {
       return stored;
     }
-    return 'dark';
+    return 'light';
   });
 
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'light') {
       root.classList.add('light');
+      root.classList.remove('dark');
     } else {
       root.classList.remove('light');
+      root.classList.add('dark');
     }
     localStorage.setItem('theme', theme);
   }, [theme]);
@@ -1172,13 +1271,10 @@ export default function App() {
                 <Building2 className="w-5 h-5 text-white drop-shadow-sm" />
               </Box>
             </Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em' }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em', color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
               Compta Algérie
             </Typography>
           </Box>
-          <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 900, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: '9px', letterSpacing: '0.1em' }}>
-            Système Financier MUI
-          </Typography>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           {!isMobile && (
@@ -1193,10 +1289,10 @@ export default function App() {
                   px: 1.25, 
                   py: 0.35, 
                   borderRadius: 2, 
-                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
-                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
                   backdropFilter: 'blur(8px)',
-                  color: 'text.secondary', 
+                  color: theme === 'dark' ? '#ffffff' : 'text.primary', 
                   fontSize: '0.75rem',
                   fontWeight: 700,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
@@ -1215,8 +1311,9 @@ export default function App() {
                 size="small" 
                 sx={{ 
                   border: 1, 
-                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
-                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
+                  color: theme === 'dark' ? '#ffffff' : 'inherit',
                   backdropFilter: 'blur(8px)',
                   borderRadius: 2,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
@@ -1249,8 +1346,9 @@ export default function App() {
                 size="small" 
                 sx={{ 
                   border: 1, 
-                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
-                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
+                  color: theme === 'dark' ? '#ffffff' : 'inherit',
                   backdropFilter: 'blur(8px)',
                   borderRadius: 2,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
@@ -1258,7 +1356,7 @@ export default function App() {
                 }} 
                 title="Masquer le menu"
               >
-                <ChevronLeftIcon fontSize="small" />
+                <ChevronLeftIcon fontSize="small" sx={{ color: theme === 'dark' ? '#ffffff' : 'inherit' }} />
               </IconButton>
             </>
           )}
@@ -1272,10 +1370,10 @@ export default function App() {
                 px: 1.25, 
                 py: 0.35, 
                 borderRadius: 2, 
-                borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.9)', 
-                bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.6)',
+                borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
+                bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
                 backdropFilter: 'blur(8px)',
-                color: 'text.secondary',
+                color: theme === 'dark' ? '#ffffff' : 'text.primary',
                 fontSize: '0.75rem',
                 fontWeight: 700,
                 boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
@@ -1324,7 +1422,7 @@ export default function App() {
                         ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.92) 0%, rgba(0, 150, 75, 0.88) 100%)' 
                         : 'transparent',
                       backdropFilter: isActive ? 'blur(12px)' : 'none',
-                      color: isActive ? '#ffffff' : 'text.secondary',
+                      color: isActive ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.9)' : 'text.primary',
                       fontWeight: isActive ? 700 : 500,
                       border: 1,
                       borderColor: isActive 
@@ -1343,7 +1441,7 @@ export default function App() {
                         borderColor: isActive 
                           ? 'rgba(0, 122, 61, 0.5)' 
                           : theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.06)',
-                        color: isActive ? '#ffffff' : 'text.primary',
+                        color: isActive ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
                         backdropFilter: 'blur(8px)',
                         boxShadow: isActive 
                           ? '0 6px 20px rgba(0, 122, 61, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.35)' 
@@ -1351,7 +1449,7 @@ export default function App() {
                       },
                     }}
                   >
-                    <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                    <ListItemIcon sx={{ minWidth: 36, color: isActive ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.85)' : 'inherit' }}>
                       <Icon fontSize="small" />
                     </ListItemIcon>
                     <ListItemText 
@@ -1359,13 +1457,14 @@ export default function App() {
                         <Typography sx={{ 
                           fontSize: '0.825rem', 
                           fontWeight: isActive ? 700 : 600,
-                          letterSpacing: '0.01em'
+                          letterSpacing: '0.01em',
+                          color: isActive ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'inherit'
                         }}>
                           {item.label}
                         </Typography>
                       } 
                     />
-                    {item.hasSub && (settingsOpen ? <ExpandLess /> : <ExpandMore />)}
+                    {item.hasSub && (settingsOpen ? <ExpandLess sx={{ color: isActive ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'inherit' }} /> : <ExpandMore sx={{ color: isActive ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'inherit' }} />)}
                   </ListItemButton>
                 </ListItem>
                 {item.hasSub && (
@@ -1393,10 +1492,10 @@ export default function App() {
                           if (isMobile) setIsMobileMenuOpen(false);
                         }}
                       >
-                        <ListItemIcon sx={{ minWidth: 32, color: 'inherit' }}>
+                        <ListItemIcon sx={{ minWidth: 32, color: activeTab === 'SETTINGS' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.8)' : 'inherit' }}>
                           <SettingsIcon fontSize="small" />
                         </ListItemIcon>
-                        <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'SETTINGS' ? 700 : 500 }}>Général</Typography>} />
+                        <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'SETTINGS' ? 700 : 500, color: activeTab === 'SETTINGS' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'inherit' }}>Général</Typography>} />
                       </ListItemButton>
                       <ListItemButton 
                         sx={{ 
@@ -1406,13 +1505,13 @@ export default function App() {
                           background: activeTab === 'AUDIT' 
                             ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
                             : 'transparent',
-                          color: activeTab === 'AUDIT' ? '#ffffff' : 'text.secondary',
+                          color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.9)' : 'text.primary',
                           border: 1,
                           borderColor: activeTab === 'AUDIT' ? 'rgba(0, 122, 61, 0.3)' : 'transparent',
                           boxShadow: activeTab === 'AUDIT' ? '0 4px 14px rgba(0, 122, 61, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
                           '&:hover': {
                             bgcolor: activeTab === 'AUDIT' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
-                            color: activeTab === 'AUDIT' ? '#ffffff' : 'text.primary',
+                            color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
                           }
                         }}
                         onClick={() => {
@@ -1420,10 +1519,10 @@ export default function App() {
                           if (isMobile) setIsMobileMenuOpen(false);
                         }}
                       >
-                        <ListItemIcon sx={{ minWidth: 32, color: 'inherit' }}>
+                        <ListItemIcon sx={{ minWidth: 32, color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.8)' : 'inherit' }}>
                           <HistoryIcon fontSize="small" />
                         </ListItemIcon>
-                        <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'AUDIT' ? 700 : 500 }}>Journal d'Audit</Typography>} />
+                        <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'AUDIT' ? 700 : 500, color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'inherit' }}>Journal d'Audit</Typography>} />
                       </ListItemButton>
                     </List>
                   </Collapse>
@@ -1477,12 +1576,6 @@ export default function App() {
                 : t('app.sync_error')}
           </Typography>
         </Box>
-        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontFamily: 'monospace', fontSize: '10px' }}>
-          © 2026 Compta SCF Algérie
-        </Typography>
-        <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 700, fontSize: '10px' }}>
-          Propulsé par Material-UI
-        </Typography>
       </Box>
     </Box>
   );
@@ -1638,9 +1731,11 @@ export default function App() {
           component="main"
           sx={{
             flexGrow: 1,
-            p: { xs: 2, md: 4 },
-            width: { md: `calc(100% - ${isSidebarOpen ? drawerWidth : 0}px)` },
-            mt: { xs: '64px', md: 0 },
+            p: { xs: 1.5, sm: 2, md: 3 },
+            width: { md: isSidebarOpen ? `calc(100% - ${drawerWidth}px)` : '100%' },
+            maxWidth: '100%',
+            minWidth: 0,
+            mt: { xs: '56px', sm: '64px', md: 0 },
             display: 'flex',
             flexDirection: 'column',
             overflowX: 'hidden',
@@ -1649,22 +1744,29 @@ export default function App() {
             zIndex: 1
           }}
         >
-          {/* Top Info Bar (Desktop only) */}
-          {!isMobile && (
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4, pb: 2.5, borderBottom: 1, borderColor: 'divider' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {/* Top Info Bar (Desktop & Tablet) - Classique & Simple */}
+          {!isMobile ? (
+            <Box sx={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              alignItems: 'center', 
+              flexWrap: 'wrap', 
+              gap: 2, 
+              mb: 3, 
+              pb: 2, 
+              borderBottom: 1, 
+              borderColor: 'divider' 
+            }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, minWidth: 0 }}>
                 {!isSidebarOpen && (
                   <IconButton 
                     onClick={() => setIsSidebarOpen(true)} 
-                    color="primary" 
                     size="small" 
                     sx={{ 
                       border: 1, 
                       borderColor: 'divider', 
-                      borderRadius: 2.5, 
-                      mr: 1, 
+                      borderRadius: 1.5, 
                       bgcolor: 'background.paper',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
                       '&:hover': { bgcolor: 'action.hover' }
                     }}
                     title="Afficher le menu"
@@ -1672,79 +1774,65 @@ export default function App() {
                     <ChevronRightIcon fontSize="small" />
                   </IconButton>
                 )}
-                <Paper
-                  variant="outlined"
+                
+                {/* Clean Enterprise Card */}
+                <Box
                   sx={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 1.5,
-                    px: 2.5,
-                    py: 1.25,
-                    bgcolor: theme === 'dark' ? 'rgba(24, 24, 27, 0.65)' : 'rgba(255, 255, 255, 0.85)',
-                    backdropFilter: 'blur(16px)',
-                    borderRadius: 3,
+                    px: 2,
+                    py: 0.85,
+                    bgcolor: 'background.paper',
+                    borderRadius: 1.5,
                     border: 1,
-                    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)',
-                    borderLeft: '4px solid #007A3D', // Algerian Green Accent
-                    boxShadow: theme === 'dark' 
-                      ? '0 8px 24px -4px rgba(0,0,0,0.3), inset 0 1px 0 0 rgba(255,255,255,0.12)' 
-                      : '0 8px 20px -4px rgba(15,23,42,0.04), inset 0 1px 0 0 rgba(255,255,255,0.9)',
-                    position: 'relative'
+                    borderColor: 'divider'
                   }}
                 >
                   <AlgerianFlagIcon />
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: theme === 'dark' ? 'rgba(255, 255, 255, 0.7)' : 'text.secondary' }}>
-                    {t('app.activeFolder')}
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 800, color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '13px' }}>
                     {db.enterprise.nom}
                   </Typography>
-                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 16 }} />
+                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 14 }} />
                   <Box sx={{
-                    px: 1.25,
-                    py: 0.35,
-                    bgcolor: theme === 'dark' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(0, 122, 61, 0.12)',
-                    color: theme === 'dark' ? '#ffffff' : 'primary.main',
-                    fontWeight: 800,
-                    borderRadius: 2,
-                    fontSize: '10px',
-                    border: '1px solid rgba(0, 122, 61, 0.25)',
-                    boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
+                    px: 1,
+                    py: 0.2,
+                    bgcolor: theme === 'dark' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(0, 122, 61, 0.08)',
+                    color: theme === 'dark' ? '#34d399' : 'primary.main',
+                    fontWeight: 700,
+                    borderRadius: 1,
+                    fontSize: '11px',
+                    border: '1px solid',
+                    borderColor: theme === 'dark' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(0, 122, 61, 0.2)'
                   }}>
                     {db.enterprise.regime}
                   </Box>
-                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 16 }} />
-                  <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 700, color: theme === 'dark' ? '#ffffff' : 'text.secondary' }}>
-                    {lang === 'fr' ? 'Ex.' : 'سنة'} {db.enterprise.exercice}
+                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 14 }} />
+                  <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 600, color: 'text.secondary', fontSize: '12px' }}>
+                    {lang === 'fr' ? 'Exercice' : 'سنة'} {db.enterprise.exercice}
                   </Typography>
-                </Paper>
+                </Box>
 
                 {/* Switcher Dropdown Trigger Button */}
                 <MuiButton
                   variant="outlined"
-                  color="primary"
+                  size="small"
                   onClick={handleOpenCompanyMenu}
-                  endIcon={<ArrowDropDownIcon sx={{ color: '#ffffff' }} />}
-                  startIcon={<BuildingIcon sx={{ color: '#ffffff' }} />}
+                  endIcon={<ArrowDropDownIcon />}
+                  startIcon={<BuildingIcon />}
                   sx={{
-                    borderRadius: 3,
-                    px: 2,
-                    py: 1,
-                    fontWeight: 700,
-                    fontSize: '0.75rem',
+                    borderRadius: 1.5,
+                    px: 1.5,
+                    py: 0.65,
+                    fontWeight: 600,
+                    fontSize: '12px',
                     textTransform: 'none',
-                    bgcolor: theme === 'dark' ? 'rgba(24, 24, 27, 0.65)' : 'rgba(255, 255, 255, 0.85)',
-                    backdropFilter: 'blur(16px)',
-                    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)',
-                    color: theme === 'dark' ? '#ffffff' : 'text.primary',
-                    borderLeft: '3px solid #D21034', // Algerian Red Accent
-                    boxShadow: theme === 'dark' 
-                      ? '0 6px 18px -4px rgba(0,0,0,0.3), inset 0 1px 0 0 rgba(255,255,255,0.1)' 
-                      : '0 6px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 0 rgba(255,255,255,0.9)',
+                    bgcolor: 'background.paper',
+                    borderColor: 'divider',
+                    color: 'text.primary',
                     '&:hover': {
                       borderColor: 'primary.main',
-                      bgcolor: 'rgba(0, 122, 61, 0.08)',
-                      boxShadow: '0 8px 20px rgba(0, 122, 61, 0.15), inset 0 1px 0 0 rgba(255,255,255,0.15)'
+                      bgcolor: 'action.hover'
                     }
                   }}
                 >
@@ -1754,63 +1842,106 @@ export default function App() {
                 {/* Exercice Year Dropdown Trigger Button */}
                 <MuiButton
                   variant="outlined"
-                  color="primary"
+                  size="small"
                   onClick={handleOpenExerciceMenu}
-                  endIcon={<ArrowDropDownIcon sx={{ color: '#ffffff' }} />}
-                  startIcon={<HistoryIcon sx={{ color: '#ffffff' }} />}
+                  endIcon={<ArrowDropDownIcon />}
+                  startIcon={<HistoryIcon />}
                   sx={{
-                    borderRadius: 3,
-                    px: 2,
-                    py: 1,
-                    fontWeight: 700,
-                    fontSize: '0.75rem',
+                    borderRadius: 1.5,
+                    px: 1.5,
+                    py: 0.65,
+                    fontWeight: 600,
+                    fontSize: '12px',
                     textTransform: 'none',
-                    bgcolor: theme === 'dark' ? 'rgba(24, 24, 27, 0.65)' : 'rgba(255, 255, 255, 0.85)',
-                    backdropFilter: 'blur(16px)',
-                    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.8)',
-                    color: theme === 'dark' ? '#ffffff' : 'text.primary',
-                    borderLeft: '3px solid #007A3D', // Algerian Green Accent
-                    boxShadow: theme === 'dark' 
-                      ? '0 6px 18px -4px rgba(0,0,0,0.3), inset 0 1px 0 0 rgba(255,255,255,0.1)' 
-                      : '0 6px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 0 rgba(255,255,255,0.9)',
+                    bgcolor: 'background.paper',
+                    borderColor: 'divider',
+                    color: 'text.primary',
                     '&:hover': {
                       borderColor: 'primary.main',
-                      bgcolor: 'rgba(0, 122, 61, 0.08)',
-                      boxShadow: '0 8px 20px rgba(0, 122, 61, 0.15), inset 0 1px 0 0 rgba(255,255,255,0.15)'
+                      bgcolor: 'action.hover'
                     }
                   }}
                 >
-                  {lang === 'fr' ? 'Exercice' : 'سنة مالية'} : {db.enterprise.exercice}
+                  {lang === 'fr' ? 'Exercice' : 'سنة'} : {db.enterprise.exercice}
                 </MuiButton>
               </Box>
 
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, color: 'text.secondary' }}>
+              {/* Sync Button */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <IconButton 
                   onClick={() => syncDB(false)} 
-                  color="inherit" 
                   size="small" 
                   sx={{ 
                     border: 1, 
                     borderColor: 'divider', 
-                    borderRadius: 2.5,
+                    borderRadius: 1.5, 
                     bgcolor: 'background.paper',
-                    color: theme === 'dark' ? '#ffffff' : 'inherit',
+                    color: syncStatus === 'synced' ? 'success.main' : 'text.secondary',
                     animation: syncStatus === 'syncing' ? 'spin 1.5s linear infinite' : 'none',
                     '@keyframes spin': {
                       '0%': { transform: 'rotate(0deg)' },
                       '100%': { transform: 'rotate(360deg)' }
-                    }
+                    },
+                    '&:hover': { bgcolor: 'action.hover' }
                   }}
-                  title="Synchroniser maintenant"
+                  title="Synchroniser"
                 >
-                  <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : theme === 'dark' ? '#ffffff' : 'inherit' }} />
+                  <SyncIcon fontSize="small" />
                 </IconButton>
               </Box>
+            </Box>
+          ) : (
+            /* Mobile Quick Info Bar - Simple & Classique */
+            <Box sx={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'space-between', 
+              gap: 1.5, 
+              mb: 2, 
+              p: 1.25, 
+              bgcolor: 'background.paper',
+              borderRadius: 1.5, 
+              border: 1, 
+              borderColor: 'divider'
+            }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+                <AlgerianFlagIcon />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px' }}>
+                    {db.enterprise.nom}
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.2 }}>
+                    <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 700, fontSize: '10px' }}>
+                      {db.enterprise.regime}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace', fontSize: '10px' }}>
+                      • {db.enterprise.exercice}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Box>
+              
+              <MuiButton
+                variant="outlined"
+                size="small"
+                onClick={handleOpenCompanyMenu}
+                sx={{
+                  borderRadius: 1.5,
+                  px: 1.25,
+                  py: 0.4,
+                  fontWeight: 600,
+                  fontSize: '11px',
+                  textTransform: 'none',
+                  minWidth: 'auto'
+                }}
+              >
+                {t('app.switchFolder')}
+              </MuiButton>
             </Box>
           )}
 
           {/* Render Active Component */}
-          <Box className="animate-fade-in" sx={{ position: 'relative' }}>
+          <Box className="animate-fade-in" sx={{ position: 'relative', width: '100%', minWidth: 0 }}>
             {renderActiveComponent()}
           </Box>
         </Box>

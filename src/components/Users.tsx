@@ -140,15 +140,15 @@ export default function Users() {
     <div className="p-6 max-w-7xl mx-auto h-full overflow-y-auto">
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <UsersIcon className="w-6 h-6 text-blue-600" />
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <UsersIcon className="w-6 h-6 text-primary" />
             Gestion des Utilisateurs
           </h1>
-          <p className="text-gray-500 mt-1">Créez et gérez les comptes utilisateurs et leurs rôles</p>
+          <p className="text-gray-500 dark:text-zinc-400 mt-1">Créez et gérez les comptes utilisateurs et leurs rôles</p>
         </div>
         <button
           onClick={() => setIsCreating(!isCreating)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-sm font-medium"
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm font-medium"
         >
           <Plus className="w-4 h-4" />
           {isCreating ? 'Annuler' : 'Nouvel Utilisateur'}
@@ -156,8 +156,8 @@ export default function Users() {
       </div>
 
       {isCreating && (
-        <div className="mb-8 bg-white p-6 rounded-xl border border-blue-100 shadow-sm">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Créer un nouvel utilisateur</h3>
+        <div className="mb-8 bg-white dark:bg-zinc-900 p-6 rounded-xl border border-gray-200 dark:border-zinc-800 shadow-sm">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Créer un nouvel utilisateur</h3>
           <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>

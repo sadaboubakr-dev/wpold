@@ -156,6 +156,19 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
   useEffect(() => {
     if (!token) return;
+    if (token === 'demo-token-12345') {
+      try {
+        const raw = localStorage.getItem('accounting_demo_db');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const active = parsed.companies?.[parsed.activeCompanyId] || Object.values(parsed.companies || {})[0];
+          if (active?.declarationsG50 && Array.isArray(active.declarationsG50)) {
+            setDeclarations(cleanAndDedupDeclarations(active.declarationsG50));
+            return;
+          }
+        }
+      } catch (_) {}
+    }
     fetch('/api/declarations-g50', {
       headers: { 
         'Authorization': `Bearer ${token}`,
