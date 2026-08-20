@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { Facture, Ecriture, Compte, EnterpriseInfo, DeclarationG50 } from '../types';
-import { FileText, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, ArrowRight, CheckCircle, AlertCircle, FileSpreadsheet, Calendar, Award, Fingerprint, X, Check, Building2, Hash, Receipt, ChevronDown, Filter } from 'lucide-react';
+import { FileText, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, ArrowRight, CheckCircle, AlertCircle, FileSpreadsheet, Calendar, Award, Fingerprint, X, Check, Building2, Hash, Receipt, ChevronDown, Filter, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useAuth } from '../contexts/AuthContext';
 import { parseJsonSafe } from '../utils/apiUtils';
@@ -232,19 +232,19 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
     <div className="space-y-6">
       {/* G50 Deadline Notification - Automatically hidden when G50 is declared */}
       {showG50Alert && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg animate-fade-in">
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-fade-in">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-amber-500/20 rounded-xl text-amber-400 shrink-0">
-              <AlertCircle className="w-5 h-5" />
+            <div className="p-2 bg-amber-500/20 rounded-lg text-amber-400 shrink-0">
+              <AlertCircle className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="text-amber-300 font-black text-sm">Déclaration G50 - Échéance Proche</h4>
-                <span className="text-[10px] bg-amber-500/20 border border-amber-500/30 text-amber-300 px-2 py-0.5 rounded-full font-bold uppercase">
+                <h4 className="text-amber-300 font-black text-xs">Déclaration G50 - Échéance Proche</h4>
+                <span className="text-[9px] bg-amber-500/20 border border-amber-500/30 text-amber-300 px-2 py-0.5 rounded-full font-black uppercase">
                   Période {targetPeriodToDeclare || activityMonths[0] || prevMonthStr}
                 </span>
               </div>
-              <p className="text-amber-200/80 text-xs mt-0.5">
+              <p className="text-amber-200/90 text-[11px] mt-0.5">
                 {daysUntilDeadline === 0 
                   ? "Aujourd'hui est le dernier jour pour déposer et payer votre déclaration G50 !" 
                   : daysUntilDeadline > 0
@@ -253,197 +253,147 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 self-end sm:self-center">
+          <div className="flex items-center gap-1.5 self-end sm:self-center">
             <button 
               onClick={() => onSetTab('G50')}
-              className="p-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center hover:shadow-amber-500/20"
+              className="p-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 rounded-lg transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center hover:shadow-amber-500/20"
               title="Déclarer le G50"
               aria-label="Déclarer le G50"
             >
-              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+              <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
             </button>
             <button
               onClick={() => setIsAlertDismissed(true)}
-              className="p-2.5 text-amber-200/80 hover:text-white rounded-xl hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center justify-center"
+              className="p-2 text-amber-200/80 hover:text-white rounded-lg hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center justify-center"
               title="Fermer la notification"
               aria-label="Fermer la notification"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       )}
 
-      {/* Welcome Banner - Ultra-Refined Apple Glass & Executive Design */}
+      {/* Welcome Banner - Custom Green Gradient matching Navigation */}
       <div 
-        className="banner-white-force group relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white transition-all duration-500 border border-white/20 dark:border-white/15" 
-        style={{ 
-          backgroundColor: '#007A3D',
-          backgroundImage: 'radial-gradient(140% 140% at 0% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(0, 0, 0, 0.15) 100%)',
-          boxShadow: '0 24px 48px -12px rgba(0, 80, 40, 0.38), inset 0 1px 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 1px 0 rgba(0, 0, 0, 0.12)',
-          color: '#ffffff'
+        className="relative rounded-2xl overflow-hidden p-6 sm:p-8 backdrop-blur-xl border transition-all duration-300 text-white dark:text-zinc-300"
+        style={{
+          background: 'linear-gradient(135deg, rgba(0, 122, 61, 0.92) 0%, rgba(0, 150, 75, 0.88) 100%)',
+          borderColor: 'rgba(0, 122, 61, 0.4)',
+          boxShadow: '0 4px 16px rgba(0, 122, 61, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)'
         }}
       >
-        {/* Subtle Ambient Apple Sheen & Specular Reflections */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/[0.08] via-transparent to-black/[0.06] pointer-events-none" />
-        <div className="absolute -top-32 -left-32 w-80 h-80 rounded-full bg-white/[0.12] blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-32 -right-32 w-80 h-80 rounded-full bg-emerald-300/[0.12] blur-3xl pointer-events-none" />
+        
+        {/* Subtle Ambient Gradients for Depth */}
+        <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/10 via-transparent to-black/5 pointer-events-none" />
+        <div className="absolute -top-24 -right-24 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-emerald-300/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-7">
+        <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
           {/* Left: Enterprise title & summary */}
-          <div className="space-y-4 max-w-2xl text-white">
-            <div className="flex flex-wrap items-center gap-2">
-              <span 
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/15 backdrop-blur-xl rounded-full text-white text-[11px] font-bold tracking-wide border border-white/25 shadow-sm"
-                style={{ color: '#ffffff' }}
-              >
-                <span className="w-2 h-2 rounded-full bg-white animate-pulse shadow-sm" />
-                <span>Système Comptable Financier (SCF) Algérien</span>
+          <div className="space-y-4 max-w-xl">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/20 backdrop-blur-md text-white dark:text-zinc-200 rounded-lg text-[10px] font-black tracking-widest uppercase border border-white/30 shadow-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                Système Comptable Financier (SCF) Algérien
               </span>
-              {/* Static Exercice Year Badge */}
-              <span 
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white/15 backdrop-blur-xl rounded-full text-white text-[11px] font-bold border border-white/25 shadow-sm"
-                style={{ color: '#ffffff' }}
-              >
-                <Calendar className="w-3.5 h-3.5 text-white" />
-                <span>Exercice Fiscal {enterprise.exercice}</span>
+              
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/20 backdrop-blur-md text-white dark:text-zinc-200 rounded-lg text-[10px] font-black tracking-widest uppercase border border-white/30 shadow-sm">
+                <Calendar className="w-3.5 h-3.5" />
+                Exercice {enterprise.exercice}
               </span>
             </div>
-
-            <div className="flex items-start gap-4">
-              <div className="hidden sm:flex p-3 bg-white/15 backdrop-blur-xl rounded-2xl border border-white/25 text-white shrink-0 shadow-sm">
-                <Building2 className="w-7 h-7 text-white" />
+            
+            <div className="flex items-start sm:items-center gap-4">
+              <div className="hidden sm:flex p-3.5 bg-white/20 backdrop-blur-md rounded-xl border border-white/30 shadow-sm text-white shrink-0">
+                <Building2 className="w-6 h-6" />
               </div>
               <div>
-                <h2 
-                  className="text-2xl sm:text-3xl lg:text-[32px] font-extrabold font-sans tracking-tight text-white leading-tight" 
-                  style={{ color: '#ffffff' }}
-                >
+                <h2 className="text-xl sm:text-2xl lg:text-3xl font-black font-sans tracking-tight text-white dark:text-white leading-tight">
                   {enterprise.nom}
                 </h2>
-                <p 
-                  className="text-sm text-white mt-1.5 leading-relaxed font-normal max-w-xl" 
-                  style={{ color: '#ffffff', opacity: 1 }}
-                >
+                <p className="text-sm text-white dark:text-zinc-300 mt-1 leading-relaxed font-medium">
                   {t('dashboard.welcome')}
                 </p>
               </div>
             </div>
           </div>
-
-          {/* Right: Apple Glass Metric Badges Grid (NIF, RC, NIS, AI, Exercice, Régime) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full xl:w-auto shrink-0 text-white">
+          
+          {/* Right: Glass Metric Badges Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full xl:w-auto shrink-0">
             {/* Metric 1: NIF */}
-            <div 
-              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
-              style={{ 
-                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
-                color: '#ffffff' 
-              }}
-            >
-              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
-                <Fingerprint className="w-4 h-4 text-white" />
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
+              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
+                <Fingerprint className="w-4 h-4" />
               </div>
-              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
-                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>NIF</span>
-                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+              <div className="min-w-0">
+                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">NIF</span>
+                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
                   {enterprise.nif || '—'}
                 </span>
               </div>
             </div>
-
-            {/* Metric 2: RC (Registre de Commerce) */}
-            <div 
-              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
-              style={{ 
-                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
-                color: '#ffffff' 
-              }}
-            >
-              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
-                <Building2 className="w-4 h-4 text-white" />
+            
+            {/* Metric 2: RC */}
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
+              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
+                <Building2 className="w-4 h-4" />
               </div>
-              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
-                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>RC</span>
-                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+              <div className="min-w-0">
+                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">RC</span>
+                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
                   {enterprise.rc || '—'}
                 </span>
               </div>
             </div>
-
+            
             {/* Metric 3: NIS */}
-            <div 
-              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
-              style={{ 
-                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
-                color: '#ffffff' 
-              }}
-            >
-              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
-                <Hash className="w-4 h-4 text-white" />
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
+              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
+                <Hash className="w-4 h-4" />
               </div>
-              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
-                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>NIS</span>
-                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+              <div className="min-w-0">
+                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">NIS</span>
+                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
                   {enterprise.nis || '—'}
                 </span>
               </div>
             </div>
-
-            {/* Metric 4: AI (Article d'Imposition) */}
-            <div 
-              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
-              style={{ 
-                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
-                color: '#ffffff' 
-              }}
-            >
-              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
-                <Receipt className="w-4 h-4 text-white" />
+            
+            {/* Metric 4: AI */}
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
+              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
+                <Receipt className="w-4 h-4" />
               </div>
-              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
-                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>Art. Imp. (AI)</span>
-                <span className="text-xs font-mono font-bold text-white block truncate tracking-wider" style={{ color: '#ffffff' }}>
+              <div className="min-w-0">
+                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">AI</span>
+                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
                   {enterprise.ai || '—'}
                 </span>
               </div>
             </div>
-
+            
             {/* Metric 5: Exercice */}
-            <div 
-              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm relative overflow-hidden"
-              style={{ 
-                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
-                color: '#ffffff' 
-              }}
-            >
-              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
-                <Calendar className="w-4 h-4 text-white" />
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
+              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
+                <Calendar className="w-4 h-4" />
               </div>
-              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
-                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>
-                  Exercice
-                </span>
-                <span className="text-xs font-bold font-mono text-white block truncate tracking-tight" style={{ color: '#ffffff' }}>
+              <div className="min-w-0">
+                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">Exercice</span>
+                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
                   {enterprise.exercice}
                 </span>
               </div>
             </div>
-
+            
             {/* Metric 6: Regime */}
-            <div 
-              className="group/card bg-white/[0.10] hover:bg-white/[0.18] backdrop-blur-2xl px-3.5 py-3 rounded-2xl border border-white/20 hover:border-white/40 transition-all duration-300 flex items-center gap-3 min-w-[145px] shadow-sm"
-              style={{ 
-                boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)',
-                color: '#ffffff' 
-              }}
-            >
-              <div className="p-2 bg-white/15 rounded-xl text-white shrink-0 border border-white/20 shadow-inner">
-                <Award className="w-4 h-4 text-white" />
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
+              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
+                <Award className="w-4 h-4" />
               </div>
-              <div className="min-w-0 text-white" style={{ color: '#ffffff' }}>
-                <span className="block text-[10px] text-white font-bold uppercase tracking-wider opacity-90" style={{ color: '#ffffff' }}>{t('dashboard.regime')}</span>
-                <span className="text-xs font-bold text-white block truncate tracking-tight" style={{ color: '#ffffff' }}>
+              <div className="min-w-0">
+                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">{t('dashboard.regime')}</span>
+                <span className="text-xs font-bold text-emerald-50 dark:text-emerald-50 block truncate">
                   {enterprise.regime === 'REEL' ? 'Régime du Réel' : `IFU (${enterprise.ifuRate}%)`}
                 </span>
               </div>
@@ -458,8 +408,8 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="ambient-card p-6 rounded-2xl flex justify-between items-start reflection-shine">
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">{t('dashboard.salesHT')}</span>
-            <div className="text-2xl font-black font-mono text-white tracking-tight">
-              {totalSalesHT?.toLocaleString()} <span className="text-xs text-zinc-400">DA</span>
+            <div className="text-2xl font-black font-mono text-emerald-500 dark:text-emerald-400 tracking-tight">
+              {totalSalesHT?.toLocaleString()} <span className="text-xs font-semibold text-emerald-500/70 dark:text-emerald-400/70">DA</span>
             </div>
             <span className="text-[10px] text-success font-bold flex items-center gap-1">
               <ArrowUpRight className="w-4 h-4 shrink-0 text-success" /> {t('dashboard.accounts70')}
@@ -474,8 +424,8 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="ambient-card p-6 rounded-2xl flex justify-between items-start reflection-shine">
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">{t('dashboard.purchasesHT')}</span>
-            <div className="text-2xl font-black font-mono text-white tracking-tight">
-              {totalPurchasesHT?.toLocaleString()} <span className="text-xs text-zinc-400">DA</span>
+            <div className="text-2xl font-black font-mono text-warning tracking-tight">
+              {totalPurchasesHT?.toLocaleString()} <span className="text-xs font-semibold text-warning/70">DA</span>
             </div>
             <span className="text-[10px] text-warning font-bold flex items-center gap-1">
               <ArrowDownRight className="w-4 h-4 shrink-0 text-warning" /> {t('dashboard.accounts60')}
@@ -490,8 +440,8 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="ambient-card p-6 rounded-2xl flex justify-between items-start reflection-shine">
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">{t('dashboard.resultHT')}</span>
-            <div className={`text-2xl font-black font-mono tracking-tight ${rawResult >= 0 ? 'text-white' : 'text-danger'}`}>
-              {rawResult?.toLocaleString()} <span className="text-xs text-zinc-400">DA</span>
+            <div className={`text-2xl font-black font-mono tracking-tight text-[#686A6C] dark:text-[#686A6C]`}>
+              {rawResult?.toLocaleString()} <span className="text-xs font-semibold text-[#686A6C]/70 dark:text-[#686A6C]/70">DA</span>
             </div>
             <span className="text-[10px] text-zinc-400 font-medium">
               {t('dashboard.salesMinusPurchases')}
@@ -506,8 +456,8 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="ambient-card p-6 rounded-2xl flex justify-between items-start reflection-shine">
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">{t('dashboard.treasury')}</span>
-            <div className="text-2xl font-black font-mono text-emerald-400 tracking-tight">
-              {totalTreasury?.toLocaleString()} <span className="text-xs text-emerald-200/70">DA</span>
+            <div className="text-2xl font-black font-mono text-emerald-700 dark:text-emerald-500 tracking-tight">
+              {totalTreasury?.toLocaleString()} <span className="text-xs font-semibold text-emerald-700/70 dark:text-emerald-500/70">DA</span>
             </div>
             <span className="text-[10px] text-zinc-400 font-medium">
               {t('dashboard.banksAndCash')}
@@ -524,7 +474,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="lg:col-span-2 space-y-6">
           <div className="ambient-card rounded-2xl overflow-hidden">
             <div className="px-6 py-4.5 border-b border-zinc-800/80 flex justify-between items-center bg-zinc-900/60 backdrop-blur-md">
-              <h3 className="font-extrabold text-white text-sm uppercase tracking-wider flex items-center gap-2">
+              <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider flex items-center gap-2">
                 <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_rgba(0,122,61,0.5)]" />
                 Factures à comptabiliser ({draftInvoices.length})
               </h3>
@@ -566,7 +516,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
 
           {/* Quick Stats on standard counts */}
           <div className="ambient-card rounded-2xl p-6 space-y-5">
-            <h3 className="font-extrabold text-white text-sm uppercase tracking-wider flex items-center gap-2">
+            <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider flex items-center gap-2">
               <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_rgba(0,122,61,0.5)]" />
               Répartition des Écritures par Journal
             </h3>
@@ -588,7 +538,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         {/* Right Column - User Guide & Setup checklist */}
         <div className="space-y-6">
           <div className="ambient-card p-6 rounded-2xl space-y-5">
-            <h3 className="font-extrabold text-white text-xs uppercase tracking-widest flex items-center gap-2 pb-1 border-b border-zinc-800/80">
+            <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-widest flex items-center gap-2 pb-1 border-b border-zinc-800/80">
               Guide de Démarrage Rapide
             </h3>
             
@@ -639,21 +589,50 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
             </div>
           </div>
 
-          <div className="ambient-card p-4 rounded-2xl flex items-center justify-between gap-3 text-xs border border-zinc-800/80 hover:border-zinc-700/80 transition-all">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20 shrink-0">
-                <CheckCircle className="w-4 h-4 text-emerald-400" />
+          {/* Apple Glass Premium Card - Conformité SCF Algérien */}
+          <div 
+            className="group/glass relative overflow-hidden p-4 sm:p-5 rounded-2xl flex items-center justify-between gap-3 text-xs transition-all duration-300 hover:scale-[1.01]"
+            style={{
+              background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%)',
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.15), inset 0 1px 1px 0 rgba(255, 255, 255, 0.2)',
+            }}
+          >
+            {/* Ambient specular highlight */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-transparent opacity-0 group-hover/glass:opacity-100 transition-opacity duration-500 pointer-events-none" />
+            
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0 relative z-10">
+              <div 
+                className="p-2.5 rounded-xl shrink-0"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.05) 100%)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.2), 0 0 12px rgba(16,185,129,0.2)',
+                }}
+              >
+                <CheckCircle className="w-4 h-4 text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
               </div>
               <div className="min-w-0">
-                <span className="block font-bold text-zinc-200 text-xs truncate">
+                <span className="block font-black text-zinc-900 dark:text-white text-xs sm:text-sm truncate tracking-wide">
                   Conformité SCF Algérien
                 </span>
-                <span className="block text-[10px] text-zinc-500 font-medium">
+                <span className="block text-[10px] text-zinc-600 dark:text-zinc-300 font-medium mt-0.5 opacity-90">
                   Loi 07-11 • Règles comptables officielles
                 </span>
               </div>
             </div>
-            <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-wider rounded-full border border-emerald-500/25 shrink-0">
+            
+            <span 
+              className="px-3 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-full shrink-0 relative z-10"
+              style={{
+                background: 'rgba(16, 185, 129, 0.1)',
+                border: '1px solid rgba(16, 185, 129, 0.3)',
+                color: '#34d399',
+                boxShadow: '0 0 10px rgba(16, 185, 129, 0.1)'
+              }}
+            >
               Certifié
             </span>
           </div>

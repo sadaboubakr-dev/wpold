@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Compte, EnterpriseInfo, Facture, Ecriture } from './types';
+import { Compte, EnterpriseInfo, Facture, Ecriture, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './types';
 
 export const DEFAULT_COMPTES: Compte[] = [
   // Classe 1: Capitaux (Comptes de capitaux)
@@ -295,3 +295,139 @@ export const DEFAULT_ECRITURES: Ecriture[] = [
     ]
   }
 ];
+
+export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
+  {
+    id: 'free',
+    name: 'Gratuit / Découverte',
+    nameAr: 'مجاني / تجريبي',
+    description: 'Idéal pour découvrir l\'application, tester les fonctionnalités et les micro-entrepreneurs débutants.',
+    priceMonthly: 0,
+    priceYearly: 0,
+    currency: 'DZD',
+    maxCompanies: 1,
+    maxFacturesPerMonth: 20,
+    maxUsers: 1,
+    features: [
+      '1 Société / Dossier',
+      '20 Factures par mois',
+      'Plan Comptable SCF complet',
+      'Journal des écritures & Balance',
+      'Sauvegarde cloud & locale'
+    ],
+    allowExportFEC: false,
+    allowG50Export: false,
+    allowBilanTCR: false,
+    isPopular: false,
+    isActive: true,
+    badge: 'Essai gratuit'
+  },
+  {
+    id: 'starter',
+    name: 'Starter PME',
+    nameAr: 'ستارتر للمؤسسات الصغيرة',
+    description: 'Pour les petites entreprises, commerces et artisans recherchant simplicité et automatisation.',
+    priceMonthly: 3500,
+    priceYearly: 35000,
+    currency: 'DZD',
+    maxCompanies: 3,
+    maxFacturesPerMonth: 150,
+    maxUsers: 3,
+    features: [
+      'Jusqu\'à 3 Sociétés',
+      '150 Factures par mois',
+      'Déclaration TVA G50 & IFU G12',
+      'Grand Livre & Balance générale',
+      'Exports PDF & Excel officiels',
+      'Jusqu\'à 3 Utilisateurs (Comptable/Admin)'
+    ],
+    allowExportFEC: true,
+    allowG50Export: true,
+    allowBilanTCR: false,
+    isPopular: false,
+    isActive: true,
+    badge: 'PME & TPE'
+  },
+  {
+    id: 'pro',
+    name: 'Pro Cabinet & Entreprise',
+    nameAr: 'احترافي للشركات والمكاتب',
+    description: 'La formule la plus complète pour les experts-comptables, cabinets et entreprises en pleine croissance.',
+    priceMonthly: 8900,
+    priceYearly: 89000,
+    currency: 'DZD',
+    maxCompanies: 20,
+    maxFacturesPerMonth: -1, // Unlimited
+    maxUsers: 10,
+    features: [
+      'Jusqu\'à 20 Sociétés distinctes',
+      'Factures et écritures illimitées',
+      'Bilan comptable & TCR conforme SCF',
+      'Fichier des Écritures Comptables (FEC)',
+      'Déclarations fiscales complètes (G50/G12/DGI)',
+      'Gestion avancée des Tiers & Fournisseurs',
+      '10 Utilisateurs & Gestion des rôles',
+      'Support technique prioritaire'
+    ],
+    allowExportFEC: true,
+    allowG50Export: true,
+    allowBilanTCR: true,
+    isPopular: true,
+    isActive: true,
+    badge: 'Le plus populaire'
+  },
+  {
+    id: 'enterprise',
+    name: 'Cabinet Illimité / Groupe',
+    nameAr: 'غير محدود للمجمعات ومكاتب المحاسبة',
+    description: 'Solution sur-mesure pour grands cabinets d\'audit, fiduciaires et holdings multi-filiales.',
+    priceMonthly: 19500,
+    priceYearly: 195000,
+    currency: 'DZD',
+    maxCompanies: -1, // Unlimited
+    maxFacturesPerMonth: -1, // Unlimited
+    maxUsers: -1, // Unlimited
+    features: [
+      'Nombre de sociétés illimité',
+      'Utilisateurs & Collaborateurs illimités',
+      'Toutes les fonctionnalités SCF & Fiscales',
+      'Pistes d\'audit & Journal d\'activité complet',
+      'Support VIP dédié 7j/7 & Formation personnalisée',
+      'Accès prioritaire aux nouveautés fiscales'
+    ],
+    allowExportFEC: true,
+    allowG50Export: true,
+    allowBilanTCR: true,
+    isPopular: false,
+    isActive: true,
+    badge: 'Sur-mesure'
+  }
+];
+
+export const DEFAULT_SAAS_SETTINGS: SaaSPlatformSettings = {
+  platformName: 'ComptaSCF SaaS Cloud',
+  supportEmail: 'contact@compta-algerie.dz',
+  currency: 'DZD',
+  trialDays: 14,
+  allowPublicRegistration: true,
+  paymentInstructions: 'Paiement par virement CCP / BaridiMob :\nRIP : 007 99999 0021345678 90\nCCP : 21345678 Clé 90\nEnvoyez votre reçu par email à contact@compta-algerie.dz pour validation immédiate.',
+  plans: DEFAULT_SAAS_PLANS,
+  stripeEnabled: false,
+  baridiMobEnabled: true,
+  bankTransferEnabled: true
+};
+
+export const DEFAULT_SUBSCRIPTION: UserSubscription = {
+  userId: 'default',
+  planId: 'pro',
+  planName: 'Pro Cabinet & Entreprise',
+  status: 'ACTIVE',
+  billingCycle: 'YEARLY',
+  startDate: '2026-01-01T00:00:00.000Z',
+  expiresAt: '2027-01-01T00:00:00.000Z',
+  autoRenew: true,
+  monthlyFacturesCount: 4,
+  paymentMethod: 'BARIDIMOB',
+  lastPaymentDate: '2026-01-01T00:00:00.000Z'
+};
+

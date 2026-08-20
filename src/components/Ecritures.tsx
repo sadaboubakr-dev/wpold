@@ -187,7 +187,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
             <Calculator className="w-7 h-7 text-primary" />
             Saisie d'Écritures & Journaux
           </h1>
@@ -220,9 +220,9 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
 
       {/* Manual Entry Form */}
       {isFormOpen && (
-        <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-2xl overflow-hidden animate-scale-in">
+        <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 overflow-hidden animate-scale-in">
           <div className="bg-zinc-950 px-6 py-4.5 flex justify-between items-center text-white border-b border-zinc-800/60">
-            <h3 className="font-black text-sm uppercase tracking-wider text-zinc-100 flex items-center gap-2">
+            <h3 className="font-black text-sm uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] flex items-center gap-2">
               <Calculator className="w-5 h-5 text-primary" />
               {editingEcriture ? 'Modification de l\'Écriture Comptable' : 'Saisie d\'une Nouvelle Écriture Comptable'}
             </h3>
@@ -235,7 +235,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
             {/* Headers */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Date d'opération</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Date d'opération</label>
                 <input
                   type="date"
                   required
@@ -245,7 +245,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Journal de destination</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Journal de destination</label>
                 <select
                   value={journal}
                   onChange={(e) => setJournal(e.target.value as any)}
@@ -259,7 +259,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Pièce de référence (N° Chèque, facture...)</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Pièce de référence (N° Chèque, facture...)</label>
                 <input
                   type="text"
                   placeholder="Ex: CHQ-5120-43"
@@ -269,7 +269,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Libellé de l'écriture</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Libellé de l'écriture</label>
                 <input
                   type="text"
                   required
@@ -548,15 +548,15 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
       </div>
 
       {confirmState.isOpen && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6">
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-danger/10 rounded-xl text-danger shrink-0 border border-danger/20">
                   <AlertTriangle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

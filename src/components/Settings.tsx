@@ -394,7 +394,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="space-y-1">
-        <h1 className="text-2xl font-black text-zinc-100 tracking-tight flex items-center gap-2">
+        <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
           <SettingsIcon className="w-7 h-7 text-primary" />
           Configuration de l'Entreprise
         </h1>
@@ -417,15 +417,15 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden">
+      <form onSubmit={handleSubmit} className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden">
         <div className="p-6 space-y-6">
-          <h3 className="text-[10px] font-black uppercase tracking-wider text-zinc-400 pb-2 border-b border-zinc-800/60">
+          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] pb-2 border-b border-zinc-800/60">
             Fiche Juridique & Identification Fiscale (Algérie)
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="md:col-span-2">
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Raison Sociale / Dénomination</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Raison Sociale / Dénomination</label>
               <input
                 type="text"
                 required
@@ -436,7 +436,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Adresse Complète du Siège</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Adresse Complète du Siège</label>
               <input
                 type="text"
                 required
@@ -456,7 +456,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           return (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:col-span-2">
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Wilaya</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Wilaya</label>
                 <select
                   value={wilaya}
                   onChange={(e) => {
@@ -473,7 +473,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Daïra</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Daïra</label>
                 <select
                   value={daira}
                   onChange={(e) => {
@@ -490,7 +490,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Commune</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Commune</label>
                 <select
                   value={commune}
                   onChange={(e) => setCommune(e.target.value)}
@@ -510,7 +510,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
 
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Code(s) d'Activité</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Code(s) d'Activité</label>
                 <input
                   type="text"
                   placeholder="Ex. 602231, 602232"
@@ -520,7 +520,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 />
               </div>
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIF (Code fiscal - 15 chiffres)</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">NIF (Code fiscal - 15 chiffres)</label>
               <input
                 type="text"
                 required
@@ -531,7 +531,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
 
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIS (Identification statistique)</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">NIS (Identification statistique)</label>
               <input
                 type="text"
                 required
@@ -542,7 +542,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
 
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">RC (Registre du Commerce)</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">RC (Registre du Commerce)</label>
               <input
                 type="text"
                 required
@@ -553,7 +553,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
 
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">AI (Article d'Imposition)</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">AI (Article d'Imposition)</label>
               <input
                 type="text"
                 required
@@ -564,13 +564,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
           </div>
 
-          <h3 className="text-[10px] font-black uppercase tracking-wider text-zinc-400 pt-4 pb-2 border-b border-zinc-800/60">
+          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] pt-4 pb-2 border-b border-zinc-800/60">
             Régime Fiscal de l'Exercice
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Exercice Comptable</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Exercice Comptable</label>
               <input
                 type="text"
                 required
@@ -581,7 +581,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
 
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Régime d'Imposition</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Régime d'Imposition</label>
               <select
                 value={regime}
                 onChange={(e) => setRegime(e.target.value as any)}
@@ -594,7 +594,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
             {regime === 'IFU' && (
               <div className="animate-fade-in">
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Taux principal IFU (%)</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Taux principal IFU (%)</label>
                 <select
                   value={ifuRate}
                   onChange={(e) => setIfuRate(parseInt(e.target.value))}
@@ -611,7 +611,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           <div className="pt-4 border-t border-zinc-800/60 space-y-3">
             <div className="flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-primary" />
-              <h3 className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+              <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
                 Gestion des Inscriptions Publiques (Sign-up)
               </h3>
             </div>
@@ -687,11 +687,11 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
 
       {/* Test Database Connections Diagnostics */}
-      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6 animate-fade-in">
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6 animate-fade-in">
         <div className="flex items-center justify-between pb-2 border-b border-zinc-800/60">
           <div className="flex items-center gap-2.5">
             <CloudLightning className="w-5 h-5 text-amber-500 animate-pulse" />
-            <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+            <h3 className="text-xs font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
               Diagnostics de Connexions des Bases de Données
             </h3>
           </div>
@@ -899,10 +899,10 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       </div>
 
       {/* Sauvegarde & Restauration Card */}
-      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
         <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
           <Database className="w-5 h-5 text-primary" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+          <h3 className="text-xs font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
             Sauvegarde & Restauration de la Base de Données
           </h3>
         </div>
@@ -968,10 +968,10 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       </div>
 
       {/* Migration vers Supabase / PostgreSQL */}
-      <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
         <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
           <CloudLightning className="w-5 h-5 text-primary" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-zinc-300">
+          <h3 className="text-xs font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
             Migration vers Supabase / PostgreSQL (SCF Algérien)
           </h3>
         </div>
@@ -1069,15 +1069,15 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
       {/* Confirmation Modal */}
       {confirmState.isOpen && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6">
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-danger/10 rounded-xl text-danger shrink-0 border border-danger/20">
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

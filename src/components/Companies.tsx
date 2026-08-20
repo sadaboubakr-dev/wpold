@@ -4,12 +4,15 @@
  */
 
 import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDairaId } from 'algeria-locations';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CompanyListItem, EnterpriseInfo } from '../types';
-import { Building2, Plus, Trash2, CheckCircle2, ArrowRightLeft, ShieldAlert, Award, Calendar, Landmark, Info, AlertCircle, X, Check, Search, ChevronDown, Filter } from 'lucide-react';
+import { Users, Building2, Plus, Trash2, CheckCircle2, ArrowRightLeft, ShieldAlert, Award, Calendar, Landmark, Info, AlertCircle, X, Check, Search, ChevronDown, Filter } from 'lucide-react';
 
 interface CompaniesProps {
   companiesList: CompanyListItem[];
+  usersList?: any[];
+  currentUserRole?: string;
+  currentUserId?: string;
   activeCompanyId: string;
   onSelectCompany: (id: string) => Promise<boolean>;
   onCreateCompany: (data: any) => Promise<boolean>;
@@ -19,13 +22,22 @@ interface CompaniesProps {
 
 export default function Companies({
   companiesList,
+  usersList = [],
+  currentUserRole,
+  currentUserId,
   activeCompanyId,
   onSelectCompany,
   onCreateCompany,
   onDeleteCompany,
   onCreateNewExercice
 }: CompaniesProps) {
-  const [isCreating, setIsCreating] = useState(false);
+  const [isCreating, setIsCreating] = useState(companiesList.length === 0);
+  
+  useEffect(() => {
+    if (companiesList.length === 0) {
+      setIsCreating(true);
+    }
+  }, [companiesList.length]);
   
   // New company form states
   const [nom, setNom] = useState('');
@@ -44,6 +56,10 @@ export default function Companies({
   const [copyDemoData, setCopyDemoData] = useState(false);
 
   // New fiscal year modal states
+  const [isUsersModalOpen, setIsUsersModalOpen] = useState(false);
+  const [selectedCompanyForUsers, setSelectedCompanyForUsers] = useState<CompanyListItem | null>(null);
+  const [authorizedUserIds, setAuthorizedUserIds] = useState<string[]>([]);
+
   const [isNewExerciceModalOpen, setIsNewExerciceModalOpen] = useState(false);
   const [selectedCompanyForNewExercice, setSelectedCompanyForNewExercice] = useState<CompanyListItem | null>(null);
   const [newExerciceYear, setNewExerciceYear] = useState('');
@@ -171,6 +187,36 @@ export default function Companies({
     }
   };
 
+  
+  const handleOpenUsersModal = (company: CompanyListItem) => {
+    setSelectedCompanyForUsers(company);
+    setAuthorizedUserIds(company.authorizedUsers || []);
+    setIsUsersModalOpen(true);
+  };
+
+  const handleSaveUsers = async () => {
+    if (!selectedCompanyForUsers) return;
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`/api/companies/${selectedCompanyForUsers.id}/users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ authorizedUsers: authorizedUserIds })
+      });
+      if (res.ok) {
+        setIsUsersModalOpen(false);
+        window.location.reload();
+      } else {
+        alert('Erreur lors de la mise à jour des utilisateurs');
+      }
+    } catch (e) {
+      alert('Erreur lors de la mise à jour des utilisateurs');
+    }
+  };
+
   const handleOpenNewExerciceModal = (company: CompanyListItem) => {
     setSelectedCompanyForNewExercice(company);
     // Pre-fill with the next year
@@ -216,7 +262,7 @@ export default function Companies({
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-zinc-100 tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
             <Building2 className="w-7 h-7 text-primary" />
             Gestion Multi-Sociétés
           </h1>
@@ -232,7 +278,7 @@ export default function Companies({
           className="inline-flex items-center justify-center px-5 py-2.5 bg-primary hover:bg-primary/90 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-primary/20 gap-2 cursor-pointer active:scale-95"
         >
           <Plus className="w-4 h-4" />
-          {isCreating ? 'Retour à la liste' : 'Nouvelle Société'}
+          {companiesList.length === 0 ? 'Créer ma première société' : (isCreating ? 'Retour à la liste' : 'Nouvelle Société')}
         </button>
       </div>
 
@@ -252,34 +298,34 @@ export default function Companies({
 
       {isCreating ? (
         /* Create Company Form */
-        <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-lg overflow-hidden max-w-3xl animate-scale-in">
+        <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden max-w-3xl animate-scale-in">
           <div className="p-6 border-b border-zinc-800/60 bg-zinc-950/20">
-            <h3 className="font-black text-white text-sm uppercase tracking-wider">Création d'une Nouvelle Structure</h3>
+            <h3 className="font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider">Création d'une Nouvelle Structure</h3>
             <p className="text-xs text-zinc-400 mt-1.5 font-medium">Configurez les options juridiques et initialisez les comptes de base.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="md:col-span-2">
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider font-sans">Raison Sociale / Nom Commercial *</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider font-sans">Raison Sociale / Nom Commercial *</label>
                 <input
                   type="text"
                   required
                   placeholder="Ex. Sarl El-Anik Import"
                   value={nom}
                   onChange={(e) => setNom(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold transition-all"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Adresse du Siège Social</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Adresse du Siège Social</label>
                 <input
                   type="text"
                   placeholder="Ex. Rue Larbi Ben M'hidi, Oran, Algérie"
                   value={adresse}
                   onChange={(e) => setAdresse(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold transition-all"
                 />
               </div>
 
@@ -293,7 +339,7 @@ export default function Companies({
           return (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:col-span-2">
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Wilaya</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Wilaya</label>
                 <select
                   value={wilaya}
                   onChange={(e) => {
@@ -301,7 +347,7 @@ export default function Companies({
                     setDaira('');
                     setCommune('');
                   }}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold transition-all"
                 >
                   <option value="" className="text-zinc-900 font-bold">Sélectionner une wilaya</option>
                   {wilayasList.map(w => (
@@ -310,14 +356,14 @@ export default function Companies({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Daïra</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Daïra</label>
                 <select
                   value={daira}
                   onChange={(e) => {
                     setDaira(e.target.value);
                     setCommune('');
                   }}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold transition-all"
                   disabled={!wilaya}
                 >
                   <option value="" className="text-zinc-900 font-bold">Sélectionner une daïra</option>
@@ -327,11 +373,11 @@ export default function Companies({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Commune</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Commune</label>
                 <select
                   value={commune}
                   onChange={(e) => setCommune(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold transition-all"
                   disabled={!wilaya}
                 >
                   <option value="" className="text-zinc-900 font-bold">Sélectionner une commune</option>
@@ -346,11 +392,11 @@ export default function Companies({
 
 
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Régime d'Imposition *</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Régime d'Imposition *</label>
                 <select
                   value={regime}
                   onChange={(e) => setRegime(e.target.value as any)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold transition-all"
                 >
                   <option value="REEL" className="text-zinc-900 font-bold">Régime du Réel (Déclaration G50)</option>
                   <option value="IFU" className="text-zinc-900 font-bold">Régime Simplifié IFU (Déclaration G12)</option>
@@ -358,68 +404,68 @@ export default function Companies({
               </div>
 
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Exercice Actuel *</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Exercice Actuel *</label>
                 <input
                   type="text"
                   required
                   value={exercice}
                   onChange={(e) => setExercice(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
                 />
               </div>
 
 
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Code(s) d'Activité</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Code(s) d'Activité</label>
                 <input
                   type="text"
                   placeholder="Ex. 602231, 602232"
                   value={codesActivite}
                   onChange={(e) => setCodesActivite(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIF (15 chiffres)</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">NIF (15 chiffres)</label>
                 <input
                   type="text"
                   placeholder="Ex. 001516091000234"
                   value={nif}
                   onChange={(e) => setNif(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIS</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">NIS</label>
                 <input
                   type="text"
                   placeholder="Ex. 198816110009988"
                   value={nis}
                   onChange={(e) => setNis(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Registre du Commerce (RC)</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Registre du Commerce (RC)</label>
                 <input
                   type="text"
                   placeholder="Ex. 16/00-1234567B15"
                   value={rc}
                   onChange={(e) => setRc(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Article d'Imposition (AI)</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Article d'Imposition (AI)</label>
                 <input
                   type="text"
                   placeholder="Ex. 16010023445"
                   value={ai}
                   onChange={(e) => setAi(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
+                  className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
                 />
               </div>
             </div>
@@ -430,11 +476,11 @@ export default function Companies({
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Copier le plan comptable de :</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Copier le plan comptable de :</label>
                   <select
                     value={copyAccountsFrom}
                     onChange={(e) => setCopyAccountsFrom(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                    className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold transition-all"
                   >
                     <option value="" className="text-zinc-900 font-bold">-- Utiliser le plan par défaut SCF Algérie --</option>
                     {companiesList.map(c => (
@@ -520,7 +566,7 @@ export default function Companies({
           <div className="space-y-6">
             {/* Search and Filters */}
             <div className="space-y-3 animate-fade-in">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-zinc-900/60 p-4 rounded-3xl border border-zinc-800/80 shadow-xl backdrop-blur-md">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-zinc-900/60 p-4 rounded-2xl border border-zinc-800/80 shadow-xl backdrop-blur-md">
                 {/* Search Area */}
                 <div className="relative flex-1 w-full">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
@@ -559,9 +605,9 @@ export default function Companies({
                         onChange={(e) => setFilterExercice(e.target.value)}
                         className="w-full bg-zinc-950/80 border border-zinc-800 text-zinc-350 text-xs font-bold rounded-xl pl-3.5 pr-8 sm:pr-9 py-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none sm:min-w-[140px] hover:border-zinc-700 cursor-pointer text-ellipsis"
                       >
-                        <option value="ALL" className="bg-zinc-900 text-zinc-300 font-bold">Tous les exercices</option>
+                        <option value="ALL" className="bg-white text-black font-bold">Tous les exercices</option>
                         {availableYears.map(year => (
-                          <option key={year} value={year} className="bg-zinc-900 text-zinc-300 font-bold">Exercice {year}</option>
+                          <option key={year} value={year} className="bg-white text-black font-bold">Exercice {year}</option>
                         ))}
                       </select>
                       <div className="absolute inset-y-0 right-0 flex items-center pr-2.5 sm:pr-3 pointer-events-none text-zinc-500 group-hover:text-zinc-300 transition-colors">
@@ -576,9 +622,9 @@ export default function Companies({
                         onChange={(e) => setFilterRegime(e.target.value)}
                         className="w-full bg-zinc-950/80 border border-zinc-800 text-zinc-350 text-xs font-bold rounded-xl pl-3.5 pr-8 sm:pr-9 py-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none sm:min-w-[150px] hover:border-zinc-700 cursor-pointer text-ellipsis"
                       >
-                        <option value="ALL" className="bg-zinc-900 text-zinc-300 font-bold">Tous les régimes</option>
-                        <option value="REEL" className="bg-zinc-900 text-zinc-300 font-bold">Régime Réel</option>
-                        <option value="IFU" className="bg-zinc-900 text-zinc-300 font-bold">Régime IFU</option>
+                        <option value="ALL" className="bg-white text-black font-bold">Tous les régimes</option>
+                        <option value="REEL" className="bg-white text-black font-bold">Régime Réel</option>
+                        <option value="IFU" className="bg-white text-black font-bold">Régime IFU</option>
                       </select>
                       <div className="absolute inset-y-0 right-0 flex items-center pr-2.5 sm:pr-3 pointer-events-none text-zinc-500 group-hover:text-zinc-300 transition-colors">
                         <ChevronDown className="w-4 h-4" />
@@ -631,7 +677,7 @@ export default function Companies({
               return (
                 <div
                   key={group.nom}
-                  className={`bg-zinc-900/40 backdrop-blur-md rounded-3xl border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
+                  className={`bg-zinc-900/40 backdrop-blur-md rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-lg ${
                     isGroupActive 
                       ? 'border-primary ring-2 ring-primary/10 shadow-primary/5' 
                       : 'border-zinc-800/80 hover:border-zinc-750'
@@ -645,7 +691,7 @@ export default function Companies({
                           <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                          <h3 className="font-extrabold text-zinc-100 text-sm line-clamp-1">{group.nom}</h3>
+                          <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm line-clamp-1">{group.nom}</h3>
                           <p className="text-[10px] text-zinc-500 font-mono tracking-tight mt-0.5">
                             Régime : {group.regime === 'REEL' ? 'Réel' : 'IFU'}
                           </p>
@@ -719,6 +765,7 @@ export default function Companies({
                     </div>
                   </div>
 
+                  
                   {/* Footer card controls */}
                   <div className="px-6 py-3.5 bg-zinc-950/40 border-t border-zinc-850/40 flex justify-between items-center text-xs">
                     {isGroupActive ? (
@@ -730,7 +777,28 @@ export default function Companies({
                         Sélectionnez un exercice ci-dessus
                       </span>
                     )}
+
+                    {/* Manage Users Button */}
+                    <div className="flex items-center">
+                      {(() => {
+                        const sampleCompany = companiesList.find(c => c.nom.trim().toLowerCase() === group.nom.trim().toLowerCase());
+                        if (sampleCompany && (currentUserRole === 'SUPER_ADMIN' || currentUserRole === 'ADMIN')) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenUsersModal(sampleCompany)}
+                              className="px-3 py-1.5 text-[11px] font-bold tracking-wider text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
+                              title="Gérer l'accès des utilisateurs à cette société"
+                            >
+                              <Users className="w-3.5 h-3.5" /> Utilisateurs
+                            </button>
+                          );
+                        }
+                        return null;
+                      })()}
+                    </div>
                   </div>
+
                 </div>
               );
             })}
@@ -741,7 +809,7 @@ export default function Companies({
       })()}
 
       {/* Info Notice card */}
-      <div className="bg-zinc-900/40 backdrop-blur-md text-zinc-300 rounded-3xl p-5 border border-zinc-800/80 flex gap-4 text-xs max-w-3xl">
+      <div className="bg-zinc-900/40 backdrop-blur-md text-zinc-300 rounded-2xl p-5 border border-zinc-800/80 flex gap-4 text-xs max-w-3xl">
         <Landmark className="w-6 h-6 shrink-0 text-primary" />
         <div className="space-y-1">
           <strong className="block text-sm font-bold text-white">Séparation d'exercices et de données</strong>
@@ -753,15 +821,15 @@ export default function Companies({
 
       {/* Custom Confirmation Modal */}
       {confirmState.isOpen && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6">
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-danger/10 rounded-xl text-danger shrink-0 border border-danger/20">
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>
@@ -789,11 +857,76 @@ export default function Companies({
       )}
 
       {/* Custom New Fiscal Year Modal */}
+      
+      {/* Manage Users Modal */}
+      {isUsersModalOpen && selectedCompanyForUsers && (
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 w-full max-w-md shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 relative">
+            <button 
+              type="button"
+              onClick={() => setIsUsersModalOpen(false)}
+              className="absolute top-5 right-5 text-zinc-500 hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h3 className="text-lg font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] flex items-center gap-2 mb-2">
+              <Users className="w-5 h-5 text-primary" /> Attacher des utilisateurs
+            </h3>
+            <p className="text-xs text-zinc-400 mb-6 font-medium">
+              Gérez les accès à la société <span className="text-primary font-bold">{selectedCompanyForUsers.nom}</span>.
+            </p>
+
+            <div className="space-y-3 mb-8 max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar">
+              {usersList.filter(u => u.id !== selectedCompanyForUsers.ownerId).map(user => (
+                <label key={user.id} className="flex items-center gap-3 p-3 rounded-xl border border-zinc-850 hover:border-zinc-700 bg-zinc-900/50 hover:bg-zinc-900 cursor-pointer transition-colors group">
+                  <input
+                    type="checkbox"
+                    checked={authorizedUserIds.includes(user.id)}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setAuthorizedUserIds([...authorizedUserIds, user.id]);
+                      } else {
+                        setAuthorizedUserIds(authorizedUserIds.filter(id => id !== user.id));
+                      }
+                    }}
+                    className="rounded border-zinc-700 text-primary bg-zinc-950 focus:ring-primary h-4 w-4 cursor-pointer"
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm font-bold text-zinc-200 group-hover:text-white transition-colors">{user.name}</p>
+                    <p className="text-[10px] text-zinc-500">{user.email} &bull; {user.role}</p>
+                  </div>
+                </label>
+              ))}
+              {usersList.length <= 1 && (
+                <p className="text-xs text-zinc-500 italic text-center py-4">Aucun autre utilisateur disponible.</p>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4 border-t border-zinc-850">
+              <button
+                type="button"
+                onClick={() => setIsUsersModalOpen(false)}
+                className="px-4 py-2 border border-zinc-800 hover:bg-zinc-900 text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveUsers}
+                className="px-5 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+              >
+                Enregistrer les accès
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isNewExerciceModalOpen && selectedCompanyForNewExercice && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6 border-b border-zinc-800/60 bg-zinc-950/20">
-              <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-primary" />
                 Nouvel Exercice Comptable
               </h3>
@@ -812,7 +945,7 @@ export default function Companies({
                 )}
 
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">
                     Nouvelle Année d'Exercice (4 chiffres) *
                   </label>
                   <input
@@ -822,7 +955,7 @@ export default function Companies({
                     placeholder="Ex. 2027"
                     value={newExerciceYear}
                     onChange={(e) => setNewExerciceYear(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
+                    className="w-full bg-white text-black border border-zinc-200 dark:border-zinc-800 rounded-xl p-3  text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
                   />
                 </div>
 

@@ -1,10 +1,11 @@
-import { StrictMode, Component, ErrorInfo, ReactNode } from 'react';
+import { StrictMode, Component, ErrorInfo, ReactNode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
 import { I18nProvider } from './i18n.tsx';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Login } from './pages/auth/Login';
+
+const App = lazy(() => import('./App.tsx'));
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -75,7 +76,18 @@ function RootComponent() {
     return <Login />;
   }
   
-  return <App />;
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-zinc-300">
+          <div className="w-10 h-10 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
+          <span className="text-sm font-medium">Chargement du tableau de bord...</span>
+        </div>
+      }
+    >
+      <App />
+    </Suspense>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(

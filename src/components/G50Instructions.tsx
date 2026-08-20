@@ -179,7 +179,7 @@ export default function G50Instructions() {
   };
 
   return (
-    <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-3xl p-6 md:p-8 space-y-6 overflow-hidden shadow-lg print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
+    <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 md:p-8 space-y-6 overflow-hidden shadow-lg print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
       
       {/* Search Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/80 pb-6 print:hidden">
@@ -254,13 +254,13 @@ export default function G50Instructions() {
                       <q.icon className="w-5 h-5" />
                     </div>
                     <div className="space-y-1">
-                      <h4 className="font-extrabold text-white text-xs print:text-black">{q.q}</h4>
+                      <h4 className="font-extrabold text-black text-xs print:">{q.q}</h4>
                       <p className="text-zinc-300 text-xs leading-relaxed print:text-zinc-850">{q.a}</p>
                     </div>
                   </div>
 
                   {q.bullets && (
-                    <ul className="space-y-1.5 pl-11 text-xs text-zinc-400 list-disc list-outside print:text-zinc-700 print:pl-6">
+                    <ul className="space-y-1.5 pl-11 text-xs text-zinc-400 list-disc list-outside print:text-black print:pl-6">
                       {q.bullets.map((b, bIdx) => (
                         <li key={bIdx} className="leading-relaxed">{b}</li>
                       ))}
@@ -277,8 +277,8 @@ export default function G50Instructions() {
               ))}
           </div>
 
-          <div className="bg-primary/5 p-5 rounded-3xl border border-primary/10 space-y-3 print:bg-zinc-100 print:border-zinc-300">
-            <h4 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-1.5 print:text-black">
+          <div className="bg-primary/5 p-5 rounded-2xl border border-primary/10 space-y-3 print:bg-zinc-100 print:border-zinc-300">
+            <h4 className="text-xs font-black text-black uppercase tracking-wider flex items-center gap-1.5 print:">
               <Info className="w-4 h-4 text-primary" />
               Documents à Joindre obligatoirement à la G50
             </h4>
@@ -288,15 +288,15 @@ export default function G50Instructions() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
               <div className="bg-zinc-950/40 p-3 rounded-xl border border-zinc-850/60 print:bg-white print:border-zinc-300">
                 <span className="font-extrabold text-primary block mb-0.5 print:text-black">01. État des ventes</span>
-                <span className="text-zinc-400 print:text-zinc-700">Relevé détaillé des clients facturés au cours du mois avec leurs NIF pour les ventes en gros.</span>
+                <span className="text-zinc-400 print:text-black">Relevé détaillé des clients facturés au cours du mois avec leurs NIF pour les ventes en gros.</span>
               </div>
               <div className="bg-zinc-950/40 p-3 rounded-xl border border-zinc-850/60 print:bg-white print:border-zinc-300">
                 <span className="font-extrabold text-primary block mb-0.5 print:text-black">02. Preuve de retenue</span>
-                <span className="text-zinc-400 print:text-zinc-700">Attestations originales de retenue à la source si vous avez subi des retenues par vos clients (pour imputation).</span>
+                <span className="text-zinc-400 print:text-black">Attestations originales de retenue à la source si vous avez subi des retenues par vos clients (pour imputation).</span>
               </div>
               <div className="bg-zinc-950/40 p-3 rounded-xl border border-zinc-850/60 print:bg-white print:border-zinc-300">
                 <span className="font-extrabold text-primary block mb-0.5 print:text-black">03. État des salaires</span>
-                <span className="text-zinc-400 print:text-zinc-700">Un tableau récapitulatif des effectifs, de la masse salariale brute, et de l'IRG calculé.</span>
+                <span className="text-zinc-400 print:text-black">Un tableau récapitulatif des effectifs, de la masse salariale brute, et de l'IRG calculé.</span>
               </div>
             </div>
           </div>
@@ -307,7 +307,7 @@ export default function G50Instructions() {
       {activeTab === 'tap' && (
         <div className="space-y-6 print:block">
           <div className="bg-amber-500/10 text-amber-500 rounded-2xl border border-amber-500/20 p-4 text-xs print:bg-zinc-50 print:text-black print:border-zinc-300">
-            <h4 className="font-extrabold text-sm mb-1 text-white print:text-black flex items-center gap-1.5">
+            <h4 className="font-extrabold text-sm mb-1 text-black print: flex items-center gap-1.5">
               <ShieldAlert className="w-5 h-5 shrink-0 text-amber-500" />
               Réforme Historique de la TAP (Depuis 2022)
             </h4>
@@ -317,7 +317,7 @@ export default function G50Instructions() {
           </div>
 
           <div className="space-y-4">
-            <h3 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
+            <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
               Règles de remplissage de la grille TAP
             </h3>
 
@@ -349,10 +349,10 @@ export default function G50Instructions() {
             {tvaInstructions
               .filter(t => matchesSearch(t.title) || matchesSearch(t.desc))
               .map((t, idx) => (
-                <div key={idx} className="bg-zinc-950/30 p-5 rounded-3xl border border-zinc-850/60 space-y-4 print:bg-zinc-50 print:border-zinc-300">
+                <div key={idx} className="bg-zinc-950/30 p-5 rounded-2xl border border-zinc-850/60 space-y-4 print:bg-zinc-50 print:border-zinc-300">
                   <div className="border-b border-zinc-800/60 pb-3 print:border-zinc-300">
-                    <h4 className="font-extrabold text-white text-sm print:text-black">{t.title}</h4>
-                    <p className="text-zinc-400 text-xs mt-0.5 print:text-zinc-700">{t.desc}</p>
+                    <h4 className="font-extrabold text-black text-sm print:">{t.title}</h4>
+                    <p className="text-zinc-400 text-xs mt-0.5 print:text-black">{t.desc}</p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -368,14 +368,14 @@ export default function G50Instructions() {
                     {t.formula && (
                       <div className="bg-zinc-950/60 p-4 rounded-2xl border border-zinc-850/80 flex flex-col justify-center items-center text-center space-y-3 print:bg-white print:border-zinc-300">
                         <span className="text-[9px] font-black uppercase tracking-wider text-primary">Formule Fiscale</span>
-                        <div className="font-mono text-xs font-black text-white bg-zinc-900 px-3 py-2 rounded-xl border border-zinc-800 print:bg-zinc-100 print:text-black print:border-zinc-300">
+                        <div className="font-mono text-xs font-black text-black bg-zinc-900 px-3 py-2 rounded-xl border border-zinc-800 print:bg-zinc-100 print: print:border-zinc-300">
                           {t.formula}
                         </div>
                         <div className="w-full text-start space-y-2 pt-2 border-t border-zinc-900 mt-2 print:border-zinc-200">
                           {t.scenarios?.map((sc, sIdx) => (
                             <div key={sIdx} className="text-[11px] leading-relaxed">
                               <span className="font-bold text-zinc-200 print:text-black block">{sc.case} :</span>
-                              <span className="text-zinc-400 print:text-zinc-700">{sc.result}</span>
+                              <span className="text-zinc-400 print:text-black">{sc.result}</span>
                             </div>
                           ))}
                         </div>
@@ -403,15 +403,15 @@ export default function G50Instructions() {
             {irgIbsInstructions
               .filter(i => matchesSearch(i.title))
               .map((sect, idx) => (
-                <div key={idx} className="bg-zinc-950/30 p-5 rounded-3xl border border-zinc-850/60 space-y-4 print:bg-zinc-50 print:border-zinc-300">
-                  <h4 className="font-black text-white text-xs uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
+                <div key={idx} className="bg-zinc-950/30 p-5 rounded-2xl border border-zinc-850/60 space-y-4 print:bg-zinc-50 print:border-zinc-300">
+                  <h4 className="font-black text-black text-xs uppercase tracking-wider border-s-4 border-primary ps-2.5 print: print:border-zinc-800">
                     {sect.title}
                   </h4>
 
                   <div className="space-y-3.5 divide-y divide-zinc-800/40 print:divide-zinc-350">
                     {sect.sections.map((sub: any, sIdx) => (
                       <div key={sIdx} className={`pt-3 ${sIdx === 0 ? 'pt-0 border-t-0' : ''} space-y-1.5`}>
-                        <h5 className="font-extrabold text-white text-xs print:text-black">{sub.name}</h5>
+                        <h5 className="font-extrabold text-black text-xs print:">{sub.name}</h5>
                         <p className="text-zinc-400 text-xs leading-relaxed print:text-zinc-850">{sub.desc}</p>
                         {sub.rate && (
                           <div className="text-[10px] font-mono text-primary font-bold print:text-zinc-900 bg-primary/5 px-2.5 py-1 rounded-lg border border-primary/10 inline-block print:bg-white print:border-zinc-300">
@@ -439,7 +439,7 @@ export default function G50Instructions() {
       {activeTab === 'recap' && (
         <div className="space-y-6 print:block">
           <div className="space-y-3">
-            <h3 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
+            <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
               Mappage du Tableau Récapitulatif (Page 9 du Formulaire)
             </h3>
             <p className="text-xs text-zinc-400 leading-relaxed print:text-zinc-850">
@@ -465,7 +465,7 @@ export default function G50Instructions() {
                       <td className="px-4 py-3 font-sans font-black text-center text-primary print:text-black">{r.line.split('.')[0]}</td>
                       <td className="px-4 py-3 font-sans font-bold text-zinc-200 print:text-black">{r.line.substring(3)}</td>
                       <td className="px-4 py-3 text-zinc-400 print:text-zinc-800 font-extrabold">{r.code}</td>
-                      <td className="px-4 py-3 text-zinc-400 font-sans print:text-zinc-700 leading-relaxed">{r.source}</td>
+                      <td className="px-4 py-3 text-zinc-400 font-sans print:text-black leading-relaxed">{r.source}</td>
                     </tr>
                   ))}
               </tbody>
@@ -473,11 +473,11 @@ export default function G50Instructions() {
           </div>
 
           <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60 space-y-2 text-xs print:bg-zinc-50 print:border-zinc-300 print:text-black">
-            <span className="font-black text-white uppercase text-[10px] tracking-widest block print:text-black">
+            <span className="font-black text-black uppercase text-[10px] tracking-widest block print:">
               Validation & Engagement légal
             </span>
-            <p className="text-zinc-400 leading-relaxed print:text-zinc-700">
-              Le contribuable doit signer et apposer son cachet humide officiel sur le cadre réservé en page 9, avec la mention manuscrite : <em className="text-white font-serif print:text-black">"Certifié sincère et véritable le contenu de la présente déclaration et conforme aux documents comptables"</em>, sous peine de sanctions administratives ou de rejet de comptabilité lors d'un contrôle fiscal.
+            <p className="text-zinc-400 leading-relaxed print:text-black">
+              Le contribuable doit signer et apposer son cachet humide officiel sur le cadre réservé en page 9, avec la mention manuscrite : <em className="text-black font-serif print:">"Certifié sincère et véritable le contenu de la présente déclaration et conforme aux documents comptables"</em>, sous peine de sanctions administratives ou de rejet de comptabilité lors d'un contrôle fiscal.
             </p>
           </div>
         </div>

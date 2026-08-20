@@ -1,0 +1,1 @@
+sed -i 's/.light .text-white:not([^)]*)/.light .text-white:not(.bg-primary *, .bg-success *, .bg-danger *, .bg-warning *, .bg-gradient-to-r *, .bg-primary, .bg-emerald-500 *, .text-white-keep, .bg-success, .bg-danger, .bg-warning, .bg-black, .bg-black *)/g' src/index.css

@@ -75,13 +75,73 @@ export interface EnterpriseInfo {
 
 export interface CompanyListItem {
   id: string;
+  ownerId?: string;
+  authorizedUsers?: string[];
   nom: string;
   nif: string;
   regime: 'REEL' | 'IFU';
   exercice: string;
 }
 
-export type UserRole = 'ADMIN' | 'ACCOUNTANT' | 'VIEWER';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'ACCOUNTANT' | 'VIEWER' | string;
+
+export interface CustomRole {
+  id: string;
+  name: string;
+  description: string;
+  isSystem: boolean;
+  permissions: string[];
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  name: string;
+  nameAr?: string;
+  description: string;
+  priceMonthly: number;
+  priceYearly: number;
+  currency: string; // 'DZD' | 'EUR' | 'USD'
+  maxCompanies: number; // -1 for unlimited
+  maxFacturesPerMonth: number; // -1 for unlimited
+  maxUsers: number; // -1 for unlimited
+  features: string[];
+  allowExportFEC: boolean;
+  allowG50Export: boolean;
+  allowBilanTCR: boolean;
+  isPopular?: boolean;
+  isActive: boolean;
+  badge?: string;
+}
+
+export interface UserSubscription {
+  userId: string;
+  planId: string;
+  planName: string;
+  status: 'ACTIVE' | 'TRIAL' | 'EXPIRED' | 'CANCELLED' | 'PENDING';
+  billingCycle: 'MONTHLY' | 'YEARLY';
+  startDate: string;
+  expiresAt: string;
+  autoRenew?: boolean;
+  monthlyFacturesCount?: number;
+  customMaxCompanies?: number;
+  customMaxFactures?: number;
+  customMaxUsers?: number;
+  paymentMethod?: string;
+  lastPaymentDate?: string;
+}
+
+export interface SaaSPlatformSettings {
+  platformName: string;
+  supportEmail: string;
+  currency: string;
+  trialDays: number;
+  allowPublicRegistration: boolean;
+  paymentInstructions: string;
+  plans: SubscriptionPlan[];
+  stripeEnabled?: boolean;
+  baridiMobEnabled?: boolean;
+  bankTransferEnabled?: boolean;
+}
 
 export interface User {
   id: string;
@@ -91,6 +151,7 @@ export interface User {
   role: UserRole;
   createdAt: string;
   googleEmail?: string;
+  createdBy?: string;
 }
 
 export interface DatabaseState {
@@ -100,8 +161,13 @@ export interface DatabaseState {
   enterprise: EnterpriseInfo;
   declarationsG50?: DeclarationG50[];
   activeCompanyId?: string;
+  noCompany?: boolean;
   companiesList?: CompanyListItem[];
   users?: Omit<User, 'passwordHash'>[];
+  roles?: CustomRole[];
+  saasSettings?: SaaSPlatformSettings;
+  activeUserSubscription?: UserSubscription;
+  allSubscriptions?: UserSubscription[];
 }
 
 export interface DeclarationG50 {

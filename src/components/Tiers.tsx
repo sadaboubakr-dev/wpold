@@ -125,7 +125,7 @@ export default function Tiers({ factures, comptes }: TiersProps) {
   return (
     <div className="space-y-6">
       {/* Header section */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-zinc-900/40 backdrop-blur-md p-6 rounded-3xl border border-zinc-800/80 shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-zinc-900/40 backdrop-blur-md p-6 rounded-2xl border border-zinc-800/80 shadow-xl">
         <div className="space-y-1.5">
           <h2 className="text-xl font-black text-white flex items-center gap-2.5">
             <Users className="w-6 h-6 text-primary" />
@@ -328,8 +328,8 @@ export default function Tiers({ factures, comptes }: TiersProps) {
 
       {/* Details Side Panel/Drawer Overlay */}
       {selectedTier && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 w-full max-w-2xl h-full shadow-2xl flex flex-col overflow-hidden animate-slide-left border-s border-zinc-800">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex justify-end">
+          <div className="bg-zinc-900 w-full max-w-2xl h-full shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 flex flex-col overflow-hidden animate-slide-left border-s border-zinc-800">
             {/* Drawer Header */}
             <div className="bg-zinc-950 text-white p-6 flex justify-between items-center shrink-0 border-b border-zinc-800">
               <div className="flex items-center gap-3">
@@ -337,7 +337,7 @@ export default function Tiers({ factures, comptes }: TiersProps) {
                   {selectedTier.nom.charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-zinc-100">
+                  <h3 className="text-base font-black text-[#686A6C] dark:text-[#686A6C]">
                     {selectedTier.nom}
                   </h3>
                   <div className="flex items-center gap-1.5 mt-1">

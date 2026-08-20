@@ -142,7 +142,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-primary" />
             Plan Comptable Général (SCF)
           </h1>
@@ -216,9 +216,9 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
 
       {/* Add / Edit Form Modal-like card */}
       {isFormOpen && (
-        <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 p-6 rounded-3xl shadow-xl animate-scale-in">
+        <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 p-6 rounded-2xl shadow-xl animate-scale-in">
           <div className="flex justify-between items-center mb-5 pb-3 border-b border-zinc-800/60">
-            <h3 className="font-black text-sm uppercase tracking-wider text-zinc-100">
+            <h3 className="font-black text-sm uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
               {editingCompte ? `Modifier le Compte: ${editingCompte.numero}` : 'Ajouter un Nouveau Compte SCF'}
             </h3>
             <button
@@ -230,7 +230,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
           </div>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-5 items-end">
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Classe de compte</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Classe de compte</label>
               <select
                 value={classe}
                 onChange={(e) => {
@@ -248,7 +248,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
               </select>
             </div>
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Numéro de Compte (SCF)</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Numéro de Compte (SCF)</label>
               <input
                 type="text"
                 placeholder={`Ex: ${classe}01`}
@@ -260,7 +260,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
             </div>
             <div className="md:col-span-2 flex gap-3">
               <div className="flex-1">
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Intitulé / Libellé du compte</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Intitulé / Libellé du compte</label>
                 <input
                   type="text"
                   placeholder="Ex: Capital social, Clients..."
@@ -296,7 +296,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
         {/* Classes quick list */}
         <div className="lg:col-span-1 space-y-2">
           <div className="bg-zinc-900/40 backdrop-blur-md p-4.5 rounded-2xl border border-zinc-800/80 shadow-md">
-            <h3 className="font-black text-zinc-100 text-xs uppercase tracking-wider mb-3.5">Synthèse par Classe</h3>
+            <h3 className="font-black text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-wider mb-3.5">Synthèse par Classe</h3>
             <div className="space-y-1.5">
               {classes.map((cls) => {
                 const count = comptes.filter(c => c.classe === cls.num).length;
@@ -379,15 +379,15 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
 
       {/* Confirmation Modal */}
       {confirmState.isOpen && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6">
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-danger/10 rounded-xl text-danger shrink-0 border border-danger/20">
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

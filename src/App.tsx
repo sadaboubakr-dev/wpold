@@ -3,22 +3,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { DatabaseState, Compte, Facture, Ecriture, EnterpriseInfo } from './types';
 import Dashboard from './components/Dashboard';
-import PlanComptable from './components/PlanComptable';
-import Factures from './components/Factures';
-import Ecritures from './components/Ecritures';
-import GrandLivre from './components/GrandLivre';
-import BilanTCR from './components/BilanTCR';
-import G50 from './components/G50';
-import G12 from './components/G12';
-import Settings from './components/Settings';
-import AuditLogView from './components/AuditLogView';
-import Companies from './components/Companies';
-import Users from './components/Users';
-import Tiers from './components/Tiers';
-import InstallPWA from './components/InstallPWA';
+
+// Code-split heavy tabs to drastically speed up mobile rendering & reduce RAM usage
+const PlanComptable = lazy(() => import('./components/PlanComptable'));
+const Factures = lazy(() => import('./components/Factures'));
+const Ecritures = lazy(() => import('./components/Ecritures'));
+const GrandLivre = lazy(() => import('./components/GrandLivre'));
+const BilanTCR = lazy(() => import('./components/BilanTCR'));
+const G50 = lazy(() => import('./components/G50'));
+const G12 = lazy(() => import('./components/G12'));
+const Settings = lazy(() => import('./components/Settings'));
+const AuditLogView = lazy(() => import('./components/AuditLogView'));
+const Companies = lazy(() => import('./components/Companies'));
+const Users = lazy(() => import('./components/Users'));
+const Tiers = lazy(() => import('./components/Tiers'));
+const SaaSPlans = lazy(() => import('./components/SaaSPlans'));
+const SuperAdminSaaS = lazy(() => import('./components/SuperAdminSaaS'));
+const InstallPWA = lazy(() => import('./components/InstallPWA'));
 import { Building2 } from 'lucide-react';
 import { useI18n } from './i18n';
 import { useAuth } from './contexts/AuthContext';
@@ -91,6 +95,8 @@ import {
   Add as AddIcon,
   Logout as LogoutIcon,
   History as HistoryIcon,
+  Stars as StarsIcon,
+  AdminPanelSettings as SuperAdminIcon,
   ExpandLess,
   ExpandMore
 } from '@mui/icons-material';
@@ -135,7 +141,9 @@ const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
       borderRadius: 14,
     },
     typography: {
-      fontFamily: '"Lato", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      fontFamily: direction === 'rtl' 
+        ? '"Cairo", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+        : '"Poppins", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       allVariants: {
         color: mode === 'dark' ? '#fafafa' : '#0f172a',
       },
@@ -615,85 +623,50 @@ export default function App() {
   };
 
   const { t, lang, setLang } = useI18n();
+  let theme: any = 'light';
   const isMobile = useMediaQuery('(max-width: 899px)');
   const [activeTab, setActiveTab] = useState<string>('DASHBOARD');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [db, setDb] = useState<DatabaseState | null>(null);
-  
-  // High-performance cache for the stringified DB representation to skip redundant JSON serialization
-  const dbStringCache = React.useRef<string>('');
 
-  useEffect(() => {
-    if (db) {
-      dbStringCache.current = JSON.stringify({
-        factures: db.factures,
-        ecritures: db.ecritures,
-        comptes: db.comptes,
-        enterprise: db.enterprise,
-        activeCompanyId: db.activeCompanyId
-      });
-    }
-  }, [db]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!db) return;
-    const regime = db.enterprise?.regime;
-    if (activeTab === 'G50' && regime !== 'REEL') {
-      setActiveTab('DASHBOARD');
-    } else if (activeTab === 'G12' && regime !== 'IFU') {
-      setActiveTab('DASHBOARD');
-    }
-  }, [db, activeTab]);
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
+
   const [companyMenuAnchor, setCompanyMenuAnchor] = useState<null | HTMLElement>(null);
   const isCompanyMenuOpen = Boolean(companyMenuAnchor);
-
   const handleOpenCompanyMenu = (event: React.MouseEvent<HTMLElement>) => {
     setCompanyMenuAnchor(event.currentTarget);
   };
-
   const handleCloseCompanyMenu = () => {
     setCompanyMenuAnchor(null);
   };
 
   const [exerciceMenuAnchor, setExerciceMenuAnchor] = useState<null | HTMLElement>(null);
   const isExerciceMenuOpen = Boolean(exerciceMenuAnchor);
-
   const handleOpenExerciceMenu = (event: React.MouseEvent<HTMLElement>) => {
     setExerciceMenuAnchor(event.currentTarget);
   };
-
   const handleCloseExerciceMenu = () => {
     setExerciceMenuAnchor(null);
   };
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const stored = localStorage.getItem('theme');
-    if (stored === 'light' || stored === 'dark') {
-      return stored;
-    }
-    return 'light';
-  });
+
+  
+  // High-performance cache for the stringified DB representation to skip redundant JSON serialization
+  const dbStringCache = React.useRef<string>('');
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'light') {
-      root.classList.add('light');
-      root.classList.remove('dark');
-    } else {
-      root.classList.remove('light');
-      root.classList.add('dark');
-    }
-    localStorage.setItem('theme', theme);
+    root.classList.add('light');
+    root.classList.remove('dark');
+    localStorage.setItem('theme', 'light');
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
-  };
+  
 
   const [syncStatus, setSyncStatus] = useState<'synced' | 'syncing' | 'error'>('synced');
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
@@ -1013,7 +986,7 @@ export default function App() {
       if (response.ok) {
         const data = await parseJsonSafe<DatabaseState>(response);
         if (data) {
-          setDb(data);
+          setDb(prev => prev ? { ...prev, ...data, noCompany: false } : data);
           return true;
         }
       }
@@ -1033,7 +1006,7 @@ export default function App() {
       if (response.ok) {
         const resData = await parseJsonSafe<DatabaseState>(response);
         if (resData) {
-          setDb(resData);
+          setDb(prev => prev ? { ...prev, ...resData, noCompany: false } : resData);
           return true;
         }
       }
@@ -1052,7 +1025,7 @@ export default function App() {
       });
       const resData = await parseJsonSafe<any>(response);
       if (response.ok && resData) {
-        setDb(resData);
+        setDb(prev => prev ? { ...prev, ...resData } : resData);
         return { success: true };
       } else {
         return { success: false, error: resData?.error || "Une erreur est survenue." };
@@ -1071,7 +1044,7 @@ export default function App() {
       if (response.ok) {
         const data = await parseJsonSafe<DatabaseState>(response);
         if (data) {
-          setDb(data);
+          setDb(prev => prev ? { ...prev, ...data } : data);
           return true;
         }
       }
@@ -1080,6 +1053,12 @@ export default function App() {
     }
     return false;
   };
+
+  useEffect(() => {
+    if (db?.noCompany && activeTab !== 'COMPANIES') {
+      setActiveTab('COMPANIES');
+    }
+  }, [db?.noCompany, activeTab]);
 
   const cacheRtl = createCache({
     key: 'muirtl',
@@ -1136,6 +1115,7 @@ export default function App() {
 
   const showG50 = db?.enterprise?.regime === 'REEL';
   const showG12 = db?.enterprise?.regime === 'IFU';
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN' || user?.email === 'sadou.aboubakr@gmail.com' || user?.email === 'sadaboubakr@gmail.com' || user?.email === 'admin@accounting.local';
 
   const menuItems = [
     { id: 'DASHBOARD', label: t('nav.dashboard'), icon: DashboardIcon },
@@ -1148,8 +1128,10 @@ export default function App() {
     ...(showG50 ? [{ id: 'G50', label: t('nav.g50'), icon: ScaleIcon }] : []),
     ...(showG12 ? [{ id: 'G12', label: t('nav.g12'), icon: ShieldIcon }] : []),
     { id: 'COMPANIES', label: 'Sociétés', icon: BuildingIcon },
+    { id: 'SUBSCRIPTION', label: t('nav.subscription', 'Mon Abonnement'), icon: StarsIcon },
     { id: 'SETTINGS', label: t('nav.settings'), icon: SettingsIcon, hasSub: true },
-    ...(user?.role === 'ADMIN' ? [{ id: 'USERS', label: 'Utilisateurs', icon: GroupIcon }] : []),
+    ...(user?.role === 'ADMIN' || isSuperAdmin ? [{ id: 'USERS', label: 'Utilisateurs', icon: GroupIcon }] : []),
+    ...(isSuperAdmin ? [{ id: 'SAAS_SUPER_ADMIN', label: t('nav.superAdminSaaS', 'Super Admin SaaS'), icon: SuperAdminIcon }] : []),
   ];
 
   const renderActiveComponent = () => {
@@ -1176,11 +1158,53 @@ export default function App() {
         return (
           <Companies
             companiesList={db.companiesList || []}
+            usersList={db.users || []}
+            currentUserId={user?.id}
+            currentUserRole={user?.role}
             activeCompanyId={db.activeCompanyId || 'default'}
             onSelectCompany={handleSelectCompany}
             onCreateCompany={handleCreateCompany}
             onDeleteCompany={handleDeleteCompany}
             onCreateNewExercice={handleCreateNewExercice}
+          />
+        );
+      case 'SUBSCRIPTION':
+        return (
+          <SaaSPlans
+            subscription={db.activeUserSubscription}
+            saasSettings={db.saasSettings}
+            enterprise={db.enterprise}
+            companiesCount={db.companiesList?.length || 1}
+            invoicesCount={db.factures?.length || 0}
+            usersCount={1}
+            userRole={user?.role}
+            onUpdateSubscription={(newSub) => {
+              setDb(prev => prev ? ({ ...prev, activeUserSubscription: newSub }) : prev);
+            }}
+            onOpenSuperAdmin={() => setActiveTab('SAAS_SUPER_ADMIN')}
+          />
+        );
+      case 'SAAS_SUPER_ADMIN':
+        return (
+          <SuperAdminSaaS
+            saasSettings={db.saasSettings}
+            usersList={db.users || []}
+            allSubscriptions={db.allSubscriptions || []}
+            onSaveSettings={(newSettings) => {
+              setDb(prev => prev ? ({ ...prev, saasSettings: newSettings }) : prev);
+            }}
+            onUpdateUserSubscription={(userId, updatedSub) => {
+              setDb(prev => {
+                if (!prev) return prev;
+                const newAllSubs = (prev.allSubscriptions || []).map(s => s.userId === userId ? updatedSub : s);
+                if (!newAllSubs.some(s => s.userId === userId)) newAllSubs.push(updatedSub);
+                return {
+                  ...prev,
+                  allSubscriptions: newAllSubs,
+                  activeUserSubscription: prev.activeUserSubscription?.userId === updatedSub.userId ? updatedSub : prev.activeUserSubscription
+                };
+              });
+            }}
           />
         );
       case 'SETTINGS':
@@ -1268,7 +1292,7 @@ export default function App() {
                 justifyContent: 'center',
                 boxShadow: '0 4px 14px rgba(0, 122, 61, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
               }}>
-                <Building2 className="w-5 h-5 text-white drop-shadow-sm" />
+                <img src="/Code_Generated_Image.png" alt="Logo" className="w-6 h-6 object-contain drop-shadow-sm" />
               </Box>
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em', color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
@@ -1305,24 +1329,7 @@ export default function App() {
               >
                 {lang === 'fr' ? 'AR' : 'FR'}
               </MuiButton>
-              <IconButton 
-                onClick={toggleTheme} 
-                color="inherit" 
-                size="small" 
-                sx={{ 
-                  border: 1, 
-                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
-                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
-                  color: theme === 'dark' ? '#ffffff' : 'inherit',
-                  backdropFilter: 'blur(8px)',
-                  borderRadius: 2,
-                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
-                  '&:hover': { bgcolor: 'action.hover' }
-                }} 
-                title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
-              >
-                {theme === 'dark' ? <SunIcon fontSize="small" sx={{ color: '#fbbf24' }} /> : <MoonIcon fontSize="small" />}
-              </IconButton>
+              
               <IconButton 
                 onClick={() => setIsLogoutDialogOpen(true)} 
                 color="error" 
@@ -1407,6 +1414,7 @@ export default function App() {
                 <ListItem disablePadding>
                   <ListItemButton
                     onClick={() => {
+                      if (db?.noCompany) { return; }
                       if (item.hasSub) {
                         setSettingsOpen(!settingsOpen);
                       } else {
@@ -1642,7 +1650,7 @@ export default function App() {
                     justifyContent: 'center',
                     boxShadow: '0 4px 12px rgba(0, 122, 61, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
                   }}>
-                    <Building2 className="w-4 h-4 text-white drop-shadow-sm" />
+                    <img src="/Code_Generated_Image.png" alt="Logo" className="w-5 h-5 object-contain drop-shadow-sm" />
                   </Box>
                 </Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -1670,9 +1678,7 @@ export default function App() {
                   <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : syncStatus === 'error' ? '#ef4444' : 'inherit' }} />
                 </IconButton>
                 <InstallPWA />
-                <IconButton onClick={toggleTheme} color="inherit" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
-                  {theme === 'dark' ? <SunIcon fontSize="small" sx={{ color: '#fbbf24' }} /> : <MoonIcon fontSize="small" />}
-                </IconButton>
+                
                 <IconButton onClick={() => setIsLogoutDialogOpen(true)} color="error" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
                   <LogoutIcon fontSize="small" />
                 </IconButton>
@@ -1942,12 +1948,24 @@ export default function App() {
 
           {/* Render Active Component */}
           <Box className="animate-fade-in" sx={{ position: 'relative', width: '100%', minWidth: 0 }}>
-            {renderActiveComponent()}
+            <Suspense
+              fallback={
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 8 }}>
+                  <CircularProgress size={36} sx={{ color: '#007A3D', mb: 2 }} />
+                  <Typography variant="body2" sx={{ color: theme === 'dark' ? '#9ca3af' : '#6b7280', fontWeight: 500 }}>
+                    {t('common.loading', 'Chargement du module...')}
+                  </Typography>
+                </Box>
+              }
+            >
+              {renderActiveComponent()}
+            </Suspense>
           </Box>
         </Box>
       </Box>
 
       {/* Global Company Switcher Dropdown Menu */}
+        {!(db?.noCompany) && (
       <Menu
         anchorEl={companyMenuAnchor}
         open={isCompanyMenuOpen}
@@ -2046,6 +2064,7 @@ export default function App() {
           {t('app.manageFolders')}
         </MenuItem>
       </Menu>
+        )}
 
       {/* Global Exercice Switcher Dropdown Menu */}
       <Menu

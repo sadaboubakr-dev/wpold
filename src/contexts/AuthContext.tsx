@@ -13,6 +13,19 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+
+const resolveRole = (email: string, dbRole?: string) => {
+  if (dbRole === 'SUPER_ADMIN') return 'SUPER_ADMIN';
+  if (
+    email === 'sadou.aboubakr@gmail.com' ||
+    email === 'sadaboubakr@gmail.com' ||
+    email === 'admin@accounting.local' ||
+    email === 'admin@compta-algerie.dz'
+  ) {
+    return 'SUPER_ADMIN';
+  }
+  return dbRole || 'ADMIN';
+};
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
@@ -86,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               name: sbUser.email?.split('@')[0] || 'Utilisateur',
               email: sbUser.email || '',
               passwordHash: '',
-              role: 'ADMIN',
+              role: resolveRole(sbUser.email || ''),
               createdAt: sbUser.created_at || new Date().toISOString()
             };
             setUser(authenticatedUser);
@@ -122,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               name: session.user.email?.split('@')[0] || 'Utilisateur',
               email: session.user.email || '',
               passwordHash: '',
-              role: 'ADMIN',
+              role: resolveRole(session.user.email || ''),
               createdAt: session.user.created_at || new Date().toISOString()
             });
             setToken(session.access_token);

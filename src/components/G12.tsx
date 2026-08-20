@@ -143,7 +143,7 @@ export default function G12({ factures, enterprise }: G12Props) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-zinc-100 font-sans tracking-tight">Déclaration de l'Impôt Forfaitaire Unique (G12)</h1>
+          <h1 className="text-2xl font-black text-black dark: font-sans tracking-tight">Déclaration de l'Impôt Forfaitaire Unique (G12)</h1>
           <p className="text-sm text-zinc-400 font-medium">
             Formulaire de déclaration de l'IFU (G12) destiné aux petites entreprises sous le régime forfaitaire en Algérie.
           </p>
@@ -204,8 +204,8 @@ export default function G12({ factures, enterprise }: G12Props) {
       </div>
 
       {subTab === 'history' ? (
-        <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-3xl shadow-lg p-8">
-          <h2 className="text-xl font-black text-zinc-100 mb-6">Historique des déclarations G12</h2>
+        <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl shadow-lg p-8">
+          <h2 className="text-xl font-black text-white mb-6">Historique des déclarations G12</h2>
           {declarations.length === 0 ? (
             <div className="text-center text-zinc-500 py-10 font-bold">Aucune déclaration G12 enregistrée.</div>
           ) : (
@@ -229,11 +229,11 @@ export default function G12({ factures, enterprise }: G12Props) {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Parameters card */}
         <div className="lg:col-span-1 space-y-4">
-          <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-3xl border border-zinc-800/80 shadow-sm space-y-4">
-            <h3 className="font-black text-zinc-100 text-xs uppercase tracking-wider">Taux Légaux IFU</h3>
+          <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-sm space-y-4">
+            <h3 className="font-black text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-wider">Taux Légaux IFU</h3>
             
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Production & Ventes (%)</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Production & Ventes (%)</label>
               <input
                 type="number"
                 value={salesRate}
@@ -244,7 +244,7 @@ export default function G12({ factures, enterprise }: G12Props) {
             </div>
 
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Services & Prestations (%)</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Services & Prestations (%)</label>
               <input
                 type="number"
                 value={servicesRate}
@@ -264,12 +264,12 @@ export default function G12({ factures, enterprise }: G12Props) {
         </div>
 
         {/* High-fidelity G12 Paper representation */}
-        <div className="lg:col-span-3 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-3xl shadow-lg p-8 space-y-6 relative print:p-0 print:border-none print:shadow-none">
+        <div className="lg:col-span-3 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl shadow-lg p-8 space-y-6 relative print:p-0 print:border-none print:shadow-none">
           
           {/* Header */}
           <div className="border-b-2 border-zinc-700 pb-4 text-center space-y-1">
             <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">Ministère des Finances d'Algérie</span>
-            <h2 className="text-sm font-bold uppercase text-zinc-100">Direction Générale des Impôts</h2>
+            <h2 className="text-sm font-bold uppercase text-white">Direction Générale des Impôts</h2>
             <div className="text-[11px] font-mono text-zinc-400">
               Déclaration de l'Impôt Forfaitaire Unique (IFU) | NIF: {enterprise.nif}
             </div>
@@ -348,7 +348,7 @@ export default function G12({ factures, enterprise }: G12Props) {
           <div className="p-5 border-2 border-dashed border-zinc-700 rounded-2xl bg-zinc-950/40 flex flex-col sm:flex-row justify-between items-center gap-4">
             <div>
               <div className="text-[10px] font-bold text-zinc-500 uppercase">Information dépôt</div>
-              <h3 className="text-sm font-bold text-zinc-100 mt-0.5">DEPOT DE LA DECLARATION DEFINITIVE G12</h3>
+              <h3 className="text-sm font-bold text-[#686A6C] dark:text-[#686A6C] mt-0.5">DEPOT DE LA DECLARATION DEFINITIVE G12</h3>
               <p className="text-xs text-zinc-400 mt-1">Doit être souscrite au plus tard le 30 juin de chaque exercice.</p>
             </div>
             <button

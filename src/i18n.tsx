@@ -12,6 +12,7 @@ export interface Translations {
 const defaultTranslations: Translations = {
   // Navigation
   'nav.dashboard': { fr: 'Tableau de bord', ar: 'لوحة القيادة' },
+  'nav.presentation': { fr: 'Présentation & Guide', ar: 'دليل وتفاصيل التطبيق' },
   'nav.planComptable': { fr: 'Plan Comptable (SCF)', ar: 'المخطط المحاسبي (SCF)' },
   'nav.factures': { fr: 'Factures & Pièces', ar: 'الفواتير والمستندات' },
   'nav.ecritures': { fr: 'Saisie des Écritures', ar: 'إدخال القيود' },
@@ -21,6 +22,25 @@ const defaultTranslations: Translations = {
   'nav.g12': { fr: 'Déclaration G12', ar: 'تصريح G12' },
   'nav.tiers': { fr: 'Tiers (Clients/Frn)', ar: 'الغير (العملاء/الموردين)' },
   'nav.settings': { fr: 'Paramètres', ar: 'الإعدادات' },
+  'nav.subscription': { fr: 'Mon Abonnement', ar: 'اشتراكي والخطط' },
+  'nav.superAdminSaaS': { fr: 'Super Admin SaaS', ar: 'إدارة المنصة (Super Admin)' },
+  
+  // SaaS & Plans
+  'saas.currentPlan': { fr: 'Votre Plan Actuel', ar: 'خطتك الحالية' },
+  'saas.status': { fr: 'Statut :', ar: 'الحالة :' },
+  'saas.active': { fr: 'Actif', ar: 'نشط' },
+  'saas.trial': { fr: 'Période d\'essai', ar: 'فترة تجريبية' },
+  'saas.expired': { fr: 'Expiré', ar: 'منتهي الصلاحية' },
+  'saas.billingCycle': { fr: 'Cycle de facturation', ar: 'دورة الفوترة' },
+  'saas.monthly': { fr: 'Mensuel', ar: 'شهري' },
+  'saas.yearly': { fr: 'Annuel (2 mois offerts)', ar: 'سنوي (شهران مجاناً)' },
+  'saas.quotaCompanies': { fr: 'Sociétés gérées', ar: 'الشركات المدارة' },
+  'saas.quotaInvoices': { fr: 'Factures émises ce mois', ar: 'الفواتير الصادرة هذا الشهر' },
+  'saas.quotaUsers': { fr: 'Utilisateurs & Collaborateurs', ar: 'المستخدمون وفريق العمل' },
+  'saas.unlimited': { fr: 'Illimité', ar: 'غير محدود' },
+  'saas.upgrade': { fr: 'Changer / Mettre à niveau', ar: 'ترقية أو تغيير الخطة' },
+  'saas.choosePlan': { fr: 'Choisir ce plan', ar: 'اختيار هذه الخطة' },
+  'saas.popular': { fr: 'Recommandé', ar: 'الأكثر طلباً' },
   
   // App Bar
   'app.loading': { fr: 'Chargement de la base de données...', ar: 'جاري تحميل قاعدة البيانات...' },
@@ -79,6 +99,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     document.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = lang;
     localStorage.setItem('app_lang', lang);
   }, [lang]);
 

@@ -26,17 +26,12 @@ export function Login() {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'light') {
-      root.classList.add('light');
-    } else {
-      root.classList.remove('light');
-    }
-    localStorage.setItem('theme', theme);
+    root.classList.add('light');
+    root.classList.remove('dark');
+    localStorage.setItem('theme', 'light');
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  
 
   useEffect(() => {
     // Check if public signup is permitted by administrator
@@ -231,20 +226,7 @@ export function Login() {
           <span className="tracking-wide">{lang === 'fr' ? 'العربية' : 'Français'}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="group p-2.5 rounded-2xl text-xs font-bold transition-all duration-300 backdrop-blur-2xl border border-white/10 dark:border-white/10 light:border-slate-200/90 border-l-[3px] border-l-[#D21034] bg-zinc-900/65 dark:bg-zinc-900/65 light:bg-white/85 text-zinc-100 dark:text-zinc-100 light:text-slate-800 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.12)] light:shadow-[0_6px_16px_-4px_rgba(15,23,42,0.06),inset_0_1px_0_0_rgba(255,255,255,0.9)] hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-400 dark:hover:text-rose-400 light:hover:text-rose-600 hover:shadow-[0_8px_24px_rgba(210,16,52,0.2)] active:scale-95 cursor-pointer"
-          title={theme === 'dark' ? 'Mode Clair' : 'Mode Sombre'}
-        >
-          <div className="p-1 rounded-lg bg-rose-500/15 border border-rose-500/25 group-hover:bg-rose-500/25 transition-colors">
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <Moon className="w-4 h-4 text-slate-700" />
-            )}
-          </div>
-        </button>
+        
       </div>
 
       <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
@@ -258,7 +240,7 @@ export function Login() {
           <div className="relative group">
             <div className="absolute -inset-2 bg-gradient-to-r from-[#00964b] via-[#007A3D] to-emerald-500 rounded-3xl blur-lg opacity-40 group-hover:opacity-65 transition duration-500" />
             <div className="relative w-18 h-18 bg-gradient-to-br from-[#00964b] via-[#007A3D] to-[#014d26] border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-[#007A3D]/35">
-              <Building2 className="h-9 w-9 text-white drop-shadow-md" />
+              <img src="/Code_Generated_Image.png" alt="Logo" className="w-12 h-12 object-contain drop-shadow-md" />
             </div>
           </div>
         </motion.div>

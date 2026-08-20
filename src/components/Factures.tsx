@@ -430,7 +430,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
             <FileText className="w-7 h-7 text-primary" />
             Facturation de l'Exercice
           </h1>
@@ -487,9 +487,9 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
 
       {/* New Invoice Form */}
       {isFormOpen && (
-        <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-2xl overflow-hidden">
+        <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 overflow-hidden">
           <div className="bg-zinc-950 px-6 py-4.5 flex justify-between items-center text-white border-b border-zinc-800/60">
-            <h3 className="font-black text-sm uppercase tracking-wider text-zinc-100">
+            <h3 className="font-black text-sm uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
               {selectedFacture ? `Modifier : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'} N° ${selectedFacture.numero}` : `Nouveau Document : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'}`}
             </h3>
             <button onClick={() => { setIsFormOpen(false); setSelectedFacture(null); }} className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-850 transition-colors cursor-pointer">
@@ -526,7 +526,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
               </div>
             )}
             {/* Scan intelligent par IA */}
-            <div id="ai-scan-container" className="bg-gradient-to-b from-[#007A3D]/10 via-[#007A3D]/5 to-transparent p-6 rounded-3xl border border-[#007A3D]/25 space-y-5 shadow-2xl relative overflow-hidden">
+            <div id="ai-scan-container" className="bg-gradient-to-b from-[#007A3D]/10 via-[#007A3D]/5 to-transparent p-6 rounded-2xl border border-[#007A3D]/25 space-y-5 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 relative overflow-hidden">
               <div className="absolute -right-16 -top-16 w-32 h-32 bg-[#007A3D]/10 rounded-full blur-3xl pointer-events-none" />
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -655,7 +655,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Numéro de Facture</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Numéro de Facture</label>
                 <input
                   type="text"
                   required
@@ -665,7 +665,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Date Facture</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Date Facture</label>
                 <input
                   type="date"
                   required
@@ -675,7 +675,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                 />
               </div>
               <div>
-                <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Mode de Règlement</label>
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Mode de Règlement</label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as any)}
@@ -754,7 +754,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Dénomination ou Nom Complet</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Dénomination ou Nom Complet</label>
                   <input
                     type="text"
                     required
@@ -765,7 +765,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIF (Identifiant Fiscal)</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">NIF (Identifiant Fiscal)</label>
                   <input
                     type="text"
                     placeholder="15 chiffres"
@@ -777,7 +777,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">NIS</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">NIS</label>
                   <input
                     type="text"
                     placeholder="N° Statistique"
@@ -787,7 +787,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Registre de Commerce (RC)</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Registre de Commerce (RC)</label>
                   <input
                     type="text"
                     placeholder="Ex: 16/00-098877B15"
@@ -797,7 +797,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Article d'Imposition (AI)</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Article d'Imposition (AI)</label>
                   <input
                     type="text"
                     placeholder="Ex: 16010098765"
@@ -827,7 +827,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
               {/* Item Adder Form */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end p-4 bg-zinc-950/40 border border-zinc-850 rounded-2xl">
                 <div className="sm:col-span-2 md:col-span-5">
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Désignation</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Désignation</label>
                   <input
                     type="text"
                     placeholder="Ex: Prestation de conseil, Marchandise..."
@@ -837,7 +837,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Quantité</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Quantité</label>
                   <input
                     type="number"
                     min="1"
@@ -847,7 +847,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Prix Unit. (DA)</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Prix Unit. (DA)</label>
                   <input
                     type="number"
                     min="0"
@@ -857,7 +857,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">TVA (%)</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">TVA (%)</label>
                   <select
                     value={itemTva}
                     onChange={(e) => setItemTva(parseInt(e.target.value))}
@@ -915,7 +915,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                           </div>
 
                           <div>
-                            <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+                            <label className="block text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider mb-1 flex items-center gap-1">
                               <Pencil className="w-3 h-3 text-emerald-400" />
                               Désignation (Modifiable)
                             </label>
@@ -930,7 +930,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
 
                           <div className="grid grid-cols-3 gap-2">
                             <div>
-                              <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1">
+                              <label className="block text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider mb-1">
                                 Qté
                               </label>
                               <input
@@ -942,7 +942,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1">
+                              <label className="block text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider mb-1">
                                 Prix U. (DA)
                               </label>
                               <input
@@ -954,7 +954,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-wider mb-1">
+                              <label className="block text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider mb-1">
                                 TVA
                               </label>
                               <select
@@ -1149,7 +1149,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
 
       {/* Invoice Detail Visualizer */}
       {selectedFacture && !isFormOpen && (
-        <div className="bg-zinc-900/50 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-2xl p-6 space-y-6 relative print:border-none print:shadow-none animate-scale-in">
+        <div className="bg-zinc-900/50 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 p-6 space-y-6 relative print:border-none print:shadow-none animate-scale-in">
           <button
             onClick={() => setSelectedFacture(null)}
             className="absolute end-4 top-4 text-zinc-500 hover:text-white p-1.5 hover:bg-zinc-800 rounded-lg transition-all cursor-pointer print:hidden"
@@ -1160,7 +1160,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
           <div className="flex flex-col sm:flex-row justify-between border-b border-zinc-800/60 pb-5">
             <div>
               <div className="text-[10px] font-black text-primary uppercase tracking-widest mb-1.5">Facture de {selectedFacture.type === 'VENTE' ? 'Vente' : 'Achat'}</div>
-              <h3 className="text-xl font-black text-white font-mono">{selectedFacture.numero}</h3>
+              <h3 className="text-xl font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] font-mono">{selectedFacture.numero}</h3>
               <p className="text-xs text-zinc-500 font-bold mt-1">Date d'émission : {selectedFacture.date}</p>
             </div>
             <div className="mt-4 sm:mt-0 text-start sm:text-end text-xs space-y-2">
@@ -1328,7 +1328,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
       {/* Invoices List (Mobile Cards & Desktop Table) */}
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl overflow-hidden">
         <div className="px-6 py-4.5 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-900/20">
-          <h3 className="font-black text-white text-xs uppercase tracking-widest flex items-center gap-2">
+          <h3 className="font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-widest flex items-center gap-2">
             Registre des Factures de {activeTab === 'VENTE' ? 'Vente' : 'Achat'} ({filteredFactures.length})
           </h3>
         </div>
@@ -1518,15 +1518,15 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
       </div>
 
       {confirmState.isOpen && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6">
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-warning/10 rounded-xl text-warning shrink-0 border border-warning/20">
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

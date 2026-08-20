@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { User, UserRole } from '../types';
+import { User, UserRole, CustomRole } from '../types';
+import RolesManager from './RolesManager';
 import { Users as UsersIcon, Plus, Trash2, Shield, User as UserLogo, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { parseJsonSafe } from '../utils/apiUtils';
@@ -7,6 +8,8 @@ import { parseJsonSafe } from '../utils/apiUtils';
 export default function Users() {
   const [usersList, setUsersList] = useState<User[]>([]);
   const [isCreating, setIsCreating] = useState(false);
+  const [activeTab, setActiveTab] = useState<'users' | 'roles'>('users');
+  const [availableRoles, setAvailableRoles] = useState<CustomRole[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const { token, user: currentUser } = useAuth();
 
@@ -14,7 +17,7 @@ export default function Users() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('VIEWER');
+  const [role, setRole] = useState<UserRole>('ACCOUNTANT');
 
   // Confirmation modal state
   const [confirmState, setConfirmState] = useState<{
@@ -50,6 +53,31 @@ export default function Users() {
     fetchUsers();
   }, []);
 
+  useEffect(() => {
+    fetchAvailableRoles();
+  }, [currentUser]);
+
+  const fetchAvailableRoles = async () => {
+    try {
+      const res = await fetch('/api/roles', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      });
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data?.success) {
+        let filteredRoles = data.roles;
+        
+        // Seul un Super Administrateur peut voir et assigner le rôle SUPER_ADMIN
+        if (currentUser?.role !== 'SUPER_ADMIN') {
+          filteredRoles = filteredRoles.filter((r: any) => r.id !== 'SUPER_ADMIN' && r.id !== 'ADMIN');
+        }
+        setAvailableRoles(filteredRoles);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+  
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -67,7 +95,7 @@ export default function Users() {
       if (res.ok && data && data.success) {
         setUsersList(data.users);
         setIsCreating(false);
-        setName(''); setEmail(''); setPassword(''); setRole('VIEWER');
+        setName(''); setEmail(''); setPassword(''); setRole('ACCOUNTANT');
       } else {
         alert(data?.error || 'Erreur lors de la création');
       }
@@ -128,7 +156,7 @@ export default function Users() {
     }
   };
 
-  if (currentUser?.role !== 'ADMIN') {
+  if (currentUser?.role !== 'ADMIN' && currentUser?.role !== 'SUPER_ADMIN') {
     return (
       <div className="p-6 text-center text-red-500">
         Vous n'avez pas l'autorisation d'accéder à cette page.
@@ -138,26 +166,58 @@ export default function Users() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto h-full overflow-y-auto">
+      
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-black dark: flex items-center gap-2">
             <UsersIcon className="w-6 h-6 text-primary" />
-            Gestion des Utilisateurs
+            Gestion des Utilisateurs et Rôles
           </h1>
-          <p className="text-gray-500 dark:text-zinc-400 mt-1">Créez et gérez les comptes utilisateurs et leurs rôles</p>
+          <p className="text-gray-500 dark:text-zinc-400 mt-1">Créez et gérez les comptes et leurs permissions</p>
         </div>
+      </div>
+      
+      <div className="flex space-x-1 bg-zinc-100 dark:bg-zinc-800/50 p-1 rounded-xl mb-8 w-max">
         <button
-          onClick={() => setIsCreating(!isCreating)}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm font-medium"
+          onClick={() => setActiveTab('users')}
+          className={`px-4 py-2 text-sm font-bold rounded-lg transition-all ${
+            activeTab === 'users'
+              ? 'bg-white dark:bg-zinc-900 shadow text-primary'
+              : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200'
+          }`}
         >
-          <Plus className="w-4 h-4" />
-          {isCreating ? 'Annuler' : 'Nouvel Utilisateur'}
+          Utilisateurs
+        </button>
+        <button
+          onClick={() => setActiveTab('roles')}
+          className={`px-4 py-2 text-sm font-bold rounded-lg transition-all ${
+            activeTab === 'roles'
+              ? 'bg-white dark:bg-zinc-900 shadow text-primary'
+              : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200'
+          }`}
+        >
+          Rôles & Permissions
         </button>
       </div>
 
+      {activeTab === 'roles' ? (
+        <RolesManager />
+      ) : (
+        <>
+          <div className="flex justify-end mb-4">
+            <button
+              onClick={() => setIsCreating(!isCreating)}
+              className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm font-medium"
+            >
+              <Plus className="w-4 h-4" />
+              {isCreating ? 'Annuler' : 'Nouvel Utilisateur'}
+            </button>
+          </div>
+  
+
       {isCreating && (
         <div className="mb-8 bg-white dark:bg-zinc-900 p-6 rounded-xl border border-gray-200 dark:border-zinc-800 shadow-sm">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Créer un nouvel utilisateur</h3>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] mb-4">Créer un nouvel utilisateur</h3>
           <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>
@@ -173,11 +233,11 @@ export default function Users() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Rôle</label>
-              <select value={role} onChange={e => setRole(e.target.value as UserRole)} className="w-full p-2 border border-gray-300 rounded-md bg-white">
-                <option value="ADMIN">Administrateur</option>
-                <option value="ACCOUNTANT">Comptable</option>
-                <option value="VIEWER">Consultation (Lecteur)</option>
-              </select>
+              <select value={role} onChange={e => setRole(e.target.value)} className="w-full p-2 border border-gray-300 rounded-md bg-white">
+      {availableRoles.map(r => (
+        <option key={r.id} value={r.id}>{r.name}</option>
+      ))}
+    </select>
             </div>
             <div className="md:col-span-2 pt-2 flex justify-end">
               <button disabled={isLoading} type="submit" className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 font-medium">
@@ -188,6 +248,7 @@ export default function Users() {
         </div>
       )}
 
+      
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-gray-600">
@@ -215,15 +276,21 @@ export default function Users() {
                   </td>
                   <td className="px-6 py-4">
                     <select
-                      value={u.role}
-                      onChange={(e) => handleUpdateRole(u.id, e.target.value as UserRole)}
-                      disabled={currentUser?.id === u.id}
-                      className="p-1 border border-gray-300 rounded text-sm bg-white disabled:opacity-50"
-                    >
-                      <option value="ADMIN">Administrateur</option>
-                      <option value="ACCOUNTANT">Comptable</option>
-                      <option value="VIEWER">Lecteur</option>
-                    </select>
+      value={u.role}
+      onChange={(e) => handleUpdateRole(u.id, e.target.value)}
+      disabled={currentUser?.id === u.id}
+      className="p-1 border border-gray-300 rounded text-sm bg-white disabled:opacity-50"
+    >
+      {availableRoles.some(r => r.id === u.role) 
+        ? availableRoles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)
+        : [
+            <option key={u.role} value={u.role}>
+              {u.role === 'SUPER_ADMIN' ? 'Super Administrateur' : u.role === 'ADMIN' ? 'Administrateur' : u.role}
+            </option>,
+            ...availableRoles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)
+          ]
+      }
+    </select>
                   </td>
                   <td className="px-6 py-4 text-xs text-gray-500">
                     {new Date(u.createdAt).toLocaleDateString('fr-DZ', { year: 'numeric', month: 'long', day: 'numeric' })}
@@ -250,20 +317,22 @@ export default function Users() {
               )}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Custom Confirmation Modal */}
+              </div>
+    </div>
+  </>
+)
+}
+{/* Custom Confirmation Modal */}
       {confirmState.isOpen && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
+        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6">
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-red-500/10 rounded-xl text-red-500 shrink-0 border border-red-500/20">
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

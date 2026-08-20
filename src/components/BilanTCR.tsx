@@ -204,7 +204,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
             <TrendingUp className="w-7 h-7 text-primary" />
             Bilan & TCR (Système SCF)
           </h1>
@@ -254,7 +254,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
       {activeTab === 'TCR' ? (
         <div className="space-y-6">
           {/* TCR Summary Banner */}
-          <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 p-5 rounded-3xl grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 p-5 rounded-2xl grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60">
               <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Chiffre d'affaires (HT)</span>
               <div className="text-xl font-black font-mono text-white mt-1.5">{v70?.toLocaleString()} DA</div>
@@ -272,7 +272,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           </div>
 
           {/* TCR Table */}
-          <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-md overflow-hidden">
+          <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden">
             <table className="w-full text-start text-xs text-zinc-350">
               <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-800/60 tracking-wider">
                 <tr>
@@ -434,7 +434,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
       ) : (
         <div className="space-y-6">
           {/* Balance check alert */}
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center bg-zinc-900/40 backdrop-blur-md p-5 rounded-3xl border border-zinc-800/80 shadow-md gap-4">
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-md gap-4">
             <div className="flex items-center gap-3">
               {balanceDifference < 1 ? (
                 <div className="bg-success/10 text-success border border-success/20 p-2.5 rounded-xl shrink-0">
@@ -469,7 +469,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
             {/* ACTIF (Assets) */}
-            <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-md overflow-hidden flex flex-col">
+            <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden flex flex-col">
               <div className="bg-primary/15 text-primary border-b border-zinc-800/60 px-6 py-4.5">
                 <h3 className="font-black text-sm uppercase tracking-wider">BILAN DE L'EXERCICE - ACTIF (Emplois)</h3>
               </div>
@@ -532,7 +532,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
             </div>
 
             {/* PASSIF (Equity & Liabilities) */}
-            <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-md overflow-hidden flex flex-col">
+            <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden flex flex-col">
               <div className="bg-primary/15 text-primary border-b border-zinc-800/60 px-6 py-4.5">
                 <h3 className="font-black text-sm uppercase tracking-wider">BILAN DE L'EXERCICE - PASSIF (Ressources)</h3>
               </div>

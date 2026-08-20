@@ -162,7 +162,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-zinc-100 tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-primary" />
             Grand Livre & Balance
           </h1>
@@ -212,9 +212,9 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
       {activeTab === 'GRAND_LIVRE' ? (
         <div className="space-y-6">
           {/* Controls */}
-          <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-3xl border border-zinc-800/80 shadow-md grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-md grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div className="md:col-span-2">
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Sélectionner un Compte SCF</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Sélectionner un Compte SCF</label>
               <select
                 value={selectedCompteNumero}
                 onChange={(e) => setSelectedCompteNumero(e.target.value)}
@@ -228,7 +228,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
               </select>
             </div>
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Date Début</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Date Début</label>
               <input
                 type="date"
                 value={startDate}
@@ -237,7 +237,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
               />
             </div>
             <div>
-              <label className="block text-xs font-black text-zinc-400 mb-1.5 uppercase tracking-wider">Date Fin</label>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Date Fin</label>
               <input
                 type="date"
                 value={endDate}
@@ -249,10 +249,10 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
 
           {/* Account Detail Card */}
           {selectedAccountObj && (
-            <div className="bg-primary/5 p-5 rounded-3xl border border-primary/20 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-5">
+            <div className="bg-primary/5 p-5 rounded-2xl border border-primary/20 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-5">
               <div>
                 <span className="text-[10px] uppercase font-black text-primary tracking-wider">Fiche de Compte Actuelle</span>
-                <h3 className="text-lg font-black text-zinc-100 mt-1.5 flex items-center gap-2">
+                <h3 className="text-lg font-black text-[#686A6C] dark:text-[#686A6C] mt-1.5 flex items-center gap-2">
                   <span className="font-mono bg-primary text-white px-2.5 py-0.5 rounded-lg text-sm font-black tracking-tight">{selectedAccountObj.numero}</span>
                   {selectedAccountObj.libelle}
                 </h3>
@@ -280,7 +280,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
           )}
 
           {/* General Ledger Table */}
-          <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-md overflow-hidden">
+          <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-start text-xs text-zinc-350">
                 <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-800/60 tracking-wider">
@@ -336,7 +336,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
         <div className="space-y-6">
           {/* Balance sheet trial overview */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-3xl border border-zinc-800/80 shadow-md flex items-center justify-between">
+            <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-md flex items-center justify-between">
               <div>
                 <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider block">Mouvements Cumulés</span>
                 <div className="text-xl font-black font-mono text-zinc-100 mt-1.5">
@@ -355,7 +355,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
               </div>
             </div>
 
-            <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-3xl border border-zinc-800/80 shadow-md flex items-center justify-between">
+            <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-md flex items-center justify-between">
               <div>
                 <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider block">Total des Soldes</span>
                 <div className="text-xl font-black font-mono text-primary mt-1.5">
@@ -371,7 +371,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
           </div>
 
           {/* Balance generale Table */}
-          <div className="bg-zinc-900/40 backdrop-blur-md rounded-3xl border border-zinc-800/80 shadow-md overflow-hidden">
+          <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-start text-xs text-zinc-350">
                 <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-800/60 tracking-wider">

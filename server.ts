@@ -1,3 +1,4 @@
+import compression from 'compression';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -74,8 +75,8 @@ if (typeof global !== 'undefined' && typeof global.Response !== 'undefined' && t
   };
 }
 
-import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './src/defaultData.ts';
-import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, AuditLog } from './src/types.ts';
+import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS, DEFAULT_SUBSCRIPTION } from './src/defaultData.ts';
+import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './src/types.ts';
 
 const isRunningFromDist = (typeof __filename !== 'undefined' && (__filename.endsWith('server.cjs') || __filename.endsWith('server.js'))) || (typeof __dirname !== 'undefined' && path.basename(__dirname) === 'dist');
 const isProduction = process.env.NODE_ENV === 'production' || isRunningFromDist;
@@ -107,10 +108,21 @@ const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
 
 // Health check endpoints (respond immediately for Cloud Run probes)
+app.get('/sw.js', (req: any, res: any) => {
+  res.setHeader('Content-Type', 'application/javascript');
+  res.send(`
+    self.addEventListener('install', function(e) { self.skipWaiting(); });
+    self.addEventListener('activate', function(e) {
+      self.registration.unregister().then(function() { return self.clients.matchAll(); }).then(function(clients) { clients.forEach(client => client.navigate(client.url)) });
+    });
+  `);
+});
+
 app.get(['/health', '/api/health', '/_health'], (req: any, res: any) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+app.use(compression());
 app.use(express.json({ limit: '50mb' }));
 
 let pendingWrites: Promise<any>[] = [];
@@ -197,6 +209,8 @@ const DB_FILE_PATH = isWorkspaceWritable ? INITIAL_DB_PATH : '/tmp/database.json
 
 interface CompanyData {
   id: string;
+  ownerId?: string;
+  authorizedUsers?: string[];
   enterprise: EnterpriseInfo;
   comptes: Compte[];
   ecritures: Ecriture[];
@@ -205,22 +219,34 @@ interface CompanyData {
   declarationsG12?: any[];
 }
 
-interface MultiCompanyDB {
+interface MultiCompanyDB { roles: CustomRole[];
   activeCompanyId: string;
   users: User[];
   auditLogs?: AuditLog[];
+  saasSettings?: SaaSPlatformSettings;
+  subscriptions?: {
+    [userId: string]: UserSubscription;
+  };
   companies: {
     [id: string]: CompanyData;
   };
 }
 
 const defaultAdminHash = bcrypt.hashSync('admin123', 10);
+
+const DEFAULT_ROLES: CustomRole[] = [
+  { id: 'SUPER_ADMIN', name: 'Super Administrateur', description: 'Accès total à la plateforme', isSystem: true, permissions: ['*'] },
+  { id: 'ADMIN', name: 'Administrateur', description: 'Gestion complète de l\'entreprise', isSystem: true, permissions: ['MANAGE_COMPANY', 'MANAGE_USERS', 'MANAGE_ACCOUNTING'] },
+  { id: 'ACCOUNTANT', name: 'Comptable', description: 'Saisie comptable', isSystem: true, permissions: ['MANAGE_ACCOUNTING'] },
+  { id: 'VIEWER', name: 'Lecteur', description: 'Consultation uniquement', isSystem: true, permissions: ['VIEW_REPORTS'] }
+];
+
 const defaultAdmin: User = {
   id: 'admin',
-  name: 'Admin User',
+  name: 'Super Admin',
   email: 'admin@accounting.local',
   passwordHash: defaultAdminHash,
-  role: 'ADMIN',
+  role: 'SUPER_ADMIN',
   createdAt: new Date().toISOString()
 };
 
@@ -229,7 +255,7 @@ const adminCompta: User = {
   name: 'Admin SCF',
   email: 'admin@compta-algerie.dz',
   passwordHash: defaultAdminHash,
-  role: 'ADMIN',
+  role: 'SUPER_ADMIN',
   createdAt: new Date().toISOString()
 };
 
@@ -239,7 +265,7 @@ const adminSadou: User = {
   name: 'Sadou Aboubakr',
   email: 'sadaboubakr@gmail.com',
   passwordHash: adminSadouHash,
-  role: 'ADMIN',
+  role: 'SUPER_ADMIN',
   createdAt: new Date().toISOString()
 };
 
@@ -248,7 +274,7 @@ const adminSadou2: User = {
   name: 'Sadou Aboubakr',
   email: 'sadou.aboubakr@gmail.com',
   passwordHash: adminSadouHash,
-  role: 'ADMIN',
+  role: 'SUPER_ADMIN',
   createdAt: new Date().toISOString()
 };
 
@@ -277,6 +303,11 @@ function createDefaultState(): MultiCompanyDB {
   return {
     activeCompanyId: 'default',
     users: [defaultAdmin, adminCompta, adminSadou, adminSadou2],
+    roles: DEFAULT_ROLES,
+    saasSettings: DEFAULT_SAAS_SETTINGS,
+    subscriptions: {
+      'default': DEFAULT_SUBSCRIPTION
+    },
     companies: {
       'default': {
         id: 'default',
@@ -580,7 +611,7 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
         ent.allowSignUp !== false,
         ent.googleAuthEnabled || false,
         ent.googleAuthAutoCreate || false,
-        ent.googleAuthDefaultRole || 'VIEWER',
+        ent.googleAuthDefaultRole || 'ACCOUNTANT',
         comp.declarationsG50 ? JSON.stringify(comp.declarationsG50) : null,
         comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null
       ]);
@@ -848,10 +879,12 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
       };
     }
 
-    console.log(`Assembled full state from Supabase Postgres: ${users.length} users, ${Object.keys(companies).length} companies.`);
+    console.log(`Assembled full state from Supabase Postgres: ${users.length} users,
+      roles: DEFAULT_ROLES, ${Object.keys(companies).length} companies.`);
     return {
       activeCompanyId,
       users,
+      roles: DEFAULT_ROLES,
       auditLogs,
       companies
     };
@@ -996,6 +1029,8 @@ function readFullDB(): MultiCompanyDB {
 
 // Debounce timer for async writing to prevent excessive I/O during rapid operations
 let writeTimeout: NodeJS.Timeout | null = null;
+let lastStateToSave: MultiCompanyDB | null = null;
+let isWriting = false;
 
 // Helper to write database asynchronously and atomically to prevent corruption
 function writeFullDB(state: MultiCompanyDB) {
@@ -1005,10 +1040,30 @@ function writeFullDB(state: MultiCompanyDB) {
   // Broadcast update to all connected SSE clients
   broadcastDbUpdate(state);
 
-  const p = saveStateToJson(state).catch(err => {
-    console.error('Failed to save state to database.json:', err);
-  });
-  pendingWrites.push(p);
+  // Debounce logic for massive performance boost and fewer Supabase hits
+  lastStateToSave = state;
+  if (writeTimeout) {
+    clearTimeout(writeTimeout);
+  }
+  
+  writeTimeout = setTimeout(async () => {
+    if (lastStateToSave && !isWriting) {
+      isWriting = true;
+      const stateToSave = lastStateToSave;
+      lastStateToSave = null;
+      try {
+        await saveStateToJson(stateToSave);
+      } catch (err) {
+        console.error('Failed to save state:', err);
+      } finally {
+        isWriting = false;
+        // If there were more writes queued while this one was saving
+        if (lastStateToSave) {
+          writeFullDB(lastStateToSave);
+        }
+      }
+    }
+  }, 2500); // Wait 2.5 seconds after last change before writing to Postgres/Disk
 }
 
 // Ensure database file is initialized at startup
@@ -1090,7 +1145,7 @@ export const authenticateToken = (req: any, res: any, next: any) => {
     const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email === decodedUser.email);
     
     if (dbUser) {
-      if (dbUser.role === 'VIEWER') {
+      if (false) {
         dbUser.role = 'ADMIN';
         writeFullDB(fullDb);
       }
@@ -1155,7 +1210,7 @@ export const authenticateTokenQuery = (req: any, res: any, next: any) => {
     const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email === decodedUser.email);
     
     if (dbUser) {
-      if (dbUser.role === 'VIEWER') {
+      if (false) {
         dbUser.role = 'ADMIN';
         writeFullDB(fullDb);
       }
@@ -1168,8 +1223,22 @@ export const authenticateTokenQuery = (req: any, res: any, next: any) => {
   });
 };
 
+export const isSuperAdminUser = (user?: any) => {
+  if (!user) return false;
+  if (user.role === 'SUPER_ADMIN') return true;
+  if (
+    user.email === 'sadou.aboubakr@gmail.com' ||
+    user.email === 'sadaboubakr@gmail.com' ||
+    user.email === 'admin@accounting.local' ||
+    user.email === 'admin@compta-algerie.dz'
+  ) {
+    return true;
+  }
+  return false;
+};
+
 export const authorizeRole = (roles: UserRole[]) => (req: any, res: any, next: any) => {
-  if (!req.user || !roles.includes(req.user.role)) {
+  if (!req.user || (!roles.includes(req.user.role) && req.user.role !== 'SUPER_ADMIN' && !isSuperAdminUser(req.user))) {
     return res.status(400).json({ error: 'Autorisation refusée pour ce rôle.' });
   }
   next();
@@ -1469,11 +1538,30 @@ app.post('/api/auth/register', (req: any, res) => {
     name: name || email.split('@')[0],
     email: email.toLowerCase(),
     passwordHash: bcrypt.hashSync(password, 10),
-    role: 'VIEWER',
+    role: 'ADMIN',
     createdAt: new Date().toISOString()
   };
 
   fullDb.users.push(newUser);
+
+  // Add free subscription by default
+  if (!fullDb.subscriptions) fullDb.subscriptions = {};
+  const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+  const freePlan = settings.plans.find(p => p.priceMonthly === 0) || settings.plans[0];
+  
+  fullDb.subscriptions[newUser.id] = {
+    userId: newUser.id,
+    planId: freePlan.id,
+    planName: freePlan.name,
+    status: 'ACTIVE',
+    billingCycle: 'YEARLY',
+    startDate: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), // 1 year by default
+    autoRenew: true,
+    monthlyFacturesCount: 0,
+    lastPaymentDate: new Date().toISOString()
+  };
+
   writeFullDB(fullDb);
 
   const token = jwt.sign({ id: newUser.id, email: newUser.email, role: newUser.role, name: newUser.name }, JWT_SECRET, { expiresIn: '24h' });
@@ -1493,9 +1581,13 @@ app.post('/api/auth/login', (req: any, res) => {
   const isMatch = bcrypt.compareSync(password, user.passwordHash);
   if (!isMatch) return res.status(401).json({ error: 'Identifiants incorrects.' });
 
-  const token = jwt.sign({ id: user.id, email: user.email, role: user.role, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
+  let effectiveRole = user.role;
+  if (isSuperAdminUser(user)) {
+    effectiveRole = 'SUPER_ADMIN';
+  }
+  const token = jwt.sign({ id: user.id, email: user.email, role: effectiveRole, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
   const { passwordHash, ...userWithoutPassword } = user;
-  res.json({ success: true, token, user: userWithoutPassword });
+  res.json({ success: true, token, user: { ...userWithoutPassword, role: effectiveRole } });
 });
 
 app.post('/api/auth/google', (req: any, res) => {
@@ -1519,12 +1611,96 @@ app.get('/api/auth/me', authenticateToken, (req: any, res) => {
     return res.status(404).json({ error: 'Utilisateur non trouvé.' });
   }
   const { passwordHash, ...userWithoutPassword } = user;
-  res.json({ success: true, user: userWithoutPassword });
+  let effectiveRole = user.role;
+  if (isSuperAdminUser(user)) {
+    effectiveRole = 'SUPER_ADMIN';
+  }
+  res.json({ success: true, user: { ...userWithoutPassword, role: effectiveRole } });
+});
+
+
+// --- ROLES MANAGEMENT ---
+app.get('/api/roles', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  res.json({ success: true, roles: fullDb.roles || DEFAULT_ROLES });
+});
+
+app.post('/api/roles', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
+  const fullDb = readFullDB();
+  if (!fullDb.roles) fullDb.roles = [...DEFAULT_ROLES];
+  
+  const { name, description, permissions } = req.body;
+  if (!name || !permissions) return res.status(400).json({ error: 'Champs requis manquants.' });
+  
+  const newRole = {
+    id: 'ROLE_' + Date.now(),
+    name,
+    description: description || '',
+    isSystem: false,
+    permissions
+  };
+  
+  fullDb.roles.push(newRole);
+  writeFullDB(fullDb);
+  res.json({ success: true, roles: fullDb.roles });
+});
+
+app.put('/api/roles/:id', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
+  const fullDb = readFullDB();
+  const { id } = req.params;
+  const { name, description, permissions } = req.body;
+  
+  if (!fullDb.roles) fullDb.roles = [...DEFAULT_ROLES];
+  
+  const roleIndex = fullDb.roles.findIndex(r => r.id === id);
+  if (roleIndex === -1) return res.status(404).json({ error: 'Rôle non trouvé.' });
+  
+  if (fullDb.roles[roleIndex].isSystem) {
+    return res.status(403).json({ error: 'Impossible de modifier un rôle système.' });
+  }
+  
+  fullDb.roles[roleIndex] = {
+    ...fullDb.roles[roleIndex],
+    name: name || fullDb.roles[roleIndex].name,
+    description: description !== undefined ? description : fullDb.roles[roleIndex].description,
+    permissions: permissions || fullDb.roles[roleIndex].permissions
+  };
+  
+  writeFullDB(fullDb);
+  res.json({ success: true, roles: fullDb.roles });
+});
+
+app.delete('/api/roles/:id', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
+  const fullDb = readFullDB();
+  const { id } = req.params;
+  
+  if (!fullDb.roles) fullDb.roles = [...DEFAULT_ROLES];
+  
+  const roleIndex = fullDb.roles.findIndex(r => r.id === id);
+  if (roleIndex === -1) return res.status(404).json({ error: 'Rôle non trouvé.' });
+  
+  if (fullDb.roles[roleIndex].isSystem) {
+    return res.status(403).json({ error: 'Impossible de supprimer un rôle système.' });
+  }
+  
+  // Check if role is in use
+  const isUsed = fullDb.users.some(u => u.role === id);
+  if (isUsed) {
+    return res.status(400).json({ error: 'Ce rôle est actuellement assigné à un ou plusieurs utilisateurs.' });
+  }
+  
+  fullDb.roles = fullDb.roles.filter(r => r.id !== id);
+  writeFullDB(fullDb);
+  res.json({ success: true, roles: fullDb.roles });
 });
 
 app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const { name, email, password, role } = req.body;
   if (!name || !email || !password || !role) return res.status(400).json({ error: 'Champs requis manquants.' });
+
+  if (role === 'SUPER_ADMIN' && !isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Seul un Super Administrateur peut créer un compte SUPER_ADMIN.' });
+  }
 
   const fullDb = readFullDB();
   if (fullDb.users.find(u => u.email === email)) {
@@ -1537,14 +1713,49 @@ app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req: any, r
     email,
     passwordHash: bcrypt.hashSync(password, 10),
     role: role as UserRole,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    createdBy: req.user?.id
   };
 
   fullDb.users.push(newUser);
+
+  // Give a free subscription to any new user just in case
+  if (!fullDb.subscriptions) fullDb.subscriptions = {};
+  const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+  const freePlan = settings.plans.find(p => p.priceMonthly === 0) || settings.plans[0];
+  
+  fullDb.subscriptions[newUser.id] = {
+    userId: newUser.id,
+    planId: freePlan.id,
+    planName: freePlan.name,
+    status: 'ACTIVE',
+    billingCycle: 'YEARLY',
+    startDate: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+    autoRenew: true,
+    monthlyFacturesCount: 0,
+    lastPaymentDate: new Date().toISOString()
+  };
+  // Automatically attach the new user to all companies owned by the creator
+  if (req.user?.id) {
+    Object.values(fullDb.companies).forEach(company => {
+      if (company.ownerId === req.user.id || (company.authorizedUsers && company.authorizedUsers.includes(req.user.id))) {
+        if (!company.authorizedUsers) company.authorizedUsers = [];
+        if (!company.authorizedUsers.includes(newUser.id)) {
+          company.authorizedUsers.push(newUser.id);
+        }
+      }
+    });
+  }
+
   writeFullDB(fullDb);
 
-  const { passwordHash, ...userWithoutPassword } = newUser;
-  res.json({ success: true, user: userWithoutPassword, users: fullDb.users.map(u => {
+  const isSuperAdmin = isSuperAdminUser(req.user) || req.user?.role === 'SUPER_ADMIN';
+  const visibleUsers = isSuperAdmin 
+    ? fullDb.users 
+    : fullDb.users.filter(u => u.createdBy === req.user?.id || u.id === req.user?.id);
+
+  res.json({ success: true, user: { id: newUser.id, name, email, role, createdAt: newUser.createdAt }, users: visibleUsers.map(u => {
     const { passwordHash: _, ...rest } = u;
     return rest;
   }) });
@@ -1552,7 +1763,14 @@ app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req: any, r
 
 app.get('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
-  const usersList = fullDb.users.map(u => {
+  const isSuperAdmin = isSuperAdminUser(req.user) || req.user?.role === 'SUPER_ADMIN';
+  
+  // Chaque administrateur ne voit que ses propres utilisateurs ou lui-même
+  const visibleUsers = isSuperAdmin 
+    ? fullDb.users 
+    : fullDb.users.filter(u => u.createdBy === req.user?.id || u.id === req.user?.id);
+    
+  const usersList = visibleUsers.map(u => {
     const { passwordHash, ...rest } = u;
     return rest;
   });
@@ -1565,13 +1783,28 @@ app.put('/api/users/:id/role', authenticateToken, authorizeRole(['ADMIN']), (req
   if (!role) return res.status(400).json({ error: 'Nouveau rôle manquant.' });
 
   const fullDb = readFullDB();
+  
+  if (role === 'SUPER_ADMIN' && !isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Seul un Super Administrateur peut assigner le rôle SUPER_ADMIN.' });
+  }
   const userIndex = fullDb.users.findIndex(u => u.id === id);
   if (userIndex === -1) return res.status(404).json({ error: 'Utilisateur non trouvé.' });
+
+  const targetUser = fullDb.users[userIndex];
+  const isSuperAdmin = isSuperAdminUser(req.user) || req.user?.role === 'SUPER_ADMIN';
+  
+  if (!isSuperAdmin && targetUser.createdBy !== req.user?.id) {
+    return res.status(403).json({ error: 'Vous ne pouvez modifier que les utilisateurs que vous avez créés.' });
+  }
 
   fullDb.users[userIndex].role = role as UserRole;
   writeFullDB(fullDb);
 
-  const usersList = fullDb.users.map(u => {
+  const visibleUsers = isSuperAdmin 
+    ? fullDb.users 
+    : fullDb.users.filter(u => u.createdBy === req.user?.id || u.id === req.user?.id);
+
+  const usersList = visibleUsers.map(u => {
     const { passwordHash, ...rest } = u;
     return rest;
   });
@@ -1584,13 +1817,22 @@ app.delete('/api/users/:id', authenticateToken, authorizeRole(['ADMIN']), (req: 
   
   if (fullDb.users.length <= 1) return res.status(400).json({ error: 'Impossible de supprimer le seul utilisateur.' });
   
-  const initialLen = fullDb.users.length;
-  fullDb.users = fullDb.users.filter(u => u.id !== id);
-  
-  if (fullDb.users.length === initialLen) return res.status(404).json({ error: 'Utilisateur non trouvé.' });
+  const targetUser = fullDb.users.find(u => u.id === id);
+  if (!targetUser) return res.status(404).json({ error: 'Utilisateur non trouvé.' });
 
+  const isSuperAdmin = isSuperAdminUser(req.user) || req.user?.role === 'SUPER_ADMIN';
+  if (!isSuperAdmin && targetUser.createdBy !== req.user?.id) {
+    return res.status(403).json({ error: 'Vous ne pouvez supprimer que les utilisateurs que vous avez créés.' });
+  }
+  
+  fullDb.users = fullDb.users.filter(u => u.id !== id);
   writeFullDB(fullDb);
-  const usersList = fullDb.users.map(u => {
+  
+  const visibleUsers = isSuperAdmin 
+    ? fullDb.users 
+    : fullDb.users.filter(u => u.createdBy === req.user?.id || u.id === req.user?.id);
+
+  const usersList = visibleUsers.map(u => {
     const { passwordHash, ...rest } = u;
     return rest;
   });
@@ -1602,12 +1844,11 @@ app.use('/api', (req: any, res: any, next: any) => {
   // Allow public/unprotected endpoints
   if (
     req.path === '/download-zip' ||
-    req.path === '/db' ||
-    req.path === '/db/' ||
     req.path === '/health' ||
     req.path === '/debug/db-status' ||
     req.path === '/cache/clear' ||
     req.path === '/clear-cache' ||
+    req.path === '/saas/settings' ||
     req.path.startsWith('/auth/')
   ) {
     return next();
@@ -1621,14 +1862,14 @@ app.use('/api', (req: any, res: any, next: any) => {
     if (err) return next(err);
     
     // RBAC logic for all routes below
-    if (req.method === 'GET' || req.path === '/companies/select' || req.path === '/factures/scan') return next();
+    if (req.method === 'GET' || req.path === '/companies/select' || req.path === '/factures/scan' || req.path === '/saas/subscribe') return next();
     
     const userRole = req.user?.role;
-    if (userRole === 'ADMIN') return next(); // Admin can do everything
+    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN' || isSuperAdminUser(req.user)) return next(); // Super Admin & Admin can do everything
     
     if (userRole === 'ACCOUNTANT') {
       // Accountants cannot manage enterprise info, companies, reset, or backup imports
-      if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset' || req.path === '/db/import' || req.path === '/db/import-json') {
+      if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset' || req.path === '/db/import' || req.path === '/db/import-json' || req.path.startsWith('/saas/')) {
         return res.status(400).json({ error: 'Action réservée aux administrateurs.' });
       }
       return next();
@@ -1684,53 +1925,40 @@ app.get('/api/db/live', (req: any, res: any) => {
 app.get(['/api/db', '/api/db/'], (req: any, res) => {
   try {
     const fullDb = readFullDB();
-    if (!fullDb || !fullDb.companies) {
-      const def = createDefaultState();
-      return res.json({
-        comptes: def.companies['default']?.comptes || DEFAULT_COMPTES,
-        enterprise: def.companies['default']?.enterprise || DEFAULT_ENTERPRISE,
-        factures: def.companies['default']?.factures || DEFAULT_FACTURES,
-        ecritures: def.companies['default']?.ecritures || DEFAULT_ECRITURES,
-        activeCompanyId: 'default',
-        companiesList: [{
-          id: 'default',
-          nom: DEFAULT_ENTERPRISE.nom,
-          nif: DEFAULT_ENTERPRISE.nif,
-          regime: DEFAULT_ENTERPRISE.regime,
-          exercice: DEFAULT_ENTERPRISE.exercice
-        }]
-      });
+    const userId = req.user?.id;
+    const isSuperAdmin = isSuperAdminUser(req.user);
+
+    let userCompanies = Object.values(fullDb.companies || {}).filter(
+      c => isSuperAdmin || c.ownerId === userId || (c.authorizedUsers && c.authorizedUsers.includes(userId))
+    );
+
+    // Disabled auto-creation of default company per user request
+
+    let activeId = fullDb.activeCompanyId;
+    let active = userCompanies.find(c => c.id === activeId);
+
+    if (!active && userCompanies.length > 0) {
+      active = userCompanies[0];
+      activeId = active.id;
     }
 
-    const activeId = fullDb.activeCompanyId || Object.keys(fullDb.companies)[0] || 'default';
-    const active = fullDb.companies[activeId] || Object.values(fullDb.companies)[0];
-
-    if (!active) {
-      const def = createDefaultState();
-      return res.json({
-        comptes: def.companies['default']?.comptes || DEFAULT_COMPTES,
-        enterprise: def.companies['default']?.enterprise || DEFAULT_ENTERPRISE,
-        factures: def.companies['default']?.factures || DEFAULT_FACTURES,
-        ecritures: def.companies['default']?.ecritures || DEFAULT_ECRITURES,
-        activeCompanyId: 'default',
-        companiesList: [{
-          id: 'default',
-          nom: DEFAULT_ENTERPRISE.nom,
-          nif: DEFAULT_ENTERPRISE.nif,
-          regime: DEFAULT_ENTERPRISE.regime,
-          exercice: DEFAULT_ENTERPRISE.exercice
-        }]
-      });
-    }
+    const userSub = fullDb.subscriptions?.[userId] || { ...DEFAULT_SUBSCRIPTION, userId };
 
     res.json({
-      comptes: active.comptes || [],
-      enterprise: active.enterprise || DEFAULT_ENTERPRISE,
-      factures: active.factures || [],
-      ecritures: active.ecritures || [],
+      noCompany: !active,
+      comptes: active?.comptes || [],
+      enterprise: active?.enterprise || DEFAULT_ENTERPRISE,
+      factures: active?.factures || [],
+      ecritures: active?.ecritures || [],
       activeCompanyId: activeId,
-      companiesList: Object.values(fullDb.companies || {}).map(c => ({
+      saasSettings: fullDb.saasSettings || DEFAULT_SAAS_SETTINGS,
+      activeUserSubscription: userSub,
+      allSubscriptions: Object.values(fullDb.subscriptions || {}),
+      users: fullDb.users.filter(u => isSuperAdmin || u.createdBy === userId || u.id === userId).map(u => ({ id: u.id, email: u.email, name: u.name, role: u.role, createdAt: u.createdAt })),
+      companiesList: userCompanies.map(c => ({
         id: c.id,
+        ownerId: c.ownerId,
+        authorizedUsers: c.authorizedUsers || [],
         nom: c.enterprise?.nom || 'Entreprise',
         nif: c.enterprise?.nif || '',
         regime: c.enterprise?.regime || 'REEL',
@@ -1740,6 +1968,127 @@ app.get(['/api/db', '/api/db/'], (req: any, res) => {
   } catch (err: any) {
     console.error('Error serving /api/db:', err);
     res.status(500).json({ error: 'Erreur lors de la lecture de la base de données' });
+  }
+});
+
+// --- SAAS & SUBSCRIPTION MANAGEMENT ENDPOINTS ---
+
+// 1. Get SaaS Platform Settings & Plans
+app.get('/api/saas/settings', (req: any, res) => {
+  try {
+    const fullDb = readFullDB();
+    const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+    res.json({ success: true, settings });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 2. Save SaaS Platform Settings & Plans (Super Admin only)
+app.post('/api/saas/settings', authenticateToken, (req: any, res) => {
+  if (!isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Accès réservé au Super Administrateur de la plateforme.' });
+  }
+  try {
+    const updatedSettings: SaaSPlatformSettings = req.body;
+    if (!updatedSettings || !Array.isArray(updatedSettings.plans)) {
+      return res.status(400).json({ error: 'Données de configuration SaaS invalides.' });
+    }
+    const fullDb = readFullDB();
+    fullDb.saasSettings = updatedSettings;
+    writeFullDB(fullDb);
+    broadcastDbUpdate(fullDb);
+    res.json({ success: true, settings: fullDb.saasSettings });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 3. Get all user subscriptions & statistics (Super Admin only)
+app.get('/api/saas/subscriptions', authenticateToken, (req: any, res) => {
+  if (!isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Accès réservé au Super Administrateur de la plateforme.' });
+  }
+  try {
+    const fullDb = readFullDB();
+    const subs = fullDb.subscriptions || {};
+    const list: UserSubscription[] = (fullDb.users || []).map(user => {
+      if (subs[user.id]) return subs[user.id];
+      return {
+        userId: user.id,
+        planId: 'pro',
+        planName: 'Pro Cabinet & Entreprise',
+        status: 'ACTIVE',
+        billingCycle: 'YEARLY',
+        startDate: '2026-01-01T00:00:00.000Z',
+        expiresAt: '2027-01-01T00:00:00.000Z',
+        autoRenew: true,
+        monthlyFacturesCount: 0
+      };
+    });
+    res.json({ success: true, subscriptions: list, users: fullDb.users || [] });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 4. Update specific user subscription (Super Admin)
+app.post('/api/saas/subscriptions/:userId', authenticateToken, (req: any, res) => {
+  if (!isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Accès réservé au Super Administrateur de la plateforme.' });
+  }
+  try {
+    const { userId } = req.params;
+    const updatedSub: UserSubscription = req.body;
+    const fullDb = readFullDB();
+    if (!fullDb.subscriptions) fullDb.subscriptions = {};
+    fullDb.subscriptions[userId] = {
+      ...updatedSub,
+      userId
+    };
+    writeFullDB(fullDb);
+    broadcastDbUpdate(fullDb);
+    res.json({ success: true, subscription: fullDb.subscriptions[userId] });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 5. Tenant Plan Self-Upgrade / Subscribe Endpoint
+app.post('/api/saas/subscribe', authenticateToken, (req: any, res) => {
+  try {
+    const { planId, billingCycle } = req.body;
+    const fullDb = readFullDB();
+    const userId = req.user?.id || 'system';
+    const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+    const targetPlan = settings.plans.find(p => p.id === planId) || settings.plans[0];
+
+    const days = billingCycle === 'YEARLY' ? 365 : 30;
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + days * 86400000);
+
+    if (!fullDb.subscriptions) fullDb.subscriptions = {};
+    const newSub: UserSubscription = {
+      userId: userId,
+      planId: targetPlan.id,
+      planName: targetPlan.name,
+      status: targetPlan.priceMonthly > 0 ? 'PENDING' : 'ACTIVE',
+      billingCycle: billingCycle || 'YEARLY',
+      startDate: now.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      autoRenew: true,
+      monthlyFacturesCount: 0,
+      lastPaymentDate: now.toISOString()
+    };
+    fullDb.subscriptions[userId] = newSub;
+    writeFullDB(fullDb);
+    
+    writeFullDB(fullDb);
+    broadcastDbUpdate(fullDb);
+
+    res.json({ success: true, subscription: newSub });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -2267,6 +2616,14 @@ app.post('/api/companies/select', (req: any, res) => {
     return res.status(400).json({ error: 'Société non valide ou inexistante.' });
   }
 
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+  const company = fullDb.companies[id];
+
+  if (!isSuperAdmin && company.ownerId !== userId && !(company.authorizedUsers || []).includes(userId as string)) {
+    return res.status(403).json({ error: 'Accès non autorisé à cette société.' });
+  }
+
   fullDb.activeCompanyId = id;
   writeFullDB(fullDb);
 
@@ -2278,8 +2635,10 @@ app.post('/api/companies/select', (req: any, res) => {
     factures: active.factures,
     ecritures: active.ecritures,
     activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).map(c => ({
+    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdmin || c.ownerId === userId || (c.authorizedUsers && c.authorizedUsers.includes(userId as string))).map(c => ({
       id: c.id,
+      ownerId: c.ownerId,
+      authorizedUsers: c.authorizedUsers || [],
       nom: c.enterprise.nom,
       nif: c.enterprise.nif,
       regime: c.enterprise.regime,
@@ -2332,6 +2691,8 @@ app.post('/api/companies', (req: any, res) => {
 
   fullDb.companies[id] = {
     id,
+    ownerId: req.user?.id || 'system',
+    authorizedUsers: [],
     enterprise: newEnterprise,
     comptes: accounts,
     factures: invoices,
@@ -2349,8 +2710,10 @@ app.post('/api/companies', (req: any, res) => {
     factures: active.factures,
     ecritures: active.ecritures,
     activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).map(c => ({
+    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdminUser(req.user) || c.ownerId === req.user?.id || (c.authorizedUsers && c.authorizedUsers.includes(req.user?.id as string))).map(c => ({
       id: c.id,
+      ownerId: c.ownerId,
+      authorizedUsers: c.authorizedUsers || [],
       nom: c.enterprise.nom,
       nif: c.enterprise.nif,
       regime: c.enterprise.regime,
@@ -2449,6 +2812,8 @@ app.post('/api/companies/new-exercice', (req: any, res) => {
 
   fullDb.companies[id] = {
     id,
+    ownerId: req.user?.id || 'system',
+    authorizedUsers: [],
     enterprise: newEnterprise,
     comptes: accounts,
     factures: [],
@@ -2466,8 +2831,10 @@ app.post('/api/companies/new-exercice', (req: any, res) => {
     factures: active.factures,
     ecritures: active.ecritures,
     activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).map(c => ({
+    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdminUser(req.user) || c.ownerId === req.user?.id || (c.authorizedUsers && c.authorizedUsers.includes(req.user?.id as string))).map(c => ({
       id: c.id,
+      ownerId: c.ownerId,
+      authorizedUsers: c.authorizedUsers || [],
       nom: c.enterprise.nom,
       nif: c.enterprise.nif,
       regime: c.enterprise.regime,
@@ -2506,8 +2873,10 @@ app.delete('/api/companies/:id', (req: any, res) => {
     factures: active.factures,
     ecritures: active.ecritures,
     activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).map(c => ({
+    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdminUser(req.user) || c.ownerId === req.user?.id || (c.authorizedUsers && c.authorizedUsers.includes(req.user?.id as string))).map(c => ({
       id: c.id,
+      ownerId: c.ownerId,
+      authorizedUsers: c.authorizedUsers || [],
       nom: c.enterprise.nom,
       nif: c.enterprise.nif,
       regime: c.enterprise.regime,
@@ -2866,6 +3235,7 @@ app.post('/api/reset', (req: any, res) => {
   if (fullDb.companies[activeId]) {
     fullDb.companies[activeId] = {
       id: activeId,
+      ownerId: fullDb.companies[activeId].ownerId,
       enterprise: {
         ...DEFAULT_ENTERPRISE,
         nom: fullDb.companies[activeId].enterprise.nom // preserve custom name
@@ -2988,7 +3358,14 @@ app.use('/api', (err: any, req: any, res: any, next: any) => {
   res.status(500).json({ error: 'Erreur interne du serveur.', details: err.message });
 });
 
+
+// Handle dev preview cookie check
+app.get('/__cookie_check.html', (req, res) => {
+  res.send('<html><body><script>window.location.href = new URLSearchParams(window.location.search).get("return_url") || "/";</script></body></html>');
+});
+
 // Serve frontend assets
+
 
 
 
@@ -3044,3 +3421,33 @@ if (!process.env.NETLIFY && !process.env.VERCEL) {
   startServer();
 }
 export default app;
+
+// Attach users to a company
+app.post('/api/companies/:id/users', authenticateToken, (req: any, res: any) => {
+  const fullDb = readFullDB();
+  const { id } = req.params;
+  const { authorizedUsers } = req.body;
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+
+  if (!id || !fullDb.companies[id]) {
+    return res.status(404).json({ error: 'Société non trouvée.' });
+  }
+
+  const company = fullDb.companies[id];
+
+  // Only super admin, owner, or an authorized ADMIN can modify users
+  const isAuthorizedAdmin = req.user?.role === 'ADMIN' && (company.authorizedUsers && company.authorizedUsers.includes(userId));
+  if (!isSuperAdmin && company.ownerId !== userId && !isAuthorizedAdmin) {
+    return res.status(403).json({ error: 'Accès refusé.' });
+  }
+
+  if (!Array.isArray(authorizedUsers)) {
+    return res.status(400).json({ error: 'authorizedUsers doit être un tableau.' });
+  }
+
+  company.authorizedUsers = authorizedUsers;
+  writeFullDB(fullDb);
+
+  res.json({ success: true, authorizedUsers: company.authorizedUsers });
+});

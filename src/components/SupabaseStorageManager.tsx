@@ -248,7 +248,7 @@ export default function SupabaseStorageManager() {
       {/* Bucket Selection Bar */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
+          <label className="text-xs font-bold text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider flex items-center gap-2">
             <Folder className="w-3.5 h-3.5" /> Buckets de stockage
           </label>
 
