@@ -1487,7 +1487,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 9</span>
-              <h2 className="text-sm font-black uppercase text-white tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h2 className="text-sm font-black uppercase tracking-wider print:text-zinc-900 print:text-[7.5px] text-[#686A6C] dark:text-[#686A6C]">
                 RECAPITULATION DES TAXES À PAYER - تلخيص بـ (دج)
               </h2>
             </div>
@@ -1840,7 +1840,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-zinc-900/40 p-5 rounded-2xl border border-zinc-800/80">
             <div>
-              <h2 className="text-lg font-black text-white flex items-center gap-2">
+              <h2 className="text-lg font-black flex items-center gap-2 text-[#686A6C] dark:text-[#686A6C]">
                 <History className="w-5 h-5 text-emerald-400" />
                 Historique des Déclarations G50
               </h2>
@@ -2066,7 +2066,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
               {/* Header */}
               <div className="border-b-2 border-zinc-800 pb-5 text-center space-y-1 print:border-zinc-400">
                 <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 print:text-black">République Algérienne Démocratique et Populaire</span>
-                <h2 className="text-xs font-black uppercase text-white mt-1 tracking-widest print:text-zinc-900 print:text-[7.5px]">Direction Générale des Impôts</h2>
+                <h2 className="text-xs font-black uppercase mt-1 tracking-widest print:text-zinc-900 print:text-[7.5px] text-[#686A6C] dark:text-[#686A6C]">Direction Générale des Impôts</h2>
                 <div className="text-[10px] font-mono text-zinc-400 print:text-zinc-800 print:text-[7.5px]">
                   CDI / CPI DE rattachement | N° d'identification Fiscale (NIF) : <span className="font-extrabold text-black print: print:text-[7.5px]">{enterprise.nif || 'Non configuré'}</span>
                 </div>

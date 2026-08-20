@@ -353,7 +353,7 @@ export default function SuperAdminSaaS({
       {tabIndex === 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
+            <h2 className="text-lg font-black tracking-wide uppercase text-[#686A6C] dark:text-[#686A6C]">
               Plans de Tarification Actifs ({settings.plans.length})
             </h2>
             <button
@@ -467,7 +467,7 @@ export default function SuperAdminSaaS({
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
+              <h2 className="text-sm font-black tracking-wide uppercase text-zinc-900 dark:text-white">
                 Utilisateurs & Abonnements ({usersList.length})
               </h2>
               <p className="text-xs text-zinc-500">
@@ -630,7 +630,7 @@ export default function SuperAdminSaaS({
       {/* TAB 3: PLATFORM SETTINGS */}
       {tabIndex === 3 && (
         <div className="ambient-card p-6 rounded-2xl reflection-shine space-y-6">
-          <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
+          <h2 className="text-lg font-black tracking-wide uppercase text-[#686A6C] dark:text-[#686A6C]">
             Paramètres Commerciaux & Facturation
           </h2>
 

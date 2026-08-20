@@ -1292,7 +1292,7 @@ export default function App() {
                 justifyContent: 'center',
                 boxShadow: '0 4px 14px rgba(0, 122, 61, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
               }}>
-                <img src="/Code_Generated_Image.png" alt="Logo" className="w-6 h-6 object-contain drop-shadow-sm" />
+                <img src="/logo.png" alt="Logo" className="w-6 h-6 object-contain drop-shadow-sm" />
               </Box>
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em', color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
@@ -1650,7 +1650,7 @@ export default function App() {
                     justifyContent: 'center',
                     boxShadow: '0 4px 12px rgba(0, 122, 61, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
                   }}>
-                    <img src="/Code_Generated_Image.png" alt="Logo" className="w-5 h-5 object-contain drop-shadow-sm" />
+                    <img src="/logo.png" alt="Logo" className="w-5 h-5 object-contain drop-shadow-sm" />
                   </Box>
                 </Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>

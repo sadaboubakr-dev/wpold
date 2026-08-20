@@ -38,7 +38,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
               SCF
             </div>
-            <h2 className="text-xl font-bold mb-2">Comptabilité SCF Algérie</h2>
+            <h2 className="text-xl font-bold mb-2 text-[#686A6C] dark:text-[#686A6C]">Comptabilité SCF Algérie</h2>
             <p className="text-sm text-zinc-400 mb-6">
               Une erreur inattendue est survenue lors de l'affichage.
             </p>

@@ -240,7 +240,7 @@ export function Login() {
           <div className="relative group">
             <div className="absolute -inset-2 bg-gradient-to-r from-[#00964b] via-[#007A3D] to-emerald-500 rounded-3xl blur-lg opacity-40 group-hover:opacity-65 transition duration-500" />
             <div className="relative w-18 h-18 bg-gradient-to-br from-[#00964b] via-[#007A3D] to-[#014d26] border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-[#007A3D]/35">
-              <img src="/Code_Generated_Image.png" alt="Logo" className="w-12 h-12 object-contain drop-shadow-md" />
+              <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain drop-shadow-md rounded-lg" />
             </div>
           </div>
         </motion.div>
@@ -255,7 +255,7 @@ export function Login() {
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10px] uppercase tracking-widest font-black bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 backdrop-blur-md mb-2 shadow-sm">
             Système Comptable Financier (SCF) Algérien
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#686A6C] dark:text-[#686A6C]">
             {isSignUp
               ? lang === 'ar'
                 ? 'إنشاء حساب جديد'

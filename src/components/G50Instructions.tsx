@@ -184,7 +184,7 @@ export default function G50Instructions() {
       {/* Search Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/80 pb-6 print:hidden">
         <div className="space-y-1">
-          <h2 className="text-xl font-black text-white flex items-center gap-2">
+          <h2 className="text-xl font-black flex items-center gap-2 text-[#686A6C] dark:text-[#686A6C]">
             <BookOpen className="w-6 h-6 text-primary" />
             Notice Officielle G50 — Algérie
           </h2>

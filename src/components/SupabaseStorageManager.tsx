@@ -189,7 +189,7 @@ export default function SupabaseStorageManager() {
             <Database className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            <h2 className="text-xl font-bold flex items-center gap-2 text-[#686A6C] dark:text-[#686A6C]">
               Supabase Storage
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
                 Actif

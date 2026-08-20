@@ -309,7 +309,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
                 <Building2 className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-xl sm:text-2xl lg:text-3xl font-black font-sans tracking-tight text-white dark:text-white leading-tight">
+                <h2 className="text-lg sm:text-xl lg:text-2xl font-black font-sans tracking-tight leading-tight text-white dark:text-white">
                   {enterprise.nom}
                 </h2>
                 <p className="text-sm text-white dark:text-zinc-300 mt-1 leading-relaxed font-medium">

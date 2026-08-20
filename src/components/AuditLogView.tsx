@@ -161,7 +161,7 @@ export default function AuditLogView() {
 
       <div className="flex items-center gap-2 mb-4">
         <History className="w-5 h-5 text-primary" />
-        <h2 className="text-lg font-black text-white">Journal d'Audit</h2>
+        <h2 className="text-lg font-black text-[#686A6C] dark:text-[#686A6C]">Journal d'Audit</h2>
       </div>
 
       {successMsg && (

@@ -127,7 +127,7 @@ export default function Tiers({ factures, comptes }: TiersProps) {
       {/* Header section */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-zinc-900/40 backdrop-blur-md p-6 rounded-2xl border border-zinc-800/80 shadow-xl">
         <div className="space-y-1.5">
-          <h2 className="text-xl font-black text-white flex items-center gap-2.5">
+          <h2 className="text-xl font-black flex items-center gap-2.5 text-[#686A6C] dark:text-[#686A6C]">
             <Users className="w-6 h-6 text-primary" />
             Tiers : Clients & Fournisseurs
           </h2>

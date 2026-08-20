@@ -205,7 +205,7 @@ export default function G12({ factures, enterprise }: G12Props) {
 
       {subTab === 'history' ? (
         <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl shadow-lg p-8">
-          <h2 className="text-xl font-black text-white mb-6">Historique des déclarations G12</h2>
+          <h2 className="text-xl font-black mb-6 text-[#686A6C] dark:text-[#686A6C]">Historique des déclarations G12</h2>
           {declarations.length === 0 ? (
             <div className="text-center text-zinc-500 py-10 font-bold">Aucune déclaration G12 enregistrée.</div>
           ) : (
@@ -269,7 +269,7 @@ export default function G12({ factures, enterprise }: G12Props) {
           {/* Header */}
           <div className="border-b-2 border-zinc-700 pb-4 text-center space-y-1">
             <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">Ministère des Finances d'Algérie</span>
-            <h2 className="text-sm font-bold uppercase text-white">Direction Générale des Impôts</h2>
+            <h2 className="text-sm font-bold uppercase text-[#686A6C] dark:text-[#686A6C]">Direction Générale des Impôts</h2>
             <div className="text-[11px] font-mono text-zinc-400">
               Déclaration de l'Impôt Forfaitaire Unique (IFU) | NIF: {enterprise.nif}
             </div>

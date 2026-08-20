@@ -191,7 +191,7 @@ export default function SaaSPlans({
                 {subscription?.billingCycle === 'YEARLY' ? 'Facturation Annuelle' : 'Facturation Mensuelle'}
               </span>
             </div>
-            <h2 className="text-3xl font-black text-emerald-900 dark:text-emerald-500 tracking-tight">
+            <h2 className="text-3xl font-black tracking-tight text-[#686A6C] dark:text-[#686A6C]">
               {currentPlan?.name || 'Plan Actif'}
             </h2>
             <div className="space-y-1">
