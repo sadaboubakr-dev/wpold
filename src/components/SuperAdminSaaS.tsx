@@ -263,14 +263,14 @@ export default function SuperAdminSaaS({
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-white dark:bg-zinc-800/80 shadow-[0_8px_16px_-6px_rgba(245,158,11,0.2)] border border-amber-100 dark:border-amber-900/30 text-amber-600 dark:text-amber-400">
+          <div className="p-2.5 rounded-2xl bg-white dark:bg-zinc-800/80 shadow-[0_8px_16px_-6px_rgba(16,185,129,0.2)] border border-emerald-100 dark:border-emerald-900/30 text-emerald-600 dark:text-emerald-400">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-amber-900 dark:text-amber-500 tracking-tight">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-emerald-900 dark:text-emerald-500 tracking-tight">
               {lang === 'ar' ? 'لوحة تحكم المسؤول الأكبر (Super Admin)' : 'Super Admin : Gestion de la Plateforme SaaS'}
             </h1>
-            <p className="text-sm font-medium text-amber-700/70 dark:text-amber-400/70 mt-1">
+            <p className="text-sm font-medium text-emerald-700/70 dark:text-emerald-400/70 mt-1">
               {lang === 'ar'
                 ? 'تعديل خطط الأسعار، الحصص (Quotas)، المشتركين، وإعدادات المنصة بالكامل.'
                 : 'Pilotez votre modèle SaaS : modifiez les tarifs, quotas de factures & sociétés, gérez les abonnés et suivez les revenus.'}
@@ -369,12 +369,12 @@ export default function SuperAdminSaaS({
             {settings.plans.map(plan => (
               <div
                 key={plan.id}
-                className="ambient-card flex flex-col justify-between p-6 rounded-2xl reflection-shine space-y-4"
+                className="ambient-card flex flex-col justify-between p-6 md:p-8 rounded-[2rem] reflection-shine space-y-4"
               >
                 <div>
                   <div className="flex items-start justify-between mb-1">
                     <div>
-                      <h3 className="text-base font-extrabold text-zinc-900 dark:text-white">
+                      <h3 className="text-base font-extrabold text-[#686A6C] dark:text-[#686A6C]">
                         {plan.name}
                       </h3>
                       {plan.nameAr && (
@@ -402,16 +402,16 @@ export default function SuperAdminSaaS({
                   </p>
 
                   {/* Pricing Box */}
-                  <div className="p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/5 space-y-2.5 text-xs">
+                  <div className="p-3 rounded-2xl bg-emerald-50/50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-800/30 space-y-2.5 text-xs">
                     <div className="flex justify-between">
                       <span className="text-zinc-500">Tarif Mensuel :</span>
-                      <span className="font-extrabold text-zinc-900 dark:text-white">
+                      <span className="font-extrabold text-[#686A6C] dark:text-[#686A6C]">
                         {plan.priceMonthly.toLocaleString('fr-FR')} {plan.currency}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-zinc-500">Tarif Annuel :</span>
-                      <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
+                      <span className="font-extrabold text-[#686A6C] dark:text-[#686A6C]">
                         {plan.priceYearly.toLocaleString('fr-FR')} {plan.currency}
                       </span>
                     </div>
@@ -440,7 +440,7 @@ export default function SuperAdminSaaS({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2">
+                <div className="pt-3 border-t border-emerald-100 dark:border-emerald-800/30 flex items-center gap-2">
                   <button
                     onClick={() => handleOpenEditPlan(plan)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-bold text-[#686A6C] dark:text-[#686A6C] hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all"
@@ -467,7 +467,7 @@ export default function SuperAdminSaaS({
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="text-sm font-black tracking-wide uppercase text-zinc-900 dark:text-white">
+              <h2 className="text-sm font-black tracking-wide uppercase text-[#686A6C] dark:text-[#686A6C]">
                 Utilisateurs & Abonnements ({usersList.length})
               </h2>
               <p className="text-xs text-zinc-500">
@@ -481,7 +481,7 @@ export default function SuperAdminSaaS({
                 placeholder="Rechercher un utilisateur..."
                 value={clientSearch}
                 onChange={e => setClientSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black focus:outline-emerald-600"
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white focus:outline-emerald-600"
               />
             </div>
           </div>
@@ -506,7 +506,7 @@ export default function SuperAdminSaaS({
 
                     return (
                       <tr key={comp.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/20 transition-all">
-                        <td className="px-4 py-3 font-extrabold text-zinc-900 dark:text-white">
+                        <td className="px-4 py-3 font-extrabold text-[#686A6C] dark:text-[#686A6C]">
                           <div className="flex items-center gap-2">
                             <Building2 className="w-4 h-4 text-emerald-600" />
                             <span>{comp.name || comp.email}</span>
@@ -518,7 +518,7 @@ export default function SuperAdminSaaS({
                             {comp.role || 'USER'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">
+                        <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">
                           {plan?.name || sub?.planName || 'Pro Cabinet'}
                         </td>
                         <td className="px-4 py-3">
@@ -539,7 +539,7 @@ export default function SuperAdminSaaS({
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                const updated = { ...sub, status: 'ACTIVE', startDate: new Date().toISOString(), expiresAt: new Date(Date.now() + (sub.billingCycle === 'YEARLY' ? 365 : 30) * 86400000).toISOString() };
+                                const updated = { ...sub, status: 'ACTIVE' as const, startDate: new Date().toISOString(), expiresAt: new Date(Date.now() + (sub.billingCycle === 'YEARLY' ? 365 : 30) * 86400000).toISOString() };
                                 // Assuming we can call the modal save logic but we can't directly. 
                                 // We'll just select it and open the modal, OR we can call a new handler.
                                 // It's safer to just set selectedCompanySub with ACTIVE and then auto save, or just add a separate handler.
@@ -560,7 +560,7 @@ export default function SuperAdminSaaS({
                           )}
                           <button
                             onClick={() => handleOpenEditCompanySub(comp)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white rounded-lg font-bold transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 rounded-lg font-bold transition-colors"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                             <span>Gérer</span>
@@ -580,7 +580,7 @@ export default function SuperAdminSaaS({
       {tabIndex === 2 && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="ambient-card p-5 rounded-2xl reflection-shine space-y-1">
+            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
               <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
                 <DollarSign className="w-4 h-4 text-emerald-600" />
                 <span>Revenu Récurrent Mensuel (MRR)</span>
@@ -591,34 +591,34 @@ export default function SuperAdminSaaS({
               <p className="text-[11px] text-zinc-400">Basé sur les abonnements actifs</p>
             </div>
 
-            <div className="ambient-card p-5 rounded-2xl reflection-shine space-y-1">
+            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
               <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
                 <TrendingUp className="w-4 h-4 text-blue-600" />
                 <span>Revenu Annuel Estimé (ARR)</span>
               </div>
-              <p className="text-2xl font-black text-zinc-900 dark:text-white">
+              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
                 {estimatedARR.toLocaleString('fr-FR')} {settings.currency}
               </p>
               <p className="text-[11px] text-zinc-400">Projection annuelle (MRR × 12)</p>
             </div>
 
-            <div className="ambient-card p-5 rounded-2xl reflection-shine space-y-1">
+            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
               <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
                 <Building2 className="w-4 h-4 text-purple-600" />
                 <span>Sociétés Clientes</span>
               </div>
-              <p className="text-2xl font-black text-zinc-900 dark:text-white">
+              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
                 {totalCompaniesCount}
               </p>
               <p className="text-[11px] text-zinc-400">Dossiers créés sur la plateforme</p>
             </div>
 
-            <div className="ambient-card p-5 rounded-2xl reflection-shine space-y-1">
+            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
               <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
                 <Layers className="w-4 h-4 text-amber-600" />
                 <span>Plans Commerciaux</span>
               </div>
-              <p className="text-2xl font-black text-zinc-900 dark:text-white">
+              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
                 {settings.plans.filter(p => p.isActive).length} / {settings.plans.length}
               </p>
               <p className="text-[11px] text-zinc-400">Plans actifs en vitrine</p>
@@ -629,7 +629,7 @@ export default function SuperAdminSaaS({
 
       {/* TAB 3: PLATFORM SETTINGS */}
       {tabIndex === 3 && (
-        <div className="ambient-card p-6 rounded-2xl reflection-shine space-y-6">
+        <div className="ambient-card p-6 md:p-8 rounded-[2rem] reflection-shine space-y-6">
           <h2 className="text-lg font-black tracking-wide uppercase text-[#686A6C] dark:text-[#686A6C]">
             Paramètres Commerciaux & Facturation
           </h2>
@@ -641,7 +641,7 @@ export default function SuperAdminSaaS({
                 type="text"
                 value={settings.platformName}
                 onChange={e => setSettings({ ...settings, platformName: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
               />
             </div>
 
@@ -651,7 +651,7 @@ export default function SuperAdminSaaS({
                 type="email"
                 value={settings.supportEmail}
                 onChange={e => setSettings({ ...settings, supportEmail: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
               />
             </div>
 
@@ -661,7 +661,7 @@ export default function SuperAdminSaaS({
                 type="text"
                 value={settings.currency}
                 onChange={e => setSettings({ ...settings, currency: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
               />
             </div>
 
@@ -671,7 +671,7 @@ export default function SuperAdminSaaS({
                 type="number"
                 value={settings.trialDays}
                 onChange={e => setSettings({ ...settings, trialDays: parseInt(e.target.value, 10) || 14 })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
               />
             </div>
 
@@ -683,7 +683,7 @@ export default function SuperAdminSaaS({
                 rows={4}
                 value={settings.paymentInstructions}
                 onChange={e => setSettings({ ...settings, paymentInstructions: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
               />
             </div>
 
@@ -701,7 +701,7 @@ export default function SuperAdminSaaS({
             </div>
           </div>
 
-          <div className="flex justify-end pt-4 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="flex justify-end pt-4 border-t border-emerald-100 dark:border-emerald-800/30">
             <button
               onClick={() => handleSaveAllSettings(settings)}
               disabled={isSaving}
@@ -717,9 +717,9 @@ export default function SuperAdminSaaS({
       {/* PLAN EDIT / CREATE MODAL */}
       {editingPlan && (
         <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
-          <div className="w-full max-w-2xl bg-white text-black rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-6 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 space-y-4 my-8">
+          <div className="w-full max-w-2xl bg-white dark:bg-zinc-950 text-black dark:text-white rounded-[2rem] border border-zinc-200/80 dark:border-zinc-800/80 p-6 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 space-y-4 my-8">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-zinc-900 dark:text-white">
+              <h3 className="text-lg font-extrabold text-[#686A6C] dark:text-[#686A6C]">
                 {isCreatingNewPlan ? 'Créer un Nouveau Plan SaaS' : `Modifier le Plan : ${editingPlan.name}`}
               </h3>
               <button
@@ -737,7 +737,7 @@ export default function SuperAdminSaaS({
                   type="text"
                   value={editingPlan.name}
                   onChange={e => setEditingPlan({ ...editingPlan, name: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
                 />
               </div>
 
@@ -747,7 +747,7 @@ export default function SuperAdminSaaS({
                   type="text"
                   value={editingPlan.nameAr || ''}
                   onChange={e => setEditingPlan({ ...editingPlan, nameAr: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
                 />
               </div>
 
@@ -757,7 +757,7 @@ export default function SuperAdminSaaS({
                   type="text"
                   value={editingPlan.description}
                   onChange={e => setEditingPlan({ ...editingPlan, description: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
                 />
               </div>
 
@@ -767,7 +767,7 @@ export default function SuperAdminSaaS({
                   type="number"
                   value={editingPlan.priceMonthly}
                   onChange={e => setEditingPlan({ ...editingPlan, priceMonthly: parseFloat(e.target.value) || 0 })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
                 />
               </div>
 
@@ -777,12 +777,12 @@ export default function SuperAdminSaaS({
                   type="number"
                   value={editingPlan.priceYearly}
                   onChange={e => setEditingPlan({ ...editingPlan, priceYearly: parseFloat(e.target.value) || 0 })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
                 />
               </div>
 
               {/* Quotas */}
-              <div className="sm:col-span-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="sm:col-span-2 pt-2 border-t border-emerald-100 dark:border-emerald-800/30">
                 <p className="font-bold text-zinc-900 dark:text-white mb-2">Quotas Inclus (-1 = Illimité) :</p>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
@@ -791,7 +791,7 @@ export default function SuperAdminSaaS({
                       type="number"
                       value={editingPlan.maxCompanies}
                       onChange={e => setEditingPlan({ ...editingPlan, maxCompanies: parseInt(e.target.value, 10) })}
-                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium text-xs"
+                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium text-xs"
                     />
                   </div>
                   <div>
@@ -800,7 +800,7 @@ export default function SuperAdminSaaS({
                       type="number"
                       value={editingPlan.maxFacturesPerMonth}
                       onChange={e => setEditingPlan({ ...editingPlan, maxFacturesPerMonth: parseInt(e.target.value, 10) })}
-                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium text-xs"
+                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium text-xs"
                     />
                   </div>
                   <div>
@@ -809,7 +809,7 @@ export default function SuperAdminSaaS({
                       type="number"
                       value={editingPlan.maxUsers}
                       onChange={e => setEditingPlan({ ...editingPlan, maxUsers: parseInt(e.target.value, 10) })}
-                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-medium text-xs"
+                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium text-xs"
                     />
                   </div>
                 </div>
@@ -847,11 +847,11 @@ export default function SuperAdminSaaS({
               </div>
 
               {/* Features list */}
-              <div className="sm:col-span-2 space-y-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="sm:col-span-2 space-y-2 pt-2 border-t border-emerald-100 dark:border-emerald-800/30">
                 <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Points forts affichés :</label>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto">
                   {editingPlan.features.map((feat, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-white text-black">
+                    <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-transparent text-zinc-900 dark:text-white">
                       <span>{feat}</span>
                       <button
                         type="button"
@@ -869,7 +869,7 @@ export default function SuperAdminSaaS({
                     placeholder="Ajouter une ligne (ex: Support 7j/7...)"
                     value={newFeatureText}
                     onChange={e => setNewFeatureText(e.target.value)}
-                    className="flex-1 p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black"
+                    className="flex-1 p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white"
                   />
                   <button
                     type="button"
@@ -882,7 +882,7 @@ export default function SuperAdminSaaS({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-4 border-t border-emerald-100 dark:border-emerald-800/30">
               <button
                 type="button"
                 onClick={() => setEditingPlan(null)}
@@ -905,9 +905,9 @@ export default function SuperAdminSaaS({
       {/* COMPANY SUBSCRIPTION MODAL */}
       {selectedCompanySub && (
         <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
-          <div className="w-full max-w-md bg-white text-black rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-6 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 space-y-4">
+          <div className="w-full max-w-md bg-white dark:bg-zinc-950 text-black dark:text-white rounded-[2rem] border border-zinc-200/80 dark:border-zinc-800/80 p-6 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-zinc-900 dark:text-white">
+              <h3 className="text-base font-extrabold text-[#686A6C] dark:text-[#686A6C]">
                 Gérer Forfait : {selectedCompanySub.user.name}
               </h3>
               <button
@@ -934,7 +934,7 @@ export default function SuperAdminSaaS({
                       }
                     });
                   }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-bold"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
                 >
                   {settings.plans.map(p => (
                     <option key={p.id} value={p.id}>
@@ -957,7 +957,7 @@ export default function SuperAdminSaaS({
                       }
                     });
                   }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-bold"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
                 >
                   <option value="ACTIVE">ACTIF (Payé)</option>
                   <option value="PENDING">EN ATTENTE (Paiement Manuel)</option>
@@ -980,7 +980,7 @@ export default function SuperAdminSaaS({
                       }
                     });
                   }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-bold"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
                 >
                   <option value="MONTHLY">Facturation Mensuelle</option>
                   <option value="YEARLY">Facturation Annuelle</option>
@@ -1001,12 +1001,12 @@ export default function SuperAdminSaaS({
                       }
                     });
                   }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white text-black font-bold"
+                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-emerald-100 dark:border-emerald-800/30">
               <button
                 type="button"
                 onClick={() => setSelectedCompanySub(null)}

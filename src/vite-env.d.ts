@@ -9,3 +9,7 @@ declare module 'algeria-locations' {
   export const dairas: any[];
   export const communes: any[];
 }
+
+declare module 'virtual:pwa-register' {
+  export function registerSW(options?: any): (reloadPage?: boolean) => Promise<void>;
+}

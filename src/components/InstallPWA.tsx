@@ -89,7 +89,7 @@ export default function InstallPWA() {
       <Dialog 
         open={showPrompt} 
         onClose={onDismiss}
-        PaperProps={{
+        {...({ PaperProps: {
           sx: {
             borderRadius: 3,
             p: 1,
@@ -100,7 +100,7 @@ export default function InstallPWA() {
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
             maxWidth: '400px'
           }
-        }}
+        } } as any)}
       >
         <DialogTitle sx={{ fontWeight: 'black', pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <Box sx={{ p: 1, bgcolor: 'rgba(16, 185, 129, 0.1)', color: '#10b981', borderRadius: 2, display: 'flex' }}>

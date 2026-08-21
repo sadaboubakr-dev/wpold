@@ -1237,7 +1237,7 @@ export default function App() {
     }}>
       {/* Drawer Header with Clean Glass Finish */}
       <Box sx={{ 
-        p: { xs: 2, md: 2.5 }, 
+        p: 1.5, 
         display: 'flex', 
         alignItems: 'center', 
         justifyContent: 'space-between', 
@@ -1543,16 +1543,50 @@ export default function App() {
 
       {/* Drawer Footer with Glass Badge */}
       <Box sx={{ 
-        p: 2.5, 
+        p: 1.5, 
         borderTop: 1, 
         borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(226, 232, 240, 0.8)',
         background: theme === 'dark' ? 'rgba(255, 255, 255, 0.015)' : 'rgba(255, 255, 255, 0.4)'
       }}>
+        {/* Profile Section */}
+        <Box 
+          title={user?.email || ''}
+          sx={{ 
+          display: { xs: 'flex', md: 'none' }, 
+          alignItems: 'center', 
+          gap: 1.5, 
+          mb: 1.5 
+        }}>
+          <Box sx={{
+            width: 36,
+            height: 36,
+            borderRadius: '50%',
+            background: 'linear-gradient(135deg, #00964b 0%, #10b981 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'white',
+            fontWeight: 'bold',
+            fontSize: '14px',
+            boxShadow: '0 2px 10px rgba(0, 150, 75, 0.3)',
+            flexShrink: 0
+          }}>
+            {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+          </Box>
+          <Box sx={{ overflow: 'hidden' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', lineHeight: 1.2 }}>
+              {lang === 'fr' ? 'Bonjour,' : 'مرحباً،'}
+            </Typography>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {user?.name || 'Utilisateur'}
+            </Typography>
+          </Box>
+        </Box>
+
         <Box sx={{ 
           display: 'flex', 
           alignItems: 'center', 
-          gap: 1.25, 
-          mb: 1.5,
+          justifyContent: 'space-between',
           p: 1.25,
           borderRadius: 2.5,
           bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.7)',
@@ -1561,28 +1595,46 @@ export default function App() {
           backdropFilter: 'blur(8px)',
           boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
         }}>
-          <Box 
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+            <Box 
+              sx={{ 
+                width: 8, 
+                height: 8, 
+                borderRadius: '50%', 
+                bgcolor: syncStatus === 'synced' ? '#10b981' : syncStatus === 'syncing' ? '#3b82f6' : '#ef4444',
+                boxShadow: syncStatus === 'synced' ? '0 0 8px #10b981' : syncStatus === 'syncing' ? '0 0 8px #3b82f6' : '0 0 8px #ef4444',
+                animation: syncStatus === 'syncing' ? 'pulse 1.5s infinite' : 'none',
+                '@keyframes pulse': {
+                  '0%': { opacity: 0.4 },
+                  '50%': { opacity: 1 },
+                  '100%': { opacity: 0.4 },
+                }
+              }} 
+            />
+            <Typography variant="caption" sx={{ fontWeight: 700, color: syncStatus === 'error' ? 'error.main' : 'text.secondary', fontSize: '11px' }}>
+              {syncStatus === 'synced' 
+                ? `${t('app.synced')} (${lastSyncedAt})` 
+                : syncStatus === 'syncing' 
+                  ? t('app.syncing') 
+                  : t('app.sync_error')}
+            </Typography>
+          </Box>
+          <IconButton 
+            onClick={() => syncDB(false)} 
+            size="small" 
             sx={{ 
-              width: 8, 
-              height: 8, 
-              borderRadius: '50%', 
-              bgcolor: syncStatus === 'synced' ? '#10b981' : syncStatus === 'syncing' ? '#3b82f6' : '#ef4444',
-              boxShadow: syncStatus === 'synced' ? '0 0 8px #10b981' : syncStatus === 'syncing' ? '0 0 8px #3b82f6' : '0 0 8px #ef4444',
-              animation: syncStatus === 'syncing' ? 'pulse 1.5s infinite' : 'none',
-              '@keyframes pulse': {
-                '0%': { opacity: 0.4 },
-                '50%': { opacity: 1 },
-                '100%': { opacity: 0.4 },
-              }
-            }} 
-          />
-          <Typography variant="caption" sx={{ fontWeight: 700, color: syncStatus === 'error' ? 'error.main' : 'text.secondary', fontSize: '11px' }}>
-            {syncStatus === 'synced' 
-              ? `${t('app.synced')} (${lastSyncedAt})` 
-              : syncStatus === 'syncing' 
-                ? t('app.syncing') 
-                : t('app.sync_error')}
-          </Typography>
+              color: syncStatus === 'synced' ? 'success.main' : 'text.secondary',
+              animation: syncStatus === 'syncing' ? 'spin 1.5s linear infinite' : 'none',
+              '@keyframes spin': {
+                '0%': { transform: 'rotate(0deg)' },
+                '100%': { transform: 'rotate(360deg)' }
+              },
+              '&:hover': { bgcolor: 'action.hover' }
+            }}
+            title="Synchroniser"
+          >
+            <SyncIcon fontSize="small" />
+          </IconButton>
         </Box>
       </Box>
     </Box>
@@ -1781,119 +1833,122 @@ export default function App() {
                   </IconButton>
                 )}
                 
-                {/* Clean Enterprise Card */}
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5,
-                    px: 2,
-                    py: 0.85,
-                    bgcolor: 'background.paper',
-                    borderRadius: 1.5,
-                    border: 1,
-                    borderColor: 'divider'
-                  }}
-                >
-                  <AlgerianFlagIcon />
-                  <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '13px' }}>
-                    {db.enterprise.nom}
-                  </Typography>
-                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 14 }} />
-                  <Box sx={{
-                    px: 1,
-                    py: 0.2,
-                    bgcolor: theme === 'dark' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(0, 122, 61, 0.08)',
-                    color: theme === 'dark' ? '#34d399' : 'primary.main',
-                    fontWeight: 700,
-                    borderRadius: 1,
-                    fontSize: '11px',
-                    border: '1px solid',
-                    borderColor: theme === 'dark' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(0, 122, 61, 0.2)'
-                  }}>
-                    {db.enterprise.regime}
+                {/* Enterprise & Exercice Group */}
+                <Box sx={{
+                  display: 'flex',
+                  alignItems: 'stretch',
+                  bgcolor: 'background.paper',
+                  borderRadius: 1.5,
+                  border: 1,
+                  borderColor: 'divider',
+                  overflow: 'hidden'
+                }}>
+                  {/* Clean Enterprise Info */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 0.85 }}>
+                    <AlgerianFlagIcon />
+                    <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '13px' }}>
+                      {db.enterprise.nom}
+                    </Typography>
+                    <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 14 }} />
+                    <Box sx={{
+                      px: 1,
+                      py: 0.2,
+                      bgcolor: theme === 'dark' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(0, 122, 61, 0.08)',
+                      color: theme === 'dark' ? '#34d399' : 'primary.main',
+                      fontWeight: 700,
+                      borderRadius: 1,
+                      fontSize: '11px',
+                      border: '1px solid',
+                      borderColor: theme === 'dark' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(0, 122, 61, 0.2)'
+                    }}>
+                      {db.enterprise.regime}
+                    </Box>
                   </Box>
-                  <Box sx={{ borderLeft: 1, borderColor: 'divider', height: 14 }} />
-                  <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 600, color: 'text.secondary', fontSize: '12px' }}>
-                    {lang === 'fr' ? 'Exercice' : 'سنة'} {db.enterprise.exercice}
-                  </Typography>
+                  
+                  {/* Switcher Dropdown Trigger Button */}
+                  <MuiButton
+                    size="small"
+                    onClick={handleOpenCompanyMenu}
+                    endIcon={<ArrowDropDownIcon />}
+                    startIcon={<BuildingIcon />}
+                    sx={{
+                      borderRadius: 0,
+                      border: 0,
+                      borderLeft: 1,
+                      borderColor: 'divider',
+                      px: 1.5,
+                      fontWeight: 600,
+                      fontSize: '12px',
+                      textTransform: 'none',
+                      color: 'text.primary',
+                      minWidth: 0,
+                      '&:hover': {
+                        bgcolor: 'action.hover'
+                      }
+                    }}
+                  >
+                    {t('app.switchFolder')}
+                  </MuiButton>
+
+                  {/* Exercice Year Dropdown Trigger Button */}
+                  <MuiButton
+                    size="small"
+                    onClick={handleOpenExerciceMenu}
+                    endIcon={<ArrowDropDownIcon />}
+                    startIcon={<HistoryIcon />}
+                    sx={{
+                      borderRadius: 0,
+                      border: 0,
+                      borderLeft: 1,
+                      borderColor: 'divider',
+                      px: 1.5,
+                      fontWeight: 600,
+                      fontSize: '12px',
+                      textTransform: 'none',
+                      color: 'text.primary',
+                      minWidth: 0,
+                      '&:hover': {
+                        bgcolor: 'action.hover'
+                      }
+                    }}
+                  >
+                    {lang === 'fr' ? 'Exercice' : 'سنة'} : {db.enterprise.exercice}
+                  </MuiButton>
                 </Box>
-
-                {/* Switcher Dropdown Trigger Button */}
-                <MuiButton
-                  variant="outlined"
-                  size="small"
-                  onClick={handleOpenCompanyMenu}
-                  endIcon={<ArrowDropDownIcon />}
-                  startIcon={<BuildingIcon />}
-                  sx={{
-                    borderRadius: 1.5,
-                    px: 1.5,
-                    py: 0.65,
-                    fontWeight: 600,
-                    fontSize: '12px',
-                    textTransform: 'none',
-                    bgcolor: 'background.paper',
-                    borderColor: 'divider',
-                    color: 'text.primary',
-                    '&:hover': {
-                      borderColor: 'primary.main',
-                      bgcolor: 'action.hover'
-                    }
-                  }}
-                >
-                  {t('app.switchFolder')}
-                </MuiButton>
-
-                {/* Exercice Year Dropdown Trigger Button */}
-                <MuiButton
-                  variant="outlined"
-                  size="small"
-                  onClick={handleOpenExerciceMenu}
-                  endIcon={<ArrowDropDownIcon />}
-                  startIcon={<HistoryIcon />}
-                  sx={{
-                    borderRadius: 1.5,
-                    px: 1.5,
-                    py: 0.65,
-                    fontWeight: 600,
-                    fontSize: '12px',
-                    textTransform: 'none',
-                    bgcolor: 'background.paper',
-                    borderColor: 'divider',
-                    color: 'text.primary',
-                    '&:hover': {
-                      borderColor: 'primary.main',
-                      bgcolor: 'action.hover'
-                    }
-                  }}
-                >
-                  {lang === 'fr' ? 'Exercice' : 'سنة'} : {db.enterprise.exercice}
-                </MuiButton>
               </Box>
 
-              {/* Sync Button */}
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <IconButton 
-                  onClick={() => syncDB(false)} 
-                  size="small" 
-                  sx={{ 
-                    border: 1, 
-                    borderColor: 'divider', 
-                    borderRadius: 1.5, 
-                    bgcolor: 'background.paper',
-                    color: syncStatus === 'synced' ? 'success.main' : 'text.secondary',
-                    animation: syncStatus === 'syncing' ? 'spin 1.5s linear infinite' : 'none',
-                    '@keyframes spin': {
-                      '0%': { transform: 'rotate(0deg)' },
-                      '100%': { transform: 'rotate(360deg)' }
-                    },
-                    '&:hover': { bgcolor: 'action.hover' }
-                  }}
-                  title="Synchroniser"
-                >
-                  <SyncIcon fontSize="small" />
-                </IconButton>
+              {/* User Profile & Sync Button */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box 
+                  title={user?.email || ''}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pl: 2, borderLeft: 1, borderColor: 'divider' }}>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center' }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', lineHeight: 1.1, fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      {lang === 'fr' ? 'Bonjour,' : 'مرحباً،'}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.2 }}>
+                      {user?.name || 'Utilisateur'}
+                    </Typography>
+                  </Box>
+                  <Box sx={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #00964b 0%, #007A3D 100%)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'white',
+                    fontWeight: 900,
+                    fontSize: '15px',
+                    boxShadow: '0 2px 10px rgba(0, 122, 61, 0.25)',
+                    border: '2px solid',
+                    borderColor: 'background.paper',
+                    outline: '2px solid rgba(0, 122, 61, 0.1)',
+                  }}>
+                    {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                  </Box>
+                </Box>
               </Box>
             </Box>
           ) : (

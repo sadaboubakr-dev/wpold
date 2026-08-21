@@ -47,7 +47,7 @@ const defaultTranslations: Translations = {
   'app.error': { fr: 'Erreur', ar: 'خطأ' },
   'app.retry': { fr: 'Réessayer', ar: 'إعادة المحاولة' },
   'app.activeFolder': { fr: 'Dossier Actif :', ar: 'الملف النشط :' },
-  'app.switchFolder': { fr: 'Basculer de dossier', ar: 'تبديل الملف' },
+  'app.switchFolder': { fr: 'Basculer le dossier', ar: 'تبديل الملف' },
   'app.selectFolder': { fr: 'Sélectionner un dossier', ar: 'حدد ملف' },
   'app.manageFolders': { fr: 'Gérer les sociétés / dossiers', ar: 'إدارة الشركات / الملفات' },
   'app.synced': { fr: 'Synchronisé', ar: 'متزامن' },

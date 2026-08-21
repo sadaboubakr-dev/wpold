@@ -383,19 +383,6 @@ export function Login() {
                     : 'Se connecter'
                 )}
               </button>
-
-              {!isSignUp && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('admin@accounting.local');
-                    setPassword('admin123');
-                  }}
-                  className="w-full py-2 px-3 rounded-xl text-xs font-semibold text-zinc-400 hover:text-emerald-400 bg-white/5 hover:bg-emerald-500/10 border border-white/10 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>{lang === 'ar' ? 'ملء تلقائي لحساب المشرف التجريبي' : 'Remplir compte démo admin'}</span>
-                </button>
-              )}
             </div>
           </form>
 
