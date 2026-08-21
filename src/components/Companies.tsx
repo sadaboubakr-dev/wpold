@@ -527,8 +527,7 @@ export default function Companies({
           [key: string]: {
             nom: string;
             nif: string;
-            regime: 'REEL' | 'IFU';
-            years: { id: string; exercice: string }[];
+            regime: 'REEL' | 'IFU'; ownerId?: string; years: { id: string; exercice: string }[];
           }
         } = {};
 
@@ -550,8 +549,7 @@ export default function Companies({
             groupedCompanies[key] = {
               nom: company.nom,
               nif: company.nif,
-              regime: company.regime,
-              years: []
+              regime: company.regime, ownerId: company.ownerId, years: []
             };
           }
           groupedCompanies[key].years.push({
@@ -694,6 +692,11 @@ export default function Companies({
                           <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm line-clamp-1">{group.nom}</h3>
                           <p className="text-[10px] text-zinc-500 font-mono tracking-tight mt-0.5">
                             Régime : {group.regime === 'REEL' ? 'Réel' : 'IFU'}
+                            {group.ownerId && (
+                              <span className="ml-2 pl-2 border-l border-zinc-700/50">
+                                Créé par : {usersList?.find(u => u.id === group.ownerId)?.name || usersList?.find(u => u.id === group.ownerId)?.email || 'Inconnu'}
+                              </span>
+                            )}
                           </p>
                         </div>
                       </div>

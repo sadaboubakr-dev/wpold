@@ -149,7 +149,7 @@ export default function Tiers({ factures, comptes }: TiersProps) {
           </div>
           <div>
             <div className="text-[10px] text-zinc-500 font-black uppercase tracking-widest">Clients actifs</div>
-            <div className="text-2xl font-black text-white leading-none mt-1.5">{totalClients}</div>
+            <div className="text-2xl font-black text-primary leading-none mt-1.5">{totalClients}</div>
           </div>
         </div>
 
@@ -159,7 +159,7 @@ export default function Tiers({ factures, comptes }: TiersProps) {
           </div>
           <div>
             <div className="text-[10px] text-zinc-500 font-black uppercase tracking-widest">Fournisseurs</div>
-            <div className="text-2xl font-black text-white leading-none mt-1.5">{totalSuppliers}</div>
+            <div className="text-2xl font-black text-indigo-400 leading-none mt-1.5">{totalSuppliers}</div>
           </div>
         </div>
 

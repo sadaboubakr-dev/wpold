@@ -208,18 +208,18 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
             <TrendingUp className="w-7 h-7 text-primary" />
             Bilan & TCR (Système SCF)
           </h1>
-          <p className="text-sm text-zinc-400 font-medium">
+          <p className="text-sm text-black font-medium">
             Consultez les états financiers réglementaires algériens générés en temps réel d'après le journal des écritures.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => handleExport('csv')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button onClick={() => handleExport('csv')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-black text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
-          <button onClick={() => handleExport('xls')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button onClick={() => handleExport('xls')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-black text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> XLS
           </button>
-          <button onClick={() => handleExport('pdf')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button onClick={() => handleExport('pdf')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-black text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> PDF
           </button>
         </div>
@@ -232,7 +232,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           className={`px-5 py-3 text-xs font-black uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'TCR'
               ? 'border-primary text-primary'
-              : 'border-transparent text-zinc-450 hover:text-zinc-200'
+              : 'border-transparent text-zinc-450 hover:text-black'
           }`}
         >
           <BarChart3 className="w-4 h-4" />
@@ -243,7 +243,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           className={`px-5 py-3 text-xs font-black uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'BILAN'
               ? 'border-primary text-primary'
-              : 'border-transparent text-zinc-450 hover:text-zinc-200'
+              : 'border-transparent text-zinc-450 hover:text-black'
           }`}
         >
           <Calculator className="w-4 h-4" />
@@ -256,12 +256,12 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           {/* TCR Summary Banner */}
           <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 p-5 rounded-2xl grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60">
-              <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Chiffre d'affaires (HT)</span>
-              <div className="text-xl font-black font-mono text-white mt-1.5">{v70?.toLocaleString()} DA</div>
+              <span className="text-[10px] font-black uppercase text-black tracking-wider">Chiffre d'affaires (HT)</span>
+              <div className="text-xl font-black font-mono text-black mt-1.5">{v70?.toLocaleString()} DA</div>
             </div>
             <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60">
-              <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Résultat Opérationnel</span>
-              <div className="text-xl font-black font-mono text-white mt-1.5">{resultatOperationnel?.toLocaleString()} DA</div>
+              <span className="text-[10px] font-black uppercase text-black tracking-wider">Résultat Opérationnel</span>
+              <div className="text-xl font-black font-mono text-black mt-1.5">{resultatOperationnel?.toLocaleString()} DA</div>
             </div>
             <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10">
               <span className="text-[10px] font-black uppercase text-primary tracking-wider">Bénéfice / Perte Net(te)</span>
@@ -274,7 +274,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           {/* TCR Table */}
           <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden">
             <table className="w-full text-start text-xs text-zinc-350">
-              <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-800/60 tracking-wider">
+              <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-black border-b border-zinc-800/60 tracking-wider">
                 <tr>
                   <th className="px-6 py-4">Rubrique SCF</th>
                   <th className="px-6 py-4">Libellé des Postes du TCR</th>
@@ -285,51 +285,51 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
               </thead>
               <tbody className="divide-y divide-zinc-800/30">
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">70</td>
-                  <td className="px-6 py-3 font-medium text-white">Ventes et produits assimilés (Chiffre d'affaires)</td>
+                  <td className="px-6 py-3 font-mono text-black">70</td>
+                  <td className="px-6 py-3 font-medium text-black">Ventes et produits assimilés (Chiffre d'affaires)</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{v70?.toLocaleString()}</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{v70?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{v70?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{v70?.toLocaleString()}</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">74</td>
-                  <td className="px-6 py-3 font-medium text-white">Subventions d'exploitation reçues</td>
+                  <td className="px-6 py-3 font-mono text-black">74</td>
+                  <td className="px-6 py-3 font-medium text-black">Subventions d'exploitation reçues</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{v74?.toLocaleString()}</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{v74?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{v74?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{v74?.toLocaleString()}</td>
                 </tr>
 
-                <tr className="bg-zinc-950/40 font-bold text-white">
+                <tr className="bg-zinc-950/40 font-bold text-black">
                   <td className="px-6 py-3.5 font-mono">I</td>
-                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-zinc-400">PRODUCTION DE L'EXERCICE</td>
+                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-black">PRODUCTION DE L'EXERCICE</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
-                  <td className="px-6 py-3.5 text-end font-mono text-white">{totalProduction?.toLocaleString()}</td>
-                  <td className="px-6 py-3.5 text-end font-mono text-white">{totalProduction?.toLocaleString()}</td>
+                  <td className="px-6 py-3.5 text-end font-mono text-black">{totalProduction?.toLocaleString()}</td>
+                  <td className="px-6 py-3.5 text-end font-mono text-black">{totalProduction?.toLocaleString()}</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">60</td>
-                  <td className="px-6 py-3 font-medium text-white">Achats consommés (Marchandises, Matières...)</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{c60?.toLocaleString()}</td>
+                  <td className="px-6 py-3 font-mono text-black">60</td>
+                  <td className="px-6 py-3 font-medium text-black">Achats consommés (Marchandises, Matières...)</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{c60?.toLocaleString()}</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
                   <td className="px-6 py-3 text-end font-mono">({c60?.toLocaleString()})</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">61 / 62</td>
-                  <td className="px-6 py-3 font-medium text-white">Services extérieurs & Autres services extérieurs</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{c61_62?.toLocaleString()}</td>
+                  <td className="px-6 py-3 font-mono text-black">61 / 62</td>
+                  <td className="px-6 py-3 font-medium text-black">Services extérieurs & Autres services extérieurs</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{c61_62?.toLocaleString()}</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
                   <td className="px-6 py-3 text-end font-mono">({c61_62?.toLocaleString()})</td>
                 </tr>
 
-                <tr className="bg-zinc-950/40 font-bold text-white">
+                <tr className="bg-zinc-950/40 font-bold text-black">
                   <td className="px-6 py-3.5 font-mono">II</td>
-                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-zinc-400">CONSOMMATION DE L'EXERCICE</td>
-                  <td className="px-6 py-3.5 text-end font-mono text-white">{totalConsommation?.toLocaleString()}</td>
+                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-black">CONSOMMATION DE L'EXERCICE</td>
+                  <td className="px-6 py-3.5 text-end font-mono text-black">{totalConsommation?.toLocaleString()}</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
-                  <td className="px-6 py-3.5 text-end font-mono text-white">({totalConsommation?.toLocaleString()})</td>
+                  <td className="px-6 py-3.5 text-end font-mono text-black">({totalConsommation?.toLocaleString()})</td>
                 </tr>
 
                 <tr className="bg-primary/10 font-bold text-primary">
@@ -341,80 +341,80 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">63</td>
-                  <td className="px-6 py-3 font-medium text-white">Charges de personnel (Salaires & Cotisations)</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{c63?.toLocaleString()}</td>
+                  <td className="px-6 py-3 font-mono text-black">63</td>
+                  <td className="px-6 py-3 font-medium text-black">Charges de personnel (Salaires & Cotisations)</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{c63?.toLocaleString()}</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
                   <td className="px-6 py-3 text-end font-mono">({c63?.toLocaleString()})</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">64</td>
-                  <td className="px-6 py-3 font-medium text-white">Impôts, taxes et versements assimilés (TAP...)</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{c64?.toLocaleString()}</td>
+                  <td className="px-6 py-3 font-mono text-black">64</td>
+                  <td className="px-6 py-3 font-medium text-black">Impôts, taxes et versements assimilés (TAP...)</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{c64?.toLocaleString()}</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
                   <td className="px-6 py-3 text-end font-mono">({c64?.toLocaleString()})</td>
                 </tr>
 
-                <tr className="bg-zinc-950/40 font-bold text-white">
+                <tr className="bg-zinc-950/40 font-bold text-black">
                   <td className="px-6 py-3.5 font-mono">III-B</td>
-                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-zinc-400">EXCÉDENT BRUT D'EXPLOITATION (EBE)</td>
+                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-black">EXCÉDENT BRUT D'EXPLOITATION (EBE)</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
-                  <td className="px-6 py-3.5 text-end font-mono text-white">{ebe?.toLocaleString()}</td>
+                  <td className="px-6 py-3.5 text-end font-mono text-black">{ebe?.toLocaleString()}</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">75</td>
-                  <td className="px-6 py-3 font-medium text-white">Autres produits opérationnels</td>
+                  <td className="px-6 py-3 font-mono text-black">75</td>
+                  <td className="px-6 py-3 font-medium text-black">Autres produits opérationnels</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{v75?.toLocaleString()}</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{v75?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{v75?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{v75?.toLocaleString()}</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">65</td>
-                  <td className="px-6 py-3 font-medium text-white">Autres charges opérationnelles</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{c65?.toLocaleString()}</td>
+                  <td className="px-6 py-3 font-mono text-black">65</td>
+                  <td className="px-6 py-3 font-medium text-black">Autres charges opérationnelles</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{c65?.toLocaleString()}</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
                   <td className="px-6 py-3 text-end font-mono">({c65?.toLocaleString()})</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">68</td>
-                  <td className="px-6 py-3 font-medium text-white">Dotations aux amortissements et provisions (DAP)</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{c68?.toLocaleString()}</td>
+                  <td className="px-6 py-3 font-mono text-black">68</td>
+                  <td className="px-6 py-3 font-medium text-black">Dotations aux amortissements et provisions (DAP)</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{c68?.toLocaleString()}</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
                   <td className="px-6 py-3 text-end font-mono">({c68?.toLocaleString()})</td>
                 </tr>
 
-                <tr className="bg-zinc-950/40 font-bold text-white">
+                <tr className="bg-zinc-950/40 font-bold text-black">
                   <td className="px-6 py-3.5 font-mono">III-C</td>
-                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-zinc-400">RÉSULTAT OPÉRATIONNEL (EBIT)</td>
+                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-black">RÉSULTAT OPÉRATIONNEL (EBIT)</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
-                  <td className="px-6 py-3.5 text-end font-mono text-white">{resultatOperationnel?.toLocaleString()}</td>
+                  <td className="px-6 py-3.5 text-end font-mono text-black">{resultatOperationnel?.toLocaleString()}</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">76 / 66</td>
-                  <td className="px-6 py-3 font-medium text-white">Produits financiers (76) / charges financières (66)</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{c66?.toLocaleString()}</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-200">{v76?.toLocaleString()}</td>
-                  <td className="px-6 py-3 text-end font-mono text-zinc-100 font-bold">{(resultatFinancier)?.toLocaleString()}</td>
+                  <td className="px-6 py-3 font-mono text-black">76 / 66</td>
+                  <td className="px-6 py-3 font-medium text-black">Produits financiers (76) / charges financières (66)</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{c66?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black">{v76?.toLocaleString()}</td>
+                  <td className="px-6 py-3 text-end font-mono text-black font-bold">{(resultatFinancier)?.toLocaleString()}</td>
                 </tr>
 
-                <tr className="bg-zinc-950/40 font-bold text-white">
+                <tr className="bg-zinc-950/40 font-bold text-black">
                   <td className="px-6 py-3.5 font-mono">IV</td>
-                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-zinc-400">RÉSULTAT ORDINAIRE AVANT IMPÔT</td>
+                  <td className="px-6 py-3.5 uppercase text-[10px] tracking-wider text-black">RÉSULTAT ORDINAIRE AVANT IMPÔT</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
                   <td className="px-6 py-3.5 text-end font-mono">-</td>
-                  <td className="px-6 py-3.5 text-end font-mono text-white">{resultatAvantImpots?.toLocaleString()}</td>
+                  <td className="px-6 py-3.5 text-end font-mono text-black">{resultatAvantImpots?.toLocaleString()}</td>
                 </tr>
 
                 <tr className="hover:bg-zinc-850/10">
-                  <td className="px-6 py-3 font-mono text-zinc-400">444</td>
-                  <td className="px-6 py-3 font-medium text-white">Impôt exigible sur les résultats (IBS / IRG estimé)</td>
+                  <td className="px-6 py-3 font-mono text-black">444</td>
+                  <td className="px-6 py-3 font-medium text-black">Impôt exigible sur les résultats (IBS / IRG estimé)</td>
                   <td className="px-6 py-3 text-end font-mono text-danger">{ibsActual?.toLocaleString()}</td>
                   <td className="px-6 py-3 text-end font-mono">-</td>
                   <td className="px-6 py-3 text-end font-mono text-danger">({ibsActual?.toLocaleString()})</td>
@@ -446,8 +446,8 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
                 </div>
               )}
               <div>
-                <h4 className="font-extrabold text-white text-sm">Équilibre du Bilan Actif / Passif</h4>
-                <p className="text-xs text-zinc-400 font-medium mt-0.5">
+                <h4 className="font-extrabold text-black text-sm">Équilibre du Bilan Actif / Passif</h4>
+                <p className="text-xs text-black font-medium mt-0.5">
                   Le total de l'Actif doit toujours correspondre exactement au total du Passif + Capitaux Propres.
                 </p>
               </div>
@@ -475,7 +475,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
               </div>
               
               <table className="w-full text-start text-xs text-zinc-350 flex-1">
-                <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-800/60 tracking-wider">
+                <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-black border-b border-zinc-800/60 tracking-wider">
                   <tr>
                     <th className="px-4 py-3">Réf SCF</th>
                     <th className="px-4 py-3">Actifs du Bilan (Brut)</th>
@@ -484,42 +484,42 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
                 </thead>
                 <tbody className="divide-y divide-zinc-800/30 font-mono">
                   {/* Non courant */}
-                  <tr className="bg-zinc-950/20 font-sans font-black text-white">
+                  <tr className="bg-zinc-950/20 font-sans font-black text-black">
                     <td className="px-4 py-2.5">A1</td>
                     <td className="px-4 py-2.5">ACTIFS NON COURANTS (Immobilisations)</td>
                     <td className="px-4 py-2.5 text-end font-mono">{totalImmo?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">204</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Immobilisations incorporelles (Logiciels...)</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{immoIncorp?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">204</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Immobilisations incorporelles (Logiciels...)</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{immoIncorp?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">213/218</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Immobilisations corporelles (Bâtiments, Matériels)</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{immoCorp?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">213/218</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Immobilisations corporelles (Bâtiments, Matériels)</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{immoCorp?.toLocaleString()}</td>
                   </tr>
 
                   {/* Courant */}
-                  <tr className="bg-zinc-950/20 font-sans font-black text-white">
+                  <tr className="bg-zinc-950/20 font-sans font-black text-black">
                     <td className="px-4 py-2.5">A2</td>
                     <td className="px-4 py-2.5">ACTIFS COURANTS</td>
                     <td className="px-4 py-2.5 text-end font-mono">{(stocks + clients + totalDispo)?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">30/31/35</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Stocks de marchandises et matières</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{stocks?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">30/31/35</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Stocks de marchandises et matières</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{stocks?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">411</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Créances clients et comptes rattachés</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{clients?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">411</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Créances clients et comptes rattachés</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{clients?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">512/53</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Trésorerie active (Banque, CCP et Caisse)</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{totalDispo?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">512/53</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Trésorerie active (Banque, CCP et Caisse)</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{totalDispo?.toLocaleString()}</td>
                   </tr>
 
                   <tr className="bg-primary text-white font-sans font-black text-[10px] uppercase tracking-wider">
@@ -538,7 +538,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
               </div>
               
               <table className="w-full text-start text-xs text-zinc-350 flex-1">
-                <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-zinc-400 border-b border-zinc-800/60 tracking-wider">
+                <thead className="bg-zinc-950/40 text-[10px] font-black uppercase text-black border-b border-zinc-800/60 tracking-wider">
                   <tr>
                     <th className="px-4 py-3">Réf SCF</th>
                     <th className="px-4 py-3">Capitaux Propres & Passifs</th>
@@ -547,59 +547,59 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
                 </thead>
                 <tbody className="divide-y divide-zinc-800/30 font-mono">
                   {/* Equity */}
-                  <tr className="bg-zinc-950/20 font-sans font-black text-white">
+                  <tr className="bg-zinc-950/20 font-sans font-black text-black">
                     <td className="px-4 py-2.5">P1</td>
                     <td className="px-4 py-2.5">CAPITAUX PROPRES</td>
                     <td className="px-4 py-2.5 text-end font-mono">{totalCapitauxPropres?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">101</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Capital social (ou individuel)</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{capital?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">101</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Capital social (ou individuel)</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{capital?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">106</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Réserves cumulées</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{reserves?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">106</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Réserves cumulées</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{reserves?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] bg-success/10 text-success hover:bg-success/15 font-sans font-bold">
-                    <td className="px-4 py-2 ps-6 font-bold text-zinc-500 font-mono">120/129</td>
+                    <td className="px-4 py-2 ps-6 font-bold text-black font-mono">120/129</td>
                     <td className="px-4 py-2 font-sans font-bold">Résultat de l'exercice (Bénéfice/Perte)</td>
                     <td className="px-4 py-2 text-end font-mono font-bold">{equityResult?.toLocaleString()}</td>
                   </tr>
 
                   {/* Liabilities Non Courant */}
-                  <tr className="bg-zinc-950/20 font-sans font-black text-white">
+                  <tr className="bg-zinc-950/20 font-sans font-black text-black">
                     <td className="px-4 py-2.5">P2</td>
                     <td className="px-4 py-2.5">PASSIFS NON COURANTS (Emprunts)</td>
                     <td className="px-4 py-2.5 text-end font-mono">{emprunts?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">164</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Emprunts à long terme</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{emprunts?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">164</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Emprunts à long terme</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{emprunts?.toLocaleString()}</td>
                   </tr>
 
                   {/* Liabilities Courant */}
-                  <tr className="bg-zinc-950/20 font-sans font-black text-white">
+                  <tr className="bg-zinc-950/20 font-sans font-black text-black">
                     <td className="px-4 py-2.5">P3</td>
                     <td className="px-4 py-2.5">PASSIFS COURANTS (Dettes court terme)</td>
                     <td className="px-4 py-2.5 text-end font-mono">{(fournisseurs + personnelSalaires + etatTaxes)?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">401/404</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Fournisseurs d'exploitation et d'immobilisations</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{fournisseurs?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">401/404</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Fournisseurs d'exploitation et d'immobilisations</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{fournisseurs?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">421</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">Dettes envers le personnel (Salaires)</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{personnelSalaires?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">421</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">Dettes envers le personnel (Salaires)</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{personnelSalaires?.toLocaleString()}</td>
                   </tr>
                   <tr className="text-[11px] hover:bg-zinc-800/10">
-                    <td className="px-4 py-2 ps-6 text-zinc-500">44X</td>
-                    <td className="px-4 py-2 font-sans font-medium text-zinc-300">État, taxes et impôts créditeurs (TVA, IBS...)</td>
-                    <td className="px-4 py-2 text-end text-zinc-100 font-bold">{etatTaxes?.toLocaleString()}</td>
+                    <td className="px-4 py-2 ps-6 text-black">44X</td>
+                    <td className="px-4 py-2 font-sans font-medium text-black">État, taxes et impôts créditeurs (TVA, IBS...)</td>
+                    <td className="px-4 py-2 text-end text-black font-bold">{etatTaxes?.toLocaleString()}</td>
                   </tr>
 
                   <tr className="bg-primary text-white font-sans font-black text-[10px] uppercase tracking-wider">

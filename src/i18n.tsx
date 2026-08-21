@@ -94,7 +94,12 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   });
 
   const t = (key: string, defaultFr?: string) => {
-    return defaultTranslations[key]?.[lang] || defaultFr || key;
+    const translation = defaultTranslations[key];
+    if (translation) {
+      if (translation[lang]) return translation[lang];
+      if (translation['fr']) return translation['fr']; // Fallback to French if current lang is empty
+    }
+    return defaultFr || key; // Final fallback
   };
 
   useEffect(() => {

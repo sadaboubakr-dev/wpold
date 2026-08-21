@@ -276,7 +276,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
 
       {/* Welcome Banner - Custom Green Gradient matching Navigation */}
       <div 
-        className="relative rounded-2xl overflow-hidden p-6 sm:p-8 backdrop-blur-xl border transition-all duration-300 text-white dark:text-zinc-300"
+        className="relative rounded-2xl overflow-hidden p-4 sm:p-5 md:p-6 backdrop-blur-xl border transition-all duration-300 text-white dark:text-zinc-300"
         style={{
           background: 'linear-gradient(135deg, rgba(0, 122, 61, 0.92) 0%, rgba(0, 150, 75, 0.88) 100%)',
           borderColor: 'rgba(0, 122, 61, 0.4)',
@@ -289,7 +289,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="absolute -top-24 -right-24 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-emerald-300/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
+        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 lg:gap-6">
           {/* Left: Enterprise title & summary */}
           <div className="space-y-4 max-w-xl">
             <div className="flex flex-wrap items-center gap-3">
@@ -319,83 +319,44 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
             </div>
           </div>
           
-          {/* Right: Glass Metric Badges Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full xl:w-auto shrink-0">
-            {/* Metric 1: NIF */}
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
-              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
-                <Fingerprint className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">NIF</span>
-                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
-                  {enterprise.nif || '—'}
+          {/* Right: Consolidated Legal Info Tab */}
+          <div className="w-full xl:w-auto shrink-0 flex">
+            <div className="bg-white/10 backdrop-blur-md border border-white/20 shadow-sm rounded-xl p-4 flex flex-col gap-3 flex-1">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-100 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5" /> Informations Légales
                 </span>
-              </div>
-            </div>
-            
-            {/* Metric 2: RC */}
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
-              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
-                <Building2 className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">RC</span>
-                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
-                  {enterprise.rc || '—'}
-                </span>
-              </div>
-            </div>
-            
-            {/* Metric 3: NIS */}
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
-              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
-                <Hash className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">NIS</span>
-                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
-                  {enterprise.nis || '—'}
-                </span>
-              </div>
-            </div>
-            
-            {/* Metric 4: AI */}
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
-              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
-                <Receipt className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">AI</span>
-                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
-                  {enterprise.ai || '—'}
-                </span>
-              </div>
-            </div>
-            
-            {/* Metric 5: Exercice */}
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
-              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">Exercice</span>
-                <span className="text-xs font-mono font-bold text-emerald-50 dark:text-emerald-50 block truncate">
-                  {enterprise.exercice}
-                </span>
-              </div>
-            </div>
-            
-            {/* Metric 6: Regime */}
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-sm min-w-[140px] hover:bg-white/20 transition-colors">
-              <div className="p-2 bg-emerald-500/30 backdrop-blur-md rounded-lg text-emerald-50 shadow-sm border border-emerald-400/30 shrink-0">
-                <Award className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[9px] text-emerald-100 dark:text-emerald-100/80 font-black uppercase tracking-widest">{t('dashboard.regime')}</span>
-                <span className="text-xs font-bold text-emerald-50 dark:text-emerald-50 block truncate">
+                <span className="text-[9px] font-black uppercase tracking-widest text-emerald-50 bg-white/10 px-2 py-1 rounded-md border border-white/10 flex items-center gap-1.5">
+                  <Award className="w-3 h-3" />
                   {enterprise.regime === 'REEL' ? 'Régime du Réel' : `IFU (${enterprise.ifuRate}%)`}
                 </span>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-x-8 sm:gap-x-12 gap-y-3">
+                <div className="flex flex-col">
+                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Fingerprint className="w-3 h-3" /> NIF
+                  </span>
+                  <span className="text-xs font-mono font-bold text-white truncate">{enterprise.nif || '—'}</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Hash className="w-3 h-3" /> NIS
+                  </span>
+                  <span className="text-xs font-mono font-bold text-white truncate">{enterprise.nis || '—'}</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Building2 className="w-3 h-3" /> RC
+                  </span>
+                  <span className="text-xs font-mono font-bold text-white truncate">{enterprise.rc || '—'}</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Receipt className="w-3 h-3" /> Art. Impo (AI)
+                  </span>
+                  <span className="text-xs font-mono font-bold text-white truncate">{enterprise.ai || '—'}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -440,8 +401,8 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="ambient-card p-6 rounded-2xl flex justify-between items-start reflection-shine">
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">{t('dashboard.resultHT')}</span>
-            <div className={`text-2xl font-black font-mono tracking-tight text-[#686A6C] dark:text-[#686A6C]`}>
-              {rawResult?.toLocaleString()} <span className="text-xs font-semibold text-[#686A6C]/70 dark:text-[#686A6C]/70">DA</span>
+            <div className={`text-2xl font-black font-mono tracking-tight text-primary-600 dark:text-primary-400`}>
+              {rawResult?.toLocaleString()} <span className="text-xs font-semibold text-primary-600/70 dark:text-primary-400/70">DA</span>
             </div>
             <span className="text-[10px] text-zinc-400 font-medium">
               {t('dashboard.salesMinusPurchases')}
@@ -456,8 +417,8 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="ambient-card p-6 rounded-2xl flex justify-between items-start reflection-shine">
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">{t('dashboard.treasury')}</span>
-            <div className="text-2xl font-black font-mono text-emerald-700 dark:text-emerald-500 tracking-tight">
-              {totalTreasury?.toLocaleString()} <span className="text-xs font-semibold text-emerald-700/70 dark:text-emerald-500/70">DA</span>
+            <div className="text-2xl font-black font-mono text-success tracking-tight">
+              {totalTreasury?.toLocaleString()} <span className="text-xs font-semibold text-success/70">DA</span>
             </div>
             <span className="text-[10px] text-zinc-400 font-medium">
               {t('dashboard.banksAndCash')}

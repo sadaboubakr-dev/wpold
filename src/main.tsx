@@ -2,6 +2,9 @@ import { StrictMode, Component, ErrorInfo, ReactNode, lazy, Suspense } from 'rea
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { I18nProvider } from './i18n.tsx';
+import { registerSW } from 'virtual:pwa-register';
+
+registerSW({ immediate: true });
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Login } from './pages/auth/Login';
 
