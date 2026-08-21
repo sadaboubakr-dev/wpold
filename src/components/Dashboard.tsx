@@ -487,7 +487,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
                 return (
                   <div key={j} className="bg-zinc-950/40 p-4 rounded-xl border border-zinc-800/60 space-y-1.5 hover:border-zinc-700/90 transition-all hover:scale-[1.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                     <div className="text-[10px] uppercase font-black text-zinc-400 tracking-widest">{j}</div>
-                    <div className="text-2xl font-black font-mono text-white leading-none drop-shadow-sm">{count}</div>
+                    <div className="text-2xl font-black font-mono text-emerald-400 leading-none drop-shadow-sm">{count}</div>
                     <div className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider">écritures</div>
                   </div>
                 );

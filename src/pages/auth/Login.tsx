@@ -12,6 +12,8 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [allowSignUp, setAllowSignUp] = useState(true);
+  const [appLogo, setAppLogo] = useState<string | undefined>(undefined);
+  const [logoScaleLogin, setLogoScaleLogin] = useState<number>(100);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -43,10 +45,18 @@ export function Login() {
         return null;
       })
       .then(data => {
-        if (data && typeof data.allowSignUp === 'boolean') {
-          setAllowSignUp(data.allowSignUp);
-          if (!data.allowSignUp) {
-            setIsSignUp(false);
+        if (data) {
+          if (typeof data.allowSignUp === 'boolean') {
+            setAllowSignUp(data.allowSignUp);
+            if (!data.allowSignUp) {
+              setIsSignUp(false);
+            }
+          }
+          if (data.logo) {
+            setAppLogo(data.logo);
+          }
+          if (data.logoScaleLogin) {
+            setLogoScaleLogin(data.logoScaleLogin);
           }
         }
       })
@@ -239,8 +249,8 @@ export function Login() {
         >
           <div className="relative group">
             <div className="absolute -inset-2 bg-gradient-to-r from-[#00964b] via-[#007A3D] to-emerald-500 rounded-3xl blur-lg opacity-40 group-hover:opacity-65 transition duration-500" />
-            <div className="relative w-18 h-18 bg-gradient-to-br from-[#00964b] via-[#007A3D] to-[#014d26] border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-[#007A3D]/35">
-              <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain drop-shadow-md rounded-lg" />
+            <div className="relative w-24 h-24 bg-white border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-[#007A3D]/35">
+              <img src={appLogo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-md rounded-lg" style={{ width: `${(logoScaleLogin / 100) * 4}rem`, height: `${(logoScaleLogin / 100) * 4}rem` }} />
             </div>
           </div>
         </motion.div>

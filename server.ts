@@ -322,18 +322,39 @@ function createDefaultState(): MultiCompanyDB {
 
 // --- SUPABASE POSTGRESQL CONNECTION & OPERATIONS ---
 const rawDbHost = process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co';
-const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
 
-const SUPABASE_CONFIG = {
-  host: cleanDbHost,
-  port: process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : 6543,
-  database: process.env.SUPABASE_DB_NAME || 'postgres',
-  user: process.env.SUPABASE_DB_USER || 'postgres',
-  password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
-  ssl: { rejectUnauthorized: false },
-  connectionTimeoutMillis: 5000,
-  idleTimeoutMillis: 30000
-};
+let SUPABASE_CONFIG: any = {};
+
+const connectionString = 
+  process.env.POSTGRES_URL_NON_POOLING || 
+  process.env.POSTGRES_URL || 
+  process.env.DATABASE_URL || 
+  (rawDbHost.startsWith('postgres://') || rawDbHost.startsWith('postgresql://') ? rawDbHost : null);
+
+if (connectionString) {
+  SUPABASE_CONFIG = {
+    connectionString,
+    ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 30000,
+    max: process.env.VERCEL ? 1 : 10, // Avoid connection exhaustion on Serverless
+    allowExitOnIdle: true
+  };
+} else {
+  const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+  SUPABASE_CONFIG = {
+    host: cleanDbHost,
+    port: process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : 6543,
+    database: process.env.SUPABASE_DB_NAME || 'postgres',
+    user: process.env.SUPABASE_DB_USER || 'postgres',
+    password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
+    ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 30000,
+    max: process.env.VERCEL ? 1 : 10, // Avoid connection exhaustion on Serverless
+    allowExitOnIdle: true
+  };
+}
 
 let pgPoolInstance: any = null;
 function getPgPool() {
@@ -1507,13 +1528,15 @@ app.get('/healthz', (req: any, res) => {
   res.status(200).send('OK');
 });
 
-// GET /api/auth/signup-status - Check if public signups are permitted
+// GET /api/auth/signup-status - Check if public signups are permitted and return basic app info
 app.get('/api/auth/signup-status', (req: any, res) => {
   try {
     const fullDb = readFullDB();
     const activeComp = fullDb.companies[fullDb.activeCompanyId] || Object.values(fullDb.companies)[0];
     const allowSignUp = activeComp?.enterprise?.allowSignUp !== false;
-    res.json({ allowSignUp });
+    const logo = activeComp?.enterprise?.logo;
+    const logoScaleLogin = activeComp?.enterprise?.logoScaleLogin || 100;
+    res.json({ allowSignUp, logo, logoScaleLogin });
   } catch (err: any) {
     res.json({ allowSignUp: true });
   }

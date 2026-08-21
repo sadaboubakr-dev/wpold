@@ -67,6 +67,9 @@ export interface EnterpriseInfo {
   exercice: string;
   regime: 'REEL' | 'IFU'; // Réel is G50, IFU is G12
   ifuRate: number; // e.g. 5 for sales, 12 for services
+  logo?: string; // Base64 logo
+  logoScaleLogin?: number; // Size scale for the logo on login page (percentage)
+  logoScaleSidebar?: number; // Size scale for the logo on sidebar (percentage)
   allowSignUp?: boolean;
   googleAuthEnabled?: boolean;
   googleAuthAutoCreate?: boolean;

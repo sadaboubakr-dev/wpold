@@ -907,7 +907,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
         </div>
         <div className="w-40 shrink-0 border-l border-zinc-850 px-1 py-1 flex items-center print:py-0 print:border-[#164e8c]">
           {isComputed ? (
-            <span className="w-full text-end font-mono text-xs font-black pr-2 text-zinc-400 print:text-black print:text-[8px]">
+            <span className="w-full text-end font-mono text-xs font-black pr-2 text-zinc-200 print:text-black print:text-[8px]">
               {parseFloat(baseKey)?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           ) : (
@@ -923,7 +923,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
         <div className="w-14 shrink-0 border-l border-zinc-850 text-center flex items-center justify-center font-bold text-zinc-400 print:text-black print:border-[#164e8c]">
           {rateStr}
         </div>
-        <div className="w-36 shrink-0 border-l border-zinc-850 px-2 py-0.5 flex items-center justify-end font-mono text-[11px] font-black text-black print: print:border-[#164e8c] print:text-[8px]">
+        <div className="w-36 shrink-0 border-l border-zinc-850 px-2 py-0.5 flex items-center justify-end font-mono text-[11px] font-black text-zinc-200 print:text-black print:border-[#164e8c] print:text-[8px]">
           {amt?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </div>
       </div>
@@ -1009,7 +1009,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-36 text-center shrink-0 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">Montants à payer (DA)</div>
               </div>
 
-              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-primary print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
+              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-zinc-200 print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
                 Prestations de services réalisées par des entreprises étrangères
               </div>
               {renderOfficialRow('E1M10', 'Sommes payées en rémunération des prestations de Services réalisées par des entreprises étrangères (Catégorie IRG)', 'E1M10_base', '24%', E1M10_amt)}
@@ -1025,7 +1025,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-36 shrink-0 text-end font-mono pr-2 text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub1?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
 
-              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-primary print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
+              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-zinc-200 print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
                 Revenus des Capitaux Mobiliers
               </div>
               {renderOfficialRow('E2M10', 'Revenus distribués aux personnes physiques résidentes - Soumis à une retenue libératoire', 'E2M10_base', '10%', E2M10_amt)}
@@ -1047,7 +1047,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-36 shrink-0 text-end font-mono pr-2 text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub2?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
 
-              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-primary print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
+              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-zinc-200 print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
                 Revenus Locatifs
               </div>
               {renderOfficialRow('E1L10', 'Revenus de location à titre civil de biens immobiliers collectifs à usage d’habitation', 'E1L10_base', '7%', E1L10_amt)}
@@ -1147,7 +1147,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                     {customOfficialValues.E3L10_base?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{p2_sub5?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{p2_sub5?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1173,7 +1173,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-36 text-center shrink-0 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">Montant dû (DA)</div>
               </div>
 
-              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-primary print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
+              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-zinc-200 print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
                 A) IBS au taux de (Calculs selon secteur)
               </div>
               {renderOfficialRow('E1B10', 'Activités de production de biens (Industrie / Agriculture)', 'E1B10_base', '19%', E1B10_amt)}
@@ -1192,7 +1192,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 </div>
               </div>
 
-              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-primary print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
+              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-zinc-200 print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
                 IBS Retenus à la source
               </div>
               {renderOfficialRow('E1B100', 'Revenus des créances, dépôts et cautionnements', 'E1B100_base', '10%', E1B100_amt)}
@@ -1209,7 +1209,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   {(customOfficialValues.E1B10_base + customOfficialValues.E1B20_base + customOfficialValues.E1B30_base + customOfficialValues.E1B100_base + customOfficialValues.E1B110_base + customOfficialValues.E1B120_base + customOfficialValues.E1B130_base + customOfficialValues.E1B140_base + customOfficialValues.E1B150_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{(E1B86_amt + p3_sub6)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{(E1B86_amt + p3_sub6)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
           </div>
@@ -1244,7 +1244,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   {(customOfficialValues.E3_TLS_hydro_base + customOfficialValues.E3_TLS_mini_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{p4_sub7?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{p4_sub7?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
           </div>
@@ -1285,7 +1285,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                     {(customOfficialValues.E2_E01_base + customOfficialValues.E2_E05_base + customOfficialValues.E2_E08_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{p5_sub8?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{p5_sub8?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1311,7 +1311,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   <div className="flex-1 px-3 uppercase tracking-wider font-extrabold text-zinc-400 print:text-black text-left flex items-center">Sous Total 9 (Droit de Timbre)</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">{(computedTimbre * 100)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{computedTimbre?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{computedTimbre?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1351,7 +1351,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   {(totalSalesHT + customOfficialValues.E2_E13_base + customOfficialValues.E2_E14_base + customOfficialValues.E2_E21_base + customOfficialValues.E2_E23_base + customOfficialValues.E2_E31_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{p6_sub10?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{p6_sub10?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
             <p className="text-[10px] text-zinc-500 italic mt-1 leading-normal text-left">
@@ -1379,7 +1379,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-36 text-center shrink-0 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">TVA collectée (DA)</div>
               </div>
 
-              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-primary print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
+              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-zinc-200 print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
                 1) Opérations assujetties au taux réduit de 9%
               </div>
               {renderOfficialRow('E3B1', 'Biens, produits et denrées visés par l’article 23 du CTCA (Auto-calculé 9%)', String(salesHT_9), '9%', p7_sub11_1, true)}
@@ -1396,7 +1396,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 </div>
               </div>
 
-              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-primary print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
+              <div className="bg-zinc-900/20 py-1 px-3 border-b border-zinc-800 font-extrabold text-xs text-zinc-200 print:text-black print:border-[#164e8c] print:bg-zinc-50 uppercase text-left">
                 2) Opérations assujetties au taux normal de 19%
               </div>
               {renderOfficialRow('E3B8', 'Productions, prestations, commerce de gros et de détail (Auto-calculé 19%)', String(salesHT_19), '19%', p7_sub11_2, true)}
@@ -1408,7 +1408,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   {totalSalesHT?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{tvaCollectee?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{tvaCollectee?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
           </div>
@@ -1446,7 +1446,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   <div className="flex-1 px-3 uppercase tracking-wider font-extrabold text-zinc-400 print:text-black text-left flex items-center">Total des Déductions à Opérer (B)</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">-</div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-primary print:text-black print:text-[7.5px] flex items-center justify-end">{totalTvaDeductible?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-850 print:border-[#164e8c] text-zinc-200 print:text-black print:text-[7.5px] flex items-center justify-end">{totalTvaDeductible?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1475,7 +1475,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   <div className="flex-1 px-3 uppercase tracking-wider font-extrabold text-zinc-400 print:text-black text-left">TOTAL TVA NETTE À PAYER</div>
                   <div className="w-40 shrink-0 text-end font-mono pr-2">-</div>
                   <div className="w-14 shrink-0 text-center">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono pr-2 text-primary print:text-black print:text-[7.5px]">{tvaDue?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono pr-2 text-zinc-200 print:text-black print:text-[7.5px]">{tvaDue?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1505,7 +1505,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">1</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">IRG / Retenue à la Source (Prestations)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_1?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1514,7 +1514,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">2</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">Revenus Capitaux Mobiliers</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_2?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1523,7 +1523,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">3</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">Revenus Locatifs</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_3?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1532,7 +1532,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">4</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">IRG / Traitements et Salaires</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_4?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1541,7 +1541,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">5</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">IRG / Professionnel</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_5?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1550,7 +1550,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">6</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">IBS / Bénéfices Sociétés</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201001 / M1 à M3</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_6?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1559,7 +1559,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">7</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">Taxe Locale de Solidarité (TLS)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_7?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1568,7 +1568,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">8</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">Droits et Taxes Indirects</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_8?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1577,7 +1577,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">9</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">Droit de Timbre sur Etat</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201002</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_9?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1586,7 +1586,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <div className="w-14 shrink-0 font-bold text-center text-zinc-400 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">10</div>
                 <div className="flex-1 px-3 font-semibold text-zinc-350 print:text-zinc-900 print:text-[7.5px] flex items-center">Nature des Autres Taxes (TAP & Formations)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-zinc-500 border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">C / 201002</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-zinc-200 print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-primary print:text-black print:text-[7.5px] border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-end">
                   {recap_10?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1660,7 +1660,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
   return (
     <div className="space-y-6 print:space-y-0.5">
       {/* Informative banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 print:hidden">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 print:hidden">
         <div className="space-y-1">
           <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
             <FileText className="w-7 h-7 text-primary" />
@@ -1748,7 +1748,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
       </div>
 
       {/* Sub tabs for Form vs Guide */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/60 pb-3.5 print:hidden">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-zinc-800/60 pb-3.5 print:hidden">
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => {
@@ -2068,7 +2068,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 print:text-black">République Algérienne Démocratique et Populaire</span>
                 <h2 className="text-xs font-black uppercase mt-1 tracking-widest print:text-zinc-900 print:text-[7.5px] text-[#686A6C] dark:text-[#686A6C]">Direction Générale des Impôts</h2>
                 <div className="text-[10px] font-mono text-zinc-400 print:text-zinc-800 print:text-[7.5px]">
-                  CDI / CPI DE rattachement | N° d'identification Fiscale (NIF) : <span className="font-extrabold text-black print: print:text-[7.5px]">{enterprise.nif || 'Non configuré'}</span>
+                  CDI / CPI DE rattachement | N° d'identification Fiscale (NIF) : <span className="font-extrabold text-zinc-200 print:text-black print: print:text-[7.5px]">{enterprise.nif || 'Non configuré'}</span>
                 </div>
                 <div className="pt-3">
                   <span className="inline-block bg-primary text-white font-mono font-black px-4 py-1.5 text-xs rounded-xl uppercase tracking-wider print:bg-[#007A3D] print:text-white print:border print:border-[#164e8c]">
@@ -2110,7 +2110,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                         <td className="px-4 py-2 print:py-0.5 print:px-2.5 print:py-0.5 print:px-2 font-sans font-bold text-zinc-300 print:text-zinc-800 print:text-[7.5px]">Chiffre d'affaires global du mois</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2.5 print:py-0.5 print:px-2 text-end font-bold text-zinc-200 print:text-zinc-900 print:text-[7.5px]">{totalSalesHT?.toLocaleString()}</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2.5 print:py-0.5 print:px-2 text-end text-zinc-400 print:text-zinc-800 print:text-[7.5px]">{tapRate}%</td>
-                        <td className="px-4 py-2 print:py-0.5 print:px-2.5 print:py-0.5 print:px-2 text-end font-extrabold text-black print: print:text-[7.5px]">{tapTax?.toLocaleString()}</td>
+                        <td className="px-4 py-2 print:py-0.5 print:px-2.5 print:py-0.5 print:px-2 text-end font-extrabold text-zinc-200 print:text-black print: print:text-[7.5px]">{tapTax?.toLocaleString()}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -2141,19 +2141,19 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                         <td className="px-4 py-2 print:py-0.5 print:px-2 ps-6 font-sans font-medium text-zinc-400 print:text-zinc-800 print:text-[7.5px]">Ventes soumises au taux normal</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">{salesHT_19?.toLocaleString()}</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end text-zinc-500 print:text-black">19%</td>
-                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-100 print:text-zinc-900 print:text-[7.5px]">{(salesHT_19 * 0.19)?.toLocaleString()}</td>
+                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-200 print:text-zinc-900 print:text-[7.5px]">{(salesHT_19 * 0.19)?.toLocaleString()}</td>
                       </tr>
                       <tr className="hover:bg-zinc-850/10">
                         <td className="px-4 py-2 print:py-0.5 print:px-2 ps-6 font-sans font-medium text-zinc-400 print:text-zinc-800 print:text-[7.5px]">Ventes soumises au taux réduit</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">{salesHT_9?.toLocaleString()}</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end text-zinc-500 print:text-black">9%</td>
-                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-100 print:text-zinc-900 print:text-[7.5px]">{(salesHT_9 * 0.09)?.toLocaleString()}</td>
+                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-200 print:text-zinc-900 print:text-[7.5px]">{(salesHT_9 * 0.09)?.toLocaleString()}</td>
                       </tr>
                       <tr className="bg-zinc-950/30 font-sans font-bold text-black print:bg-zinc-100 print: print:text-[7.5px]">
                         <td className="px-4 py-2 print:py-0.5 print:px-2 ps-6">Total TVA Collectée (A)</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">-</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">-</td>
-                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-extrabold text-black print: print:text-[7.5px]">{tvaCollectee?.toLocaleString()}</td>
+                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-extrabold text-zinc-200 print:text-black print: print:text-[7.5px]">{tvaCollectee?.toLocaleString()}</td>
                       </tr>
 
                       {/* Déductible */}
@@ -2164,19 +2164,19 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                         <td className="px-4 py-2 print:py-0.5 print:px-2 ps-6 font-sans font-medium text-zinc-400 print:text-zinc-800 print:text-[7.5px]">TVA déductible sur achats (19% & 9%)</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">{(purchasesHT_19 + purchasesHT_9)?.toLocaleString()}</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end text-zinc-500 print:text-black">Mélangé</td>
-                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-100 print:text-zinc-900 print:text-[7.5px]">{tvaDeductible?.toLocaleString()}</td>
+                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-200 print:text-zinc-900 print:text-[7.5px]">{tvaDeductible?.toLocaleString()}</td>
                       </tr>
                       <tr className="hover:bg-zinc-850/10">
                         <td className="px-4 py-2 print:py-0.5 print:px-2 ps-6 font-sans font-medium text-zinc-400 print:text-zinc-800 print:text-[7.5px]">Crédit TVA antérieur reporté</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">-</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end text-zinc-500 print:text-black">Précédent</td>
-                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-100 print:text-zinc-900 print:text-[7.5px]">{previousTvaCredit?.toLocaleString()}</td>
+                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-bold text-zinc-200 print:text-zinc-900 print:text-[7.5px]">{previousTvaCredit?.toLocaleString()}</td>
                       </tr>
                       <tr className="bg-zinc-950/30 font-sans font-bold text-black print:bg-zinc-100 print: print:text-[7.5px]">
                         <td className="px-4 py-2 print:py-0.5 print:px-2 ps-6">Total TVA Déductible (B)</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">-</td>
                         <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">-</td>
-                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-extrabold text-black print: print:text-[7.5px]">{totalTvaDeductible?.toLocaleString()}</td>
+                        <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-extrabold text-zinc-200 print:text-black print: print:text-[7.5px]">{totalTvaDeductible?.toLocaleString()}</td>
                       </tr>
 
                       {/* Net Cleared */}
@@ -2205,7 +2205,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   </h3>
                   <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-800/80 flex justify-between items-center text-xs font-mono print:bg-zinc-50 print:border-[#164e8c] print:text-black print:text-[7.5px]">
                     <span className="font-sans font-bold text-zinc-400 print:text-zinc-800 print:text-[7.5px]">IRG s/Salaires (Retenue à la source)</span>
-                    <span className="font-extrabold text-black print: print:text-[7.5px]">{irgSalaires?.toLocaleString()} DA</span>
+                    <span className="font-extrabold text-zinc-200 print:text-black print: print:text-[7.5px]">{irgSalaires?.toLocaleString()} DA</span>
                   </div>
                 </div>
 
@@ -2226,7 +2226,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                       <span className="font-sans font-bold text-zinc-400 print:text-zinc-800 print:text-[7.5px]">IRG s/Salaires :</span>
                       <span className="text-zinc-200 font-bold print:text-zinc-900 print:text-[7.5px]">{irgSalaires?.toLocaleString()} DA</span>
                     </div>
-                    <div className="flex justify-between pt-2 border-t border-zinc-800/60 font-sans font-black text-black text-sm print:border-[#164e8c] print: print:text-[7.5px]">
+                    <div className="flex justify-between pt-2 border-t border-zinc-800/60 font-sans font-black text-black print:text-black text-sm print:border-[#164e8c] print: print:text-[7.5px]">
                       <span>TOTAL À PAYER :</span>
                       <span className="text-primary font-mono print:text-[#007A3D] print:font-bold">{totalG50Payment?.toLocaleString()} DA</span>
                     </div>

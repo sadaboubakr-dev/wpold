@@ -16,6 +16,7 @@ const BilanTCR = lazy(() => import('./components/BilanTCR'));
 const G50 = lazy(() => import('./components/G50'));
 const G12 = lazy(() => import('./components/G12'));
 const Settings = lazy(() => import('./components/Settings'));
+const ThemesSettings = lazy(() => import('./components/ThemesSettings'));
 const AuditLogView = lazy(() => import('./components/AuditLogView'));
 const Companies = lazy(() => import('./components/Companies'));
 const Users = lazy(() => import('./components/Users'));
@@ -98,7 +99,8 @@ import {
   Stars as StarsIcon,
   AdminPanelSettings as SuperAdminIcon,
   ExpandLess,
-  ExpandMore
+  ExpandMore,
+  Palette as PaletteIcon
 } from '@mui/icons-material';
 
 const drawerWidth = 280;
@@ -1209,6 +1211,8 @@ export default function App() {
         );
       case 'SETTINGS':
         return <Settings enterprise={db.enterprise} onUpdateEnterprise={handleUpdateEnterprise} onResetDB={handleResetDB} />;
+      case 'THEMES':
+        return <ThemesSettings enterprise={db.enterprise} onUpdateEnterprise={handleUpdateEnterprise} />;
       case 'AUDIT':
         return <AuditLogView />;
       case 'USERS':
@@ -1281,18 +1285,18 @@ export default function App() {
               }} />
               <Box sx={{
                 position: 'relative',
-                width: 36,
-                height: 36,
-                background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #014d26 100%)',
-                color: '#ffffff',
-                borderRadius: 2.5,
+                width: 48,
+                height: 48,
+                background: '#ffffff',
+                color: '#007A3D',
+                borderRadius: 3,
                 border: '1px solid rgba(255, 255, 255, 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 boxShadow: '0 4px 14px rgba(0, 122, 61, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
               }}>
-                <img src="/logo.png" alt="Logo" className="w-6 h-6 object-contain drop-shadow-sm" />
+                <img src={db?.enterprise?.logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`, height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem` }} />
               </Box>
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em', color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
@@ -1510,6 +1514,33 @@ export default function App() {
                           pl: 4.5, 
                           py: 1, 
                           borderRadius: 2.5,
+                          background: activeTab === 'THEMES' 
+                            ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
+                            : 'transparent',
+                          color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.9)' : 'text.primary',
+                          border: 1,
+                          borderColor: activeTab === 'THEMES' ? 'rgba(0, 122, 61, 0.3)' : 'transparent',
+                          boxShadow: activeTab === 'THEMES' ? '0 4px 14px rgba(0, 122, 61, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
+                          '&:hover': {
+                            bgcolor: activeTab === 'THEMES' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
+                            color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
+                          }
+                        }}
+                        onClick={() => {
+                          setActiveTab('THEMES');
+                          if (isMobile) setIsMobileMenuOpen(false);
+                        }}
+                      >
+                        <ListItemIcon sx={{ minWidth: 32, color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.8)' : 'inherit' }}>
+                          <PaletteIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText primary={<Typography sx={{ fontSize: '0.8rem', fontWeight: activeTab === 'THEMES' ? 700 : 500, color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'inherit' }}>Thèmes</Typography>} />
+                      </ListItemButton>
+                      <ListItemButton 
+                        sx={{ 
+                          pl: 4.5, 
+                          py: 1, 
+                          borderRadius: 2.5,
                           background: activeTab === 'AUDIT' 
                             ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
                             : 'transparent',
@@ -1691,18 +1722,18 @@ export default function App() {
                   }} />
                   <Box sx={{
                     position: 'relative',
-                    width: 32,
-                    height: 32,
-                    background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #014d26 100%)',
-                    color: '#ffffff',
-                    borderRadius: 2,
+                    width: 40,
+                    height: 40,
+                    background: '#ffffff',
+                    color: '#007A3D',
+                    borderRadius: 2.5,
                     border: '1px solid rgba(255, 255, 255, 0.25)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     boxShadow: '0 4px 12px rgba(0, 122, 61, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
                   }}>
-                    <img src="/logo.png" alt="Logo" className="w-5 h-5 object-contain drop-shadow-sm" />
+                    <img src={db?.enterprise?.logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem`, height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem` }} />
                   </Box>
                 </Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
