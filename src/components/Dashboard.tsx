@@ -232,19 +232,19 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
     <div className="space-y-6">
       {/* G50 Deadline Notification - Automatically hidden when G50 is declared */}
       {showG50Alert && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-fade-in">
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-fade-in">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-500/20 rounded-lg text-amber-400 shrink-0">
+            <div className="p-2 bg-amber-100 dark:bg-amber-500/20 rounded-lg text-amber-600 dark:text-amber-400 shrink-0">
               <AlertCircle className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="text-amber-300 font-black text-xs">Déclaration G50 - Échéance Proche</h4>
-                <span className="text-[9px] bg-amber-500/20 border border-amber-500/30 text-amber-300 px-2 py-0.5 rounded-full font-black uppercase">
+                <h4 className="text-amber-900 dark:text-amber-300 font-black text-xs">Déclaration G50 - Échéance Proche</h4>
+                <span className="text-[9px] bg-amber-100 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-full font-black uppercase">
                   Période {targetPeriodToDeclare || activityMonths[0] || prevMonthStr}
                 </span>
               </div>
-              <p className="text-amber-200/90 text-[11px] mt-0.5">
+              <p className="text-amber-800 dark:text-amber-200/90 text-[11px] mt-0.5">
                 {daysUntilDeadline === 0 
                   ? "Aujourd'hui est le dernier jour pour déposer et payer votre déclaration G50 !" 
                   : daysUntilDeadline > 0
@@ -256,7 +256,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
           <div className="flex items-center gap-1.5 self-end sm:self-center">
             <button 
               onClick={() => onSetTab('G50')}
-              className="p-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 rounded-lg transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center hover:shadow-amber-500/20"
+              className="p-2 bg-amber-500 hover:bg-amber-400 text-white dark:text-zinc-950 rounded-lg transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center hover:shadow-amber-500/20"
               title="Déclarer le G50"
               aria-label="Déclarer le G50"
             >
@@ -264,7 +264,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
             </button>
             <button
               onClick={() => setIsAlertDismissed(true)}
-              className="p-2 text-amber-200/80 hover:text-white rounded-lg hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center justify-center"
+              className="p-2 text-amber-700 dark:text-amber-200/80 hover:text-amber-900 dark:hover:text-white rounded-lg hover:bg-amber-200 dark:hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center justify-center"
               title="Fermer la notification"
               aria-label="Fermer la notification"
             >

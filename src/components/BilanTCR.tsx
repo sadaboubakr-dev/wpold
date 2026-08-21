@@ -204,22 +204,22 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-black dark: tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark:text-white tracking-tight flex items-center gap-2">
             <TrendingUp className="w-7 h-7 text-primary" />
             Bilan & TCR (Système SCF)
           </h1>
-          <p className="text-sm text-black font-medium">
+          <p className="text-sm text-zinc-900 dark:text-zinc-300 font-medium">
             Consultez les états financiers réglementaires algériens générés en temps réel d'après le journal des écritures.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => handleExport('csv')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-black text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button onClick={() => handleExport('csv')} className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
-          <button onClick={() => handleExport('xls')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-black text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button onClick={() => handleExport('xls')} className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> XLS
           </button>
-          <button onClick={() => handleExport('pdf')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-black text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button onClick={() => handleExport('pdf')} className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> PDF
           </button>
         </div>
@@ -232,7 +232,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           className={`px-5 py-3 text-xs font-black uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'TCR'
               ? 'border-primary text-primary'
-              : 'border-transparent text-zinc-450 hover:text-black'
+              : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
           }`}
         >
           <BarChart3 className="w-4 h-4" />
@@ -243,7 +243,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           className={`px-5 py-3 text-xs font-black uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'BILAN'
               ? 'border-primary text-primary'
-              : 'border-transparent text-zinc-450 hover:text-black'
+              : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
           }`}
         >
           <Calculator className="w-4 h-4" />
@@ -256,12 +256,12 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
           {/* TCR Summary Banner */}
           <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 p-5 rounded-2xl grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60">
-              <span className="text-[10px] font-black uppercase text-black tracking-wider">Chiffre d'affaires (HT)</span>
-              <div className="text-xl font-black font-mono text-black mt-1.5">{v70?.toLocaleString()} DA</div>
+              <span className="text-[10px] font-black uppercase text-zinc-600 dark:text-zinc-400 tracking-wider">Chiffre d'affaires (HT)</span>
+              <div className="text-xl font-black font-mono text-zinc-900 dark:text-white mt-1.5">{v70?.toLocaleString()} DA</div>
             </div>
             <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60">
-              <span className="text-[10px] font-black uppercase text-black tracking-wider">Résultat Opérationnel</span>
-              <div className="text-xl font-black font-mono text-black mt-1.5">{resultatOperationnel?.toLocaleString()} DA</div>
+              <span className="text-[10px] font-black uppercase text-zinc-600 dark:text-zinc-400 tracking-wider">Résultat Opérationnel</span>
+              <div className="text-xl font-black font-mono text-zinc-900 dark:text-white mt-1.5">{resultatOperationnel?.toLocaleString()} DA</div>
             </div>
             <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10">
               <span className="text-[10px] font-black uppercase text-primary tracking-wider">Bénéfice / Perte Net(te)</span>
@@ -446,8 +446,8 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
                 </div>
               )}
               <div>
-                <h4 className="font-extrabold text-black text-sm">Équilibre du Bilan Actif / Passif</h4>
-                <p className="text-xs text-black font-medium mt-0.5">
+                <h4 className="font-extrabold text-zinc-900 dark:text-white text-sm">Équilibre du Bilan Actif / Passif</h4>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 font-medium mt-0.5">
                   Le total de l'Actif doit toujours correspondre exactement au total du Passif + Capitaux Propres.
                 </p>
               </div>
