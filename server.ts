@@ -104,7 +104,9 @@ const getAppRoot = () => {
 const APP_ROOT = getAppRoot();
 
 const app = express();
-const PORT = 3000;
+// Respect the host-provided port in local previews and production runners.
+// Hard-coding 3000 causes duplicate-server restarts to fail with EADDRINUSE.
+const PORT = Number.parseInt(process.env.PORT || '3000', 10) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-do-not-use-in-production';
 
 // Health check endpoints (respond immediately for Cloud Run probes)
