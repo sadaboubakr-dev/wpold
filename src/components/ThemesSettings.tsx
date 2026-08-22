@@ -11,6 +11,8 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
   const [logo, setLogo] = useState<string | undefined>(enterprise.logo);
   const [logoScaleLogin, setLogoScaleLogin] = useState<number>(enterprise.logoScaleLogin || 100);
   const [logoScaleSidebar, setLogoScaleSidebar] = useState<number>(enterprise.logoScaleSidebar || 100);
+  const [themeColor, setThemeColor] = useState<string>(enterprise.themeColor || 'GREEN');
+
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -47,7 +49,7 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
     setErrorMsg('');
 
     try {
-      const updatedInfo = { ...enterprise, logo, logoScaleLogin, logoScaleSidebar };
+      const updatedInfo = { ...enterprise, logo, logoScaleLogin, logoScaleSidebar, themeColor: themeColor as any };
       const success = await onUpdateEnterprise(updatedInfo);
       
       if (success) {
@@ -166,8 +168,8 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
               
               {/* Exact replica of the login logo container */}
               <div className="relative group">
-                <div className="absolute -inset-2 bg-gradient-to-r from-[#00964b] via-[#007A3D] to-emerald-500 rounded-3xl blur-lg opacity-40 transition duration-500" />
-                <div className="relative w-24 h-24 bg-white border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-[#007A3D]/35">
+                <div className="absolute -inset-2 bg-gradient-to-r from-primary-400 via-primary to-primary-500 rounded-3xl blur-lg opacity-40 transition duration-500" />
+                <div className="relative w-24 h-24 bg-white border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-primary/35">
                   <img src={logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-md rounded-lg" style={{ width: `${(logoScaleLogin / 100) * 4}rem`, height: `${(logoScaleLogin / 100) * 4}rem` }} />
                 </div>
               </div>
@@ -199,13 +201,13 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
                   width: '48px',
                   height: '48px',
                   background: '#ffffff',
-                  color: '#007A3D',
+                  color: 'var(--color-primary)',
                   borderRadius: '12px',
                   border: '1px solid rgba(255, 255, 255, 0.25)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 4px 14px rgba(0, 122, 61, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+                  boxShadow: '0 4px 14px color-mix(in srgb, var(--color-primary) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
                   flexShrink: 0
                 }}>
                   <img src={logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${(logoScaleSidebar / 100) * 2.5}rem`, height: `${(logoScaleSidebar / 100) * 2.5}rem` }} />
@@ -239,11 +241,40 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
         </div>
       )}
 
+      <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 overflow-hidden mb-6">
+        <div className="px-6 py-4 border-b border-zinc-800/60 bg-zinc-950/30">
+          <h3 className="font-bold text-sm text-zinc-100 flex items-center gap-2">
+            <Palette className="w-4 h-4 text-primary" />
+            Couleur Principale du Thème
+          </h3>
+          <p className="text-xs text-zinc-400 mt-1">
+            Personnalisez la couleur dominante de l'interface utilisateur.
+          </p>
+        </div>
+        <div className="p-6">
+          <div className="w-full max-w-sm">
+            <label className="block text-xs font-black text-zinc-400 mb-2 uppercase tracking-wider">Sélectionner une couleur</label>
+            <select
+              value={themeColor}
+              onChange={(e) => setThemeColor(e.target.value)}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all font-semibold"
+            >
+              <option value="GREEN">Vert (Défaut)</option>
+              <option value="BLUE">Bleu</option>
+              <option value="RED">Rouge</option>
+              <option value="ORANGE">Orange</option>
+              <option value="VIOLET">Violet</option>
+              <option value="NARDO">Gris Nardo</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div className="flex justify-end pt-4">
         <button
           onClick={handleSave}
           disabled={isSaving}
-          className="bg-primary hover:bg-primary-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition-all shadow-[0_0_15px_rgba(0,122,61,0.3)] hover:shadow-[0_0_25px_rgba(0,122,61,0.5)] active:scale-95 disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2"
+          className="bg-primary hover:bg-primary-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition-all shadow-[0_0_15px_color-mix(in srgb, var(--color-primary) 30%, transparent)] hover:shadow-[0_0_25px_color-mix(in srgb, var(--color-primary) 50%, transparent)] active:scale-95 disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2"
         >
           {isSaving ? (
             <>

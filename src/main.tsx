@@ -38,7 +38,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
       return (
         <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-white p-6 text-center">
           <div className="max-w-md w-full bg-zinc-900 border border-zinc-800 rounded-3xl p-8 shadow-2xl">
-            <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
+            <div className="w-14 h-14 bg-primary-500/10 border border-primary-500/20 text-primary-400 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
               SCF
             </div>
             <h2 className="text-xl font-bold mb-2 text-[#686A6C] dark:text-[#686A6C]">Comptabilité SCF Algérie</h2>
@@ -50,7 +50,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
                 localStorage.clear();
                 window.location.reload();
               }}
-              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition cursor-pointer text-sm shadow-lg shadow-emerald-900/30"
+              className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-500 text-white font-bold rounded-xl transition cursor-pointer text-sm shadow-lg shadow-primary-900/30"
             >
               Recharger l'application
             </button>
@@ -69,7 +69,7 @@ function RootComponent() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-zinc-300">
-        <div className="w-10 h-10 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
+        <div className="w-10 h-10 border-3 border-primary-500 border-t-transparent rounded-full animate-spin mb-4" />
         <span className="text-sm font-medium">Chargement de l'application...</span>
       </div>
     );
@@ -83,7 +83,7 @@ function RootComponent() {
     <Suspense
       fallback={
         <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-zinc-300">
-          <div className="w-10 h-10 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
+          <div className="w-10 h-10 border-3 border-primary-500 border-t-transparent rounded-full animate-spin mb-4" />
           <span className="text-sm font-medium">Chargement du tableau de bord...</span>
         </div>
       }

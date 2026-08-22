@@ -500,7 +500,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
 
                 {/* Body/Lines */}
                 <div className="p-4.5">
-                  <div className="font-bold text-white text-sm mb-3.5 ps-3.5 border-s-3 border-primary">
+                  <div className="font-bold text-[#808487] text-sm mb-3.5 ps-3.5 border-s-3 border-primary">
                     {ecr.libelle}
                   </div>
                   <div className="overflow-x-auto">

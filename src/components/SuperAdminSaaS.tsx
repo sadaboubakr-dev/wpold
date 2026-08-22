@@ -263,14 +263,14 @@ export default function SuperAdminSaaS({
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-white dark:bg-zinc-800/80 shadow-[0_8px_16px_-6px_rgba(16,185,129,0.2)] border border-emerald-100 dark:border-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+          <div className="p-2.5 rounded-2xl bg-white dark:bg-zinc-800/80 shadow-[0_8px_16px_-6px_color-mix(in_srgb,var(--color-primary)_20%,transparent)] border border-primary-100 dark:border-primary-900/30 text-primary-600 dark:text-primary-400">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-emerald-900 dark:text-emerald-500 tracking-tight">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-primary-900 dark:text-primary-500 tracking-tight">
               {lang === 'ar' ? 'لوحة تحكم المسؤول الأكبر (Super Admin)' : 'Super Admin : Gestion de la Plateforme SaaS'}
             </h1>
-            <p className="text-sm font-medium text-emerald-700/70 dark:text-emerald-400/70 mt-1">
+            <p className="text-sm font-medium text-primary-700/70 dark:text-primary-400/70 mt-1">
               {lang === 'ar'
                 ? 'تعديل خطط الأسعار، الحصص (Quotas)، المشتركين، وإعدادات المنصة بالكامل.'
                 : 'Pilotez votre modèle SaaS : modifiez les tarifs, quotas de factures & sociétés, gérez les abonnés et suivez les revenus.'}
@@ -281,7 +281,7 @@ export default function SuperAdminSaaS({
         <button
           onClick={() => handleSaveAllSettings(settings)}
           disabled={isSaving}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-sm disabled:opacity-50"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm transition-all shadow-sm disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
           <span>{isSaving ? 'Enregistrement...' : 'Enregistrer les Modifications'}</span>
@@ -294,7 +294,7 @@ export default function SuperAdminSaaS({
           className={`p-4 rounded-xl text-xs font-bold ${
             saveStatus.type === 'error'
               ? 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300'
-              : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+              : 'bg-primary-50 text-primary-800 dark:bg-primary-950 dark:text-primary-300'
           }`}
         >
           {saveStatus.message}
@@ -307,7 +307,7 @@ export default function SuperAdminSaaS({
           onClick={() => setTabIndex(0)}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
             tabIndex === 0
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-primary-600 text-white shadow-xs'
               : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
           }`}
         >
@@ -318,7 +318,7 @@ export default function SuperAdminSaaS({
           onClick={() => setTabIndex(1)}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
             tabIndex === 1
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-primary-600 text-white shadow-xs'
               : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
           }`}
         >
@@ -329,7 +329,7 @@ export default function SuperAdminSaaS({
           onClick={() => setTabIndex(2)}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
             tabIndex === 2
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-primary-600 text-white shadow-xs'
               : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
           }`}
         >
@@ -340,7 +340,7 @@ export default function SuperAdminSaaS({
           onClick={() => setTabIndex(3)}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
             tabIndex === 3
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-primary-600 text-white shadow-xs'
               : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
           }`}
         >
@@ -358,7 +358,7 @@ export default function SuperAdminSaaS({
             </h2>
             <button
               onClick={handleOpenCreatePlan}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold transition-all shadow-sm"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white hover:bg-primary-700 text-xs font-bold transition-all shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span>Nouveau Forfait</span>
@@ -383,7 +383,7 @@ export default function SuperAdminSaaS({
                     </div>
                     <div className="flex items-center gap-1">
                       {plan.isPopular && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300">
                           Recommandé
                         </span>
                       )}
@@ -402,7 +402,7 @@ export default function SuperAdminSaaS({
                   </p>
 
                   {/* Pricing Box */}
-                  <div className="p-3 rounded-2xl bg-emerald-50/50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-800/30 space-y-2.5 text-xs">
+                  <div className="p-3 rounded-2xl bg-primary-50/50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-800/30 space-y-2.5 text-xs">
                     <div className="flex justify-between">
                       <span className="text-zinc-500">Tarif Mensuel :</span>
                       <span className="font-extrabold text-[#686A6C] dark:text-[#686A6C]">
@@ -440,7 +440,7 @@ export default function SuperAdminSaaS({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-emerald-100 dark:border-emerald-800/30 flex items-center gap-2">
+                <div className="pt-3 border-t border-primary-100 dark:border-primary-800/30 flex items-center gap-2">
                   <button
                     onClick={() => handleOpenEditPlan(plan)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-bold text-[#686A6C] dark:text-[#686A6C] hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all"
@@ -481,7 +481,7 @@ export default function SuperAdminSaaS({
                 placeholder="Rechercher un utilisateur..."
                 value={clientSearch}
                 onChange={e => setClientSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white focus:outline-emerald-600"
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white focus:outline-primary-600"
               />
             </div>
           </div>
@@ -508,7 +508,7 @@ export default function SuperAdminSaaS({
                       <tr key={comp.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/20 transition-all">
                         <td className="px-4 py-3 font-extrabold text-[#686A6C] dark:text-[#686A6C]">
                           <div className="flex items-center gap-2">
-                            <Building2 className="w-4 h-4 text-emerald-600" />
+                            <Building2 className="w-4 h-4 text-primary-600" />
                             <span>{comp.name || comp.email}</span>
                           </div>
                         </td>
@@ -528,7 +528,7 @@ export default function SuperAdminSaaS({
                                 ? 'bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/30'
                                 : sub?.status === 'PENDING'
                                 ? 'bg-amber-100 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/30'
-                                : 'bg-emerald-100 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/30'
+                                : 'bg-primary-100 dark:bg-primary-900/20 text-primary-700 dark:text-primary-400 border-primary-200 dark:border-primary-800/30'
                             }`}
                           >
                             {sub?.status || 'ACTIVE'}
@@ -552,7 +552,7 @@ export default function SuperAdminSaaS({
                                   if (onUpdateUserSubscription) onUpdateUserSubscription(comp.id, updated);
                                 });
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 mr-2 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 rounded-lg font-bold transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 mr-2 bg-primary-100 hover:bg-primary-200 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 text-primary-900 dark:text-primary-100 rounded-lg font-bold transition-colors"
                             >
                               <Check className="w-3.5 h-3.5" />
                               <span>Activer</span>
@@ -560,7 +560,7 @@ export default function SuperAdminSaaS({
                           )}
                           <button
                             onClick={() => handleOpenEditCompanySub(comp)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 rounded-lg font-bold transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary-100 hover:bg-primary-200 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 text-primary-900 dark:text-primary-100 rounded-lg font-bold transition-colors"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                             <span>Gérer</span>
@@ -582,10 +582,10 @@ export default function SuperAdminSaaS({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
               <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
-                <DollarSign className="w-4 h-4 text-emerald-600" />
+                <DollarSign className="w-4 h-4 text-primary-600" />
                 <span>Revenu Récurrent Mensuel (MRR)</span>
               </div>
-              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
                 {estimatedMRR.toLocaleString('fr-FR')} {settings.currency}
               </p>
               <p className="text-[11px] text-zinc-400">Basé sur les abonnements actifs</p>
@@ -596,7 +596,7 @@ export default function SuperAdminSaaS({
                 <TrendingUp className="w-4 h-4 text-blue-600" />
                 <span>Revenu Annuel Estimé (ARR)</span>
               </div>
-              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
                 {estimatedARR.toLocaleString('fr-FR')} {settings.currency}
               </p>
               <p className="text-[11px] text-zinc-400">Projection annuelle (MRR × 12)</p>
@@ -607,7 +607,7 @@ export default function SuperAdminSaaS({
                 <Building2 className="w-4 h-4 text-purple-600" />
                 <span>Sociétés Clientes</span>
               </div>
-              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
                 {totalCompaniesCount}
               </p>
               <p className="text-[11px] text-zinc-400">Dossiers créés sur la plateforme</p>
@@ -618,7 +618,7 @@ export default function SuperAdminSaaS({
                 <Layers className="w-4 h-4 text-amber-600" />
                 <span>Plans Commerciaux</span>
               </div>
-              <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
                 {settings.plans.filter(p => p.isActive).length} / {settings.plans.length}
               </p>
               <p className="text-[11px] text-zinc-400">Plans actifs en vitrine</p>
@@ -693,7 +693,7 @@ export default function SuperAdminSaaS({
                 id="allowReg"
                 checked={settings.allowPublicRegistration}
                 onChange={e => setSettings({ ...settings, allowPublicRegistration: e.target.checked })}
-                className="w-4 h-4 accent-emerald-600 rounded"
+                className="w-4 h-4 accent-primary-600 rounded"
               />
               <label htmlFor="allowReg" className="font-bold text-[#686A6C] dark:text-[#686A6C]">
                 Autoriser les auto-inscriptions publiques de nouveaux utilisateurs sur la plateforme
@@ -701,11 +701,11 @@ export default function SuperAdminSaaS({
             </div>
           </div>
 
-          <div className="flex justify-end pt-4 border-t border-emerald-100 dark:border-emerald-800/30">
+          <div className="flex justify-end pt-4 border-t border-primary-100 dark:border-primary-800/30">
             <button
               onClick={() => handleSaveAllSettings(settings)}
               disabled={isSaving}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-sm"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs transition-all shadow-sm"
             >
               <Save className="w-4 h-4" />
               <span>Sauvegarder les Paramètres</span>
@@ -782,7 +782,7 @@ export default function SuperAdminSaaS({
               </div>
 
               {/* Quotas */}
-              <div className="sm:col-span-2 pt-2 border-t border-emerald-100 dark:border-emerald-800/30">
+              <div className="sm:col-span-2 pt-2 border-t border-primary-100 dark:border-primary-800/30">
                 <p className="font-bold text-zinc-900 dark:text-white mb-2">Quotas Inclus (-1 = Illimité) :</p>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
@@ -822,7 +822,7 @@ export default function SuperAdminSaaS({
                     type="checkbox"
                     checked={editingPlan.allowBilanTCR}
                     onChange={e => setEditingPlan({ ...editingPlan, allowBilanTCR: e.target.checked })}
-                    className="w-4 h-4 accent-emerald-600 rounded"
+                    className="w-4 h-4 accent-primary-600 rounded"
                   />
                   <span>Bilan & TCR SCF</span>
                 </label>
@@ -831,7 +831,7 @@ export default function SuperAdminSaaS({
                     type="checkbox"
                     checked={editingPlan.allowExportFEC}
                     onChange={e => setEditingPlan({ ...editingPlan, allowExportFEC: e.target.checked })}
-                    className="w-4 h-4 accent-emerald-600 rounded"
+                    className="w-4 h-4 accent-primary-600 rounded"
                   />
                   <span>Export FEC Officiel</span>
                 </label>
@@ -840,14 +840,14 @@ export default function SuperAdminSaaS({
                     type="checkbox"
                     checked={editingPlan.isPopular}
                     onChange={e => setEditingPlan({ ...editingPlan, isPopular: e.target.checked })}
-                    className="w-4 h-4 accent-emerald-600 rounded"
+                    className="w-4 h-4 accent-primary-600 rounded"
                   />
                   <span>Badge Recommandé</span>
                 </label>
               </div>
 
               {/* Features list */}
-              <div className="sm:col-span-2 space-y-2 pt-2 border-t border-emerald-100 dark:border-emerald-800/30">
+              <div className="sm:col-span-2 space-y-2 pt-2 border-t border-primary-100 dark:border-primary-800/30">
                 <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Points forts affichés :</label>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto">
                   {editingPlan.features.map((feat, idx) => (
@@ -882,7 +882,7 @@ export default function SuperAdminSaaS({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-emerald-100 dark:border-emerald-800/30">
+            <div className="flex items-center justify-end gap-2 pt-4 border-t border-primary-100 dark:border-primary-800/30">
               <button
                 type="button"
                 onClick={() => setEditingPlan(null)}
@@ -893,7 +893,7 @@ export default function SuperAdminSaaS({
               <button
                 type="button"
                 onClick={handleSavePlanModal}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-sm"
+                className="px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs transition-all shadow-sm"
               >
                 Enregistrer le Forfait
               </button>
@@ -1006,7 +1006,7 @@ export default function SuperAdminSaaS({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-emerald-100 dark:border-emerald-800/30">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-primary-100 dark:border-primary-800/30">
               <button
                 type="button"
                 onClick={() => setSelectedCompanySub(null)}
@@ -1017,7 +1017,7 @@ export default function SuperAdminSaaS({
               <button
                 type="button"
                 onClick={handleSaveCompanySubModal}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-sm"
+                className="px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs transition-all shadow-sm"
               >
                 Appliquer à cette Société
               </button>

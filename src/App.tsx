@@ -117,13 +117,23 @@ const AlgerianFlagIcon = () => (
 );
 
 // Dynamic MUI Theme Builder matching Algerian SCF look
-const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
-  createTheme({
+const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr', themeColor: string = 'GREEN') => {
+  const primaryColors = {
+    GREEN: '#007A3D',
+    BLUE: '#2563eb',
+    RED: '#dc2626',
+    ORANGE: '#ea580c',
+    VIOLET: '#7c3aed',
+    NARDO: '#808487',
+  };
+  const mainColor = primaryColors[themeColor as keyof typeof primaryColors] || '#007A3D';
+
+  return createTheme({
     direction,
     palette: {
       mode,
       primary: {
-        main: '#007A3D', // Algerian Green
+        main: mainColor,
         contrastText: '#ffffff',
       },
       secondary: {
@@ -194,19 +204,19 @@ const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
       MuiCssBaseline: {
         styleOverrides: {
           '::selection': {
-            backgroundColor: '#007A3D !important',
+            backgroundColor: 'var(--color-primary) !important',
             color: '#ffffff !important',
           },
           '::-moz-selection': {
-            backgroundColor: '#007A3D !important',
+            backgroundColor: 'var(--color-primary) !important',
             color: '#ffffff !important',
           },
           '*::selection': {
-            backgroundColor: '#007A3D !important',
+            backgroundColor: 'var(--color-primary) !important',
             color: '#ffffff !important',
           },
           '*::-moz-selection': {
-            backgroundColor: '#007A3D !important',
+            backgroundColor: 'var(--color-primary) !important',
             color: '#ffffff !important',
           },
         },
@@ -237,6 +247,7 @@ const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr') =>
       },
     },
   });
+};
 
 interface DemoDB {
   activeCompanyId: string;
@@ -666,7 +677,17 @@ export default function App() {
     root.classList.add('light');
     root.classList.remove('dark');
     localStorage.setItem('theme', 'light');
-  }, [theme]);
+
+    // Remove any existing theme- classes
+    const themeClasses = Array.from(root.classList).filter(c => c.startsWith('theme-'));
+    themeClasses.forEach(c => root.classList.remove(c));
+
+    // Apply the active company's theme color if it exists and isn't GREEN (the default)
+    const currentThemeColor = db?.enterprise?.themeColor;
+    if (currentThemeColor && currentThemeColor !== 'GREEN') {
+      root.classList.add(`theme-${currentThemeColor.toLowerCase()}`);
+    }
+  }, [theme, db?.enterprise?.themeColor]);
 
   
 
@@ -1076,7 +1097,7 @@ export default function App() {
   if (error && !db) {
     return (
       <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
-        <ThemeProvider theme={getMuiTheme(theme, direction)}>
+        <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
           <CssBaseline />
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
             <Paper sx={{ p: 4, maxWidth: 400, width: '100%', textAlign: 'center', border: 1, borderColor: 'divider' }}>
@@ -1102,7 +1123,7 @@ export default function App() {
   if (isLoading || !db) {
     return (
       <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
-        <ThemeProvider theme={getMuiTheme(theme, direction)}>
+        <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
           <CssBaseline />
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
             <CircularProgress size={40} sx={{ mb: 2 }} />
@@ -1277,7 +1298,7 @@ export default function App() {
               <Box sx={{
                 position: 'absolute',
                 inset: -2,
-                background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #10b981 100%)',
+                background: 'linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary) 50%, var(--color-primary-300) 100%)',
                 borderRadius: 2.5,
                 filter: 'blur(6px)',
                 opacity: 0.5,
@@ -1288,13 +1309,13 @@ export default function App() {
                 width: 48,
                 height: 48,
                 background: '#ffffff',
-                color: '#007A3D',
+                color: "var(--color-primary)",
                 borderRadius: 3,
                 border: '1px solid rgba(255, 255, 255, 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 14px rgba(0, 122, 61, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+                boxShadow: '0 4px 14px color-mix(in srgb, var(--color-primary) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
               }}>
                 <img src={db?.enterprise?.logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`, height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem` }} />
               </Box>
@@ -1327,7 +1348,7 @@ export default function App() {
                   '&:hover': { 
                     borderColor: 'primary.main', 
                     color: 'primary.main',
-                    bgcolor: 'rgba(0, 122, 61, 0.08)'
+                    bgcolor: 'color-mix(in srgb, var(--color-primary) 8%, transparent)'
                   } 
                 }}
               >
@@ -1431,17 +1452,17 @@ export default function App() {
                       py: 1.2,
                       px: 2,
                       background: isActive 
-                        ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.92) 0%, rgba(0, 150, 75, 0.88) 100%)' 
+                        ? 'linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 92%, transparent) 0%, color-mix(in srgb, var(--color-primary-400) 88%, transparent) 100%)' 
                         : 'transparent',
                       backdropFilter: isActive ? 'blur(12px)' : 'none',
                       color: isActive ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.9)' : 'text.primary',
                       fontWeight: isActive ? 700 : 500,
                       border: 1,
                       borderColor: isActive 
-                        ? 'rgba(0, 122, 61, 0.4)' 
+                        ? 'color-mix(in srgb, var(--color-primary) 40%, transparent)' 
                         : 'transparent',
                       boxShadow: isActive 
-                        ? '0 4px 16px rgba(0, 122, 61, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)' 
+                        ? '0 4px 16px color-mix(in srgb, var(--color-primary) 35%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)' 
                         : 'none',
                       transition: 'all 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
                       position: 'relative',
@@ -1451,12 +1472,12 @@ export default function App() {
                           ? 'primary.dark' 
                           : theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
                         borderColor: isActive 
-                          ? 'rgba(0, 122, 61, 0.5)' 
+                          ? 'color-mix(in srgb, var(--color-primary) 50%, transparent)' 
                           : theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.06)',
                         color: isActive ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
                         backdropFilter: 'blur(8px)',
                         boxShadow: isActive 
-                          ? '0 6px 20px rgba(0, 122, 61, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.35)' 
+                          ? '0 6px 20px color-mix(in srgb, var(--color-primary) 45%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.35)' 
                           : theme === 'dark' ? 'inset 0 1px 0 0 rgba(255,255,255,0.06)' : 'inset 0 1px 0 0 rgba(255,255,255,0.8)',
                       },
                     }}
@@ -1488,12 +1509,12 @@ export default function App() {
                           py: 1, 
                           borderRadius: 2.5,
                           background: activeTab === 'SETTINGS' 
-                            ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
+                            ? 'linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 90%, transparent) 0%, color-mix(in srgb, var(--color-primary-400) 85%, transparent) 100%)' 
                             : 'transparent',
                           color: activeTab === 'SETTINGS' ? '#ffffff' : 'text.secondary',
                           border: 1,
-                          borderColor: activeTab === 'SETTINGS' ? 'rgba(0, 122, 61, 0.3)' : 'transparent',
-                          boxShadow: activeTab === 'SETTINGS' ? '0 4px 14px rgba(0, 122, 61, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
+                          borderColor: activeTab === 'SETTINGS' ? 'color-mix(in srgb, var(--color-primary) 30%, transparent)' : 'transparent',
+                          boxShadow: activeTab === 'SETTINGS' ? '0 4px 14px color-mix(in srgb, var(--color-primary) 30%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
                           '&:hover': {
                             bgcolor: activeTab === 'SETTINGS' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
                             color: activeTab === 'SETTINGS' ? '#ffffff' : 'text.primary',
@@ -1515,12 +1536,12 @@ export default function App() {
                           py: 1, 
                           borderRadius: 2.5,
                           background: activeTab === 'THEMES' 
-                            ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
+                            ? 'linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 90%, transparent) 0%, color-mix(in srgb, var(--color-primary-400) 85%, transparent) 100%)' 
                             : 'transparent',
                           color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.9)' : 'text.primary',
                           border: 1,
-                          borderColor: activeTab === 'THEMES' ? 'rgba(0, 122, 61, 0.3)' : 'transparent',
-                          boxShadow: activeTab === 'THEMES' ? '0 4px 14px rgba(0, 122, 61, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
+                          borderColor: activeTab === 'THEMES' ? 'color-mix(in srgb, var(--color-primary) 30%, transparent)' : 'transparent',
+                          boxShadow: activeTab === 'THEMES' ? '0 4px 14px color-mix(in srgb, var(--color-primary) 30%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
                           '&:hover': {
                             bgcolor: activeTab === 'THEMES' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
                             color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
@@ -1542,12 +1563,12 @@ export default function App() {
                           py: 1, 
                           borderRadius: 2.5,
                           background: activeTab === 'AUDIT' 
-                            ? 'linear-gradient(135deg, rgba(0, 122, 61, 0.9) 0%, rgba(0, 150, 75, 0.85) 100%)' 
+                            ? 'linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 90%, transparent) 0%, color-mix(in srgb, var(--color-primary-400) 85%, transparent) 100%)' 
                             : 'transparent',
                           color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.9)' : 'text.primary',
                           border: 1,
-                          borderColor: activeTab === 'AUDIT' ? 'rgba(0, 122, 61, 0.3)' : 'transparent',
-                          boxShadow: activeTab === 'AUDIT' ? '0 4px 14px rgba(0, 122, 61, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
+                          borderColor: activeTab === 'AUDIT' ? 'color-mix(in srgb, var(--color-primary) 30%, transparent)' : 'transparent',
+                          boxShadow: activeTab === 'AUDIT' ? '0 4px 14px color-mix(in srgb, var(--color-primary) 30%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.25)' : 'none',
                           '&:hover': {
                             bgcolor: activeTab === 'AUDIT' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
                             color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
@@ -1599,7 +1620,7 @@ export default function App() {
             color: 'white',
             fontWeight: 'bold',
             fontSize: '14px',
-            boxShadow: '0 2px 10px rgba(0, 150, 75, 0.3)',
+            boxShadow: '0 2px 10px color-mix(in srgb, var(--color-primary-400) 30%, transparent)',
             flexShrink: 0
           }}>
             {user?.name?.charAt(0)?.toUpperCase() || 'U'}
@@ -1686,7 +1707,7 @@ export default function App() {
 
   return (
     <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
-      <ThemeProvider theme={getMuiTheme(theme, direction)}>
+      <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
         <CssBaseline />
         <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'transparent', color: 'text.primary', position: 'relative', overflow: 'hidden' }}>
           {/* Ambient Lighting Orbs with Smooth Clear Green & Red Atmosphere */}
@@ -1714,7 +1735,7 @@ export default function App() {
                   <Box sx={{
                     position: 'absolute',
                     inset: -1.5,
-                    background: 'linear-gradient(135deg, #00964b 0%, #007A3D 50%, #10b981 100%)',
+                    background: 'linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary) 50%, var(--color-primary-300) 100%)',
                     borderRadius: 2,
                     filter: 'blur(4px)',
                     opacity: 0.5,
@@ -1725,13 +1746,13 @@ export default function App() {
                     width: 40,
                     height: 40,
                     background: '#ffffff',
-                    color: '#007A3D',
+                    color: "var(--color-primary)",
                     borderRadius: 2.5,
                     border: '1px solid rgba(255, 255, 255, 0.25)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxShadow: '0 4px 12px rgba(0, 122, 61, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
+                    boxShadow: '0 4px 12px color-mix(in srgb, var(--color-primary) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
                   }}>
                     <img src={db?.enterprise?.logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem`, height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem` }} />
                   </Box>
@@ -1884,13 +1905,13 @@ export default function App() {
                     <Box sx={{
                       px: 1,
                       py: 0.2,
-                      bgcolor: theme === 'dark' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(0, 122, 61, 0.08)',
+                      bgcolor: theme === 'dark' ? 'color-mix(in srgb, var(--color-primary-400) 15%, transparent)' : 'color-mix(in srgb, var(--color-primary) 8%, transparent)',
                       color: theme === 'dark' ? '#34d399' : 'primary.main',
                       fontWeight: 700,
                       borderRadius: 1,
                       fontSize: '11px',
                       border: '1px solid',
-                      borderColor: theme === 'dark' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(0, 122, 61, 0.2)'
+                      borderColor: theme === 'dark' ? 'color-mix(in srgb, var(--color-primary-400) 30%, transparent)' : 'color-mix(in srgb, var(--color-primary) 20%, transparent)'
                     }}>
                       {db.enterprise.regime}
                     </Box>
@@ -1965,17 +1986,17 @@ export default function App() {
                     width: 38,
                     height: 38,
                     borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #00964b 0%, #007A3D 100%)',
+                    background: 'linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary) 100%)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: 'white',
                     fontWeight: 900,
                     fontSize: '15px',
-                    boxShadow: '0 2px 10px rgba(0, 122, 61, 0.25)',
+                    boxShadow: '0 2px 10px color-mix(in srgb, var(--color-primary) 25%, transparent)',
                     border: '2px solid',
                     borderColor: 'background.paper',
-                    outline: '2px solid rgba(0, 122, 61, 0.1)',
+                    outline: '2px solid color-mix(in srgb, var(--color-primary) 10%, transparent)',
                   }}>
                     {user?.name?.charAt(0)?.toUpperCase() || 'U'}
                   </Box>
@@ -2037,7 +2058,7 @@ export default function App() {
             <Suspense
               fallback={
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 8 }}>
-                  <CircularProgress size={36} sx={{ color: '#007A3D', mb: 2 }} />
+                  <CircularProgress size={36} sx={{ color: "var(--color-primary)", mb: 2 }} />
                   <Typography variant="body2" sx={{ color: theme === 'dark' ? '#9ca3af' : '#6b7280', fontWeight: 500 }}>
                     {t('common.loading', 'Chargement du module...')}
                   </Typography>
@@ -2106,10 +2127,10 @@ export default function App() {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'start',
-                borderLeft: isSelected ? '4px solid #007A3D' : '4px solid transparent',
-                bgcolor: isSelected ? 'rgba(0, 122, 61, 0.05)' : 'transparent',
+                borderLeft: isSelected ? '4px solid var(--color-primary)' : '4px solid transparent',
+                bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 5%, transparent)' : 'transparent',
                 '&:hover': {
-                  bgcolor: isSelected ? 'rgba(0, 122, 61, 0.08)' : 'action.hover'
+                  bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 8%, transparent)' : 'action.hover'
                 }
               }}
             >
@@ -2142,7 +2163,7 @@ export default function App() {
             alignItems: 'center',
             gap: 1,
             '&:hover': {
-              bgcolor: 'rgba(0, 122, 61, 0.05)'
+              bgcolor: 'color-mix(in srgb, var(--color-primary) 5%, transparent)'
             }
           }}
         >
@@ -2201,9 +2222,9 @@ export default function App() {
                 mb: 0.5,
                 fontWeight: isSelected ? 800 : 500,
                 color: isSelected ? 'primary.main' : 'text.primary',
-                bgcolor: isSelected ? 'rgba(0, 122, 61, 0.05)' : 'transparent',
+                bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 5%, transparent)' : 'transparent',
                 '&:hover': {
-                  bgcolor: isSelected ? 'rgba(0, 122, 61, 0.08)' : 'action.hover'
+                  bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 8%, transparent)' : 'action.hover'
                 }
               }}
             >

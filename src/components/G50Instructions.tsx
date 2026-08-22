@@ -37,7 +37,7 @@ export default function G50Instructions() {
       q: "Quel est le lieu de dépôt de la G50 ?",
       a: "La déclaration mensuelle doit être déposée à la Recette des Impôts territorialement compétente de votre circonscription (CDI - Centre des Impôts ou CPI - Centre de Proximité des Impôts de rattachement).",
       icon: MapPin,
-      color: "text-emerald-500 bg-emerald-500/10"
+      color: "text-primary-500 bg-primary-500/10"
     },
     {
       q: "Quels sont les modes de paiement autorisés ?",
@@ -86,7 +86,7 @@ export default function G50Instructions() {
       title: "1. TVA Collectée (Sur Ventes & Prestations)",
       desc: "La taxe collectée auprès de vos clients lors de la facturation des opérations imposables.",
       icon: Coins,
-      color: "text-emerald-500 bg-emerald-500/10",
+      color: "text-primary-500 bg-primary-500/10",
       rules: [
         "Taux Normal (19%) : S'applique par défaut à l'ensemble des biens, services, importations et travaux de construction non soumis expressément au taux réduit.",
         "Taux Réduit (9%) : Concerne les produits de première nécessité (huiles brutes, sucres, céréales), intrants agricoles, équipements de télécommunication, et prestations hôtelières/touristiques définies par la loi.",

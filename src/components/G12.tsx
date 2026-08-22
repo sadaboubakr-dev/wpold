@@ -170,8 +170,8 @@ export default function G12({ factures, enterprise }: G12Props) {
       </div>
 
       {enterprise.regime !== 'IFU' && (
-        <div className="p-4 bg-emerald-500/10 text-emerald-400 rounded-2xl border border-emerald-500/20 flex gap-3 text-xs">
-          <Info className="w-5 h-5 shrink-0 text-emerald-400" />
+        <div className="p-4 bg-primary-500/10 text-primary-400 rounded-2xl border border-primary-500/20 flex gap-3 text-xs">
+          <Info className="w-5 h-5 shrink-0 text-primary-400" />
           <div>
             <strong className="block text-sm font-bold mb-0.5">Note sur le régime fiscal de l'entreprise</strong>
             Votre régime principal est configuré sur <span className="font-bold">REEL (G50)</span>. 
@@ -333,7 +333,7 @@ export default function G12({ factures, enterprise }: G12Props) {
                       </td>
                     </tr>
                   )}
-                  <tr className="bg-emerald-600 text-white font-bold text-sm">
+                  <tr className="bg-primary-600 text-white font-bold text-sm">
                     <td className="p-4 uppercase" colSpan={3}>NET IMPÔT FORFAITAIRE UNIQUE (IFU) DÛ</td>
                     <td className="p-4 text-end font-mono text-white text-base">
                       {finalIfuTax?.toLocaleString()} DA

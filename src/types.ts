@@ -70,6 +70,7 @@ export interface EnterpriseInfo {
   logo?: string; // Base64 logo
   logoScaleLogin?: number; // Size scale for the logo on login page (percentage)
   logoScaleSidebar?: number; // Size scale for the logo on sidebar (percentage)
+  themeColor?: 'GREEN' | 'BLUE' | 'RED' | 'ORANGE' | 'VIOLET' | 'NARDO';
   allowSignUp?: boolean;
   googleAuthEnabled?: boolean;
   googleAuthAutoCreate?: boolean;

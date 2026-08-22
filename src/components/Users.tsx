@@ -207,7 +207,7 @@ export default function Users() {
           <div className="flex justify-end mb-4">
             <button
               onClick={() => setIsCreating(!isCreating)}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm font-medium"
+              className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-700 transition-colors shadow-sm font-medium"
             >
               <Plus className="w-4 h-4" />
               {isCreating ? 'Annuler' : 'Nouvel Utilisateur'}

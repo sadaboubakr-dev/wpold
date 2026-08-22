@@ -1079,7 +1079,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
             {/* Traitements et salaires */}
             <div className="space-y-2 print:space-y-0">
-              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
+              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary pl-2 text-left">
                 Traitements et salaires (Retenues s/ Salaires)
               </h4>
               <div className="border border-zinc-800 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px]">
@@ -1110,7 +1110,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
             {/* Solde de liquidation IRG */}
             <div className="space-y-2 pt-4">
-              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
+              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary pl-2 text-left">
                 Solde de liquidation IRG / Professionnel
               </h4>
               <div className="border border-zinc-800 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px]">
@@ -1262,7 +1262,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
             {/* Droits et Taxes Indirects */}
             <div className="space-y-2 print:space-y-0">
-              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
+              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary pl-2 text-left">
                 Droits et Taxes Indirects
               </h4>
               <div className="border border-zinc-800 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px]">
@@ -1292,7 +1292,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
             {/* Droit de Timbre */}
             <div className="space-y-2 pt-4">
-              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
+              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary pl-2 text-left">
                 Droit de Timbre sur l'Etat
               </h4>
               <div className="border border-zinc-800 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px]">
@@ -1426,7 +1426,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
             {/* Déductions */}
             <div className="space-y-2 print:space-y-0">
-              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
+              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary pl-2 text-left">
                 B/ Déductions à Opérer
               </h4>
               <div className="border border-zinc-800 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px]">
@@ -1453,7 +1453,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
             {/* TVA à Payer */}
             <div className="space-y-2 pt-4">
-              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
+              <h4 className="text-xs font-black text-white uppercase tracking-wider border-s-4 border-primary pl-2 text-left">
                 TVA à Payer ou à Reporter
               </h4>
               <div className="border border-zinc-800 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px]">
@@ -1600,11 +1600,11 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 </div>
               </div>
 
-              <div className="flex bg-[#007A3D]/10 text-[11px] font-black text-[#007A3D] py-2 pr-0 print:bg-zinc-50 print:text-black print:text-[7.5px]">
+              <div className="flex bg-primary/10 text-[11px] font-black text-primary py-2 pr-0 print:bg-zinc-50 print:text-black print:text-[7.5px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                <div className="flex-1 px-3 uppercase tracking-wider font-extrabold text-[#007A3D] print:text-black text-left flex items-center">Montant Total à Payer (DA) / المجموع الإجمالي</div>
+                <div className="flex-1 px-3 uppercase tracking-wider font-extrabold text-primary print:text-black text-left flex items-center">Montant Total à Payer (DA) / المجموع الإجمالي</div>
                 <div className="w-40 shrink-0 text-center font-bold border-l border-zinc-850 print:border-[#164e8c] flex items-center justify-center">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 text-sm font-black text-[#007A3D] border-l border-zinc-850 print:border-[#164e8c] print:text-black print:text-[7.5px] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end font-mono px-2 text-sm font-black text-primary border-l border-zinc-850 print:border-[#164e8c] print:text-black print:text-[7.5px] flex items-center justify-end">
                   {recap_total?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1693,7 +1693,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
             className={`inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
               isAlreadyDeclared 
                 ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/20 border border-amber-500/50' 
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/10'
+                : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-600/10'
             }`}
             title={isAlreadyDeclared ? "Une déclaration existe déjà. Cliquer pour actualiser les montants." : "Enregistrer la déclaration G50"}
           >
@@ -1724,7 +1724,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
             className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-zinc-800 border border-zinc-700 text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md hover:bg-zinc-700 cursor-pointer active:scale-95"
             title="Imprimer directement"
           >
-            <Printer className="w-4 h-4 text-emerald-400" />
+            <Printer className="w-4 h-4 text-primary-400" />
             Imprimer
           </button>
           
@@ -1775,7 +1775,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 : 'bg-zinc-900/60 text-zinc-400 hover:text-white border border-zinc-800/60 hover:bg-zinc-850'
             }`}
           >
-            <FileText className="w-4 h-4 text-[#007A3D]" />
+            <FileText className="w-4 h-4 text-primary" />
             Formulaire Officiel G50 (9 Pages)
           </button>
           <button
@@ -1798,7 +1798,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 : 'bg-zinc-900/60 text-zinc-400 hover:text-white border border-zinc-800/60 hover:bg-zinc-850'
             }`}
           >
-            <History className="w-4 h-4 text-emerald-400 animate-pulse" />
+            <History className="w-4 h-4 text-primary-400 animate-pulse" />
             G50 Déclarés
           </button>
         </div>
@@ -1824,7 +1824,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
               onClick={() => setOfficialPage(10)}
               className={`px-2.5 h-7 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
                 officialPage === 10
-                  ? 'bg-[#007A3D] text-white'
+                  ? 'bg-primary text-white'
                   : 'text-zinc-400 hover:text-white hover:bg-zinc-850'
               }`}
               title="Afficher toutes les pages à la suite pour impression complète"
@@ -1841,7 +1841,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-zinc-900/40 p-5 rounded-2xl border border-zinc-800/80">
             <div>
               <h2 className="text-lg font-black flex items-center gap-2 text-[#686A6C] dark:text-[#686A6C]">
-                <History className="w-5 h-5 text-emerald-400" />
+                <History className="w-5 h-5 text-primary-400" />
                 Historique des Déclarations G50
               </h2>
               <p className="text-xs text-zinc-400 font-medium mt-0.5">
@@ -1902,7 +1902,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                         <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${
                           dec.status === 'DRAFT' 
                             ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' 
-                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                            : 'bg-primary-500/10 text-primary-400 border-primary-500/20'
                         }`}>
                           {dec.status === 'DRAFT' ? 'Brouillon' : 'Validé'}
                         </span>
@@ -1928,7 +1928,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                         </div>
                         <div className="pt-2.5 mt-2 border-t border-zinc-800/80 flex justify-between items-center bg-zinc-950/40 p-2 rounded-xl">
                           <span className="text-zinc-300 font-black uppercase text-[10px] tracking-wider">Total à Payer :</span>
-                          <span className="font-mono font-extrabold text-emerald-400 text-sm">{(dec.totalAPayer || 0).toLocaleString('fr-DZ')} DA</span>
+                          <span className="font-mono font-extrabold text-primary-400 text-sm">{(dec.totalAPayer || 0).toLocaleString('fr-DZ')} DA</span>
                         </div>
                       </div>
                     </div>
@@ -2071,7 +2071,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   CDI / CPI DE rattachement | N° d'identification Fiscale (NIF) : <span className="font-extrabold text-zinc-200 print:text-black print: print:text-[7.5px]">{enterprise.nif || 'Non configuré'}</span>
                 </div>
                 <div className="pt-3">
-                  <span className="inline-block bg-primary text-white font-mono font-black px-4 py-1.5 text-xs rounded-xl uppercase tracking-wider print:bg-[#007A3D] print:text-white print:border print:border-[#164e8c]">
+                  <span className="inline-block bg-primary text-white font-mono font-black px-4 py-1.5 text-xs rounded-xl uppercase tracking-wider print:bg-primary print:text-white print:border print:border-[#164e8c]">
                     Formulaire G N° 50 - Déclaration du mois de {monthLabel.toUpperCase()}
                   </span>
                 </div>
@@ -2180,16 +2180,16 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                       </tr>
 
                       {/* Net Cleared */}
-                      <tr className="bg-primary/10 font-sans font-extrabold text-primary print:bg-[#007A3D]/5 print:text-[#007A3D]">
+                      <tr className="bg-primary/10 font-sans font-extrabold text-primary print:bg-primary/5 print:text-primary">
                         <td className="px-4 py-3 text-xs" colSpan={2}>C. SOLDE DE LA TVA (A - B)</td>
                         <td className="px-4 py-3 text-end text-[10px]">TVA DUE :</td>
-                        <td className="px-4 py-3 text-end text-sm font-black print:text-[#007A3D]">{tvaDue?.toLocaleString()} DA</td>
+                        <td className="px-4 py-3 text-end text-sm font-black print:text-primary">{tvaDue?.toLocaleString()} DA</td>
                       </tr>
                       {nextTvaCredit > 0 && (
-                        <tr className="bg-success/5 text-success font-sans font-bold text-[10px] print:bg-zinc-50 print:text-emerald-800">
+                        <tr className="bg-success/5 text-success font-sans font-bold text-[10px] print:bg-zinc-50 print:text-primary-800">
                           <td className="px-4 py-2 print:py-0.5 print:px-2" colSpan={2}>* Crédit de TVA à reporter sur le mois prochain</td>
                           <td className="px-4 py-2 print:py-0.5 print:px-2 text-end">REPORT :</td>
-                          <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-black font-mono print:text-emerald-800">{nextTvaCredit?.toLocaleString()} DA</td>
+                          <td className="px-4 py-2 print:py-0.5 print:px-2 text-end font-black font-mono print:text-primary-800">{nextTvaCredit?.toLocaleString()} DA</td>
                         </tr>
                       )}
                     </tbody>
@@ -2228,7 +2228,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                     </div>
                     <div className="flex justify-between pt-2 border-t border-zinc-800/60 font-sans font-black text-black print:text-black text-sm print:border-[#164e8c] print: print:text-[7.5px]">
                       <span>TOTAL À PAYER :</span>
-                      <span className="text-primary font-mono print:text-[#007A3D] print:font-bold">{totalG50Payment?.toLocaleString()} DA</span>
+                      <span className="text-primary font-mono print:text-primary print:font-bold">{totalG50Payment?.toLocaleString()} DA</span>
                     </div>
                   </div>
                 </div>
@@ -2340,7 +2340,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 {existingDeclarationForSelectedMonth ? (
                   <Edit2 className="w-5 h-5 text-amber-400 animate-pulse" />
                 ) : (
-                  <AlertTriangle className="w-5 h-5 text-emerald-400 animate-pulse" />
+                  <AlertTriangle className="w-5 h-5 text-primary-400 animate-pulse" />
                 )}
                 <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C]">
                   {existingDeclarationForSelectedMonth ? 'Mise à jour de Déclaration' : 'Confirmation de Déclaration'}
@@ -2363,7 +2363,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   </>
                 ) : (
                   <>
-                    Vous êtes sur le point de valider et de déclarer officiellement le G50 de l'entreprise <span className="text-white font-extrabold">{enterprise.nom}</span> pour la période <span className="text-emerald-400 font-extrabold">{monthLabel}</span>.
+                    Vous êtes sur le point de valider et de déclarer officiellement le G50 de l'entreprise <span className="text-white font-extrabold">{enterprise.nom}</span> pour la période <span className="text-primary-400 font-extrabold">{monthLabel}</span>.
                   </>
                 )}
               </p>
@@ -2397,15 +2397,15 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 </div>
 
                 <div className="flex justify-between items-center pt-2.5 text-sm">
-                  <span className="text-emerald-400 font-extrabold uppercase text-[10px] tracking-wider">Total à payer</span>
-                  <span className="text-emerald-400 font-mono font-extrabold text-base">{totalG50Payment.toLocaleString('fr-DZ')} DA</span>
+                  <span className="text-primary-400 font-extrabold uppercase text-[10px] tracking-wider">Total à payer</span>
+                  <span className="text-primary-400 font-mono font-extrabold text-base">{totalG50Payment.toLocaleString('fr-DZ')} DA</span>
                 </div>
               </div>
 
               <div className={`flex gap-2.5 p-3.5 rounded-xl border text-[11px] leading-relaxed font-medium ${
                 existingDeclarationForSelectedMonth 
                   ? 'bg-amber-500/10 border-amber-500/20 text-amber-300' 
-                  : 'bg-emerald-500/5 border-emerald-500/10 text-emerald-400/90'
+                  : 'bg-primary-500/5 border-primary-500/10 text-primary-400/90'
               }`}>
                 <CheckSquare className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
@@ -2430,7 +2430,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 className={`inline-flex items-center gap-2 px-5 py-2.5 text-white font-black rounded-xl text-xs uppercase tracking-wider cursor-pointer shadow-lg transition-all active:scale-95 disabled:opacity-50 ${
                   existingDeclarationForSelectedMonth 
                     ? 'bg-amber-600 hover:bg-amber-500 shadow-amber-600/15' 
-                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/15'
+                    : 'bg-primary-600 hover:bg-primary-700 shadow-primary-600/15'
                 }`}
               >
                 {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
@@ -2612,7 +2612,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
                 <div className="pt-3 border-t border-zinc-800/60 flex justify-between items-center bg-zinc-900/80 p-3.5 rounded-xl border border-zinc-800">
                   <div>
-                    <label className="block text-[10px] font-black text-emerald-400 uppercase tracking-wider">
+                    <label className="block text-[10px] font-black text-primary-400 uppercase tracking-wider">
                       Total Global à Payer (DA)
                     </label>
                     <span className="text-[10px] text-zinc-500">Montant total net de la quittance G50</span>
@@ -2621,7 +2621,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                     type="number"
                     value={editForm.totalAPayer}
                     onChange={(e) => setEditForm(prev => ({ ...prev, totalAPayer: parseFloat(e.target.value) || 0 }))}
-                    className="bg-zinc-950 border border-emerald-500/40 rounded-xl p-2.5 text-emerald-400 font-mono font-extrabold text-base text-end w-48 focus:outline-none focus:border-emerald-400"
+                    className="bg-zinc-950 border border-primary-500/40 rounded-xl p-2.5 text-primary-400 font-mono font-extrabold text-base text-end w-48 focus:outline-none focus:border-primary-400"
                   />
                 </div>
               </div>
@@ -2690,11 +2690,11 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
       {/* Floating Action Toast Notification */}
       {toastMessage && (
         <div className={`fixed bottom-6 right-6 z-[10000] px-5 py-3 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border flex items-center gap-3 text-xs font-bold animate-slide-up ${
-          toastMessage.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200' :
+          toastMessage.type === 'success' ? 'bg-primary-950/90 border-primary-500/40 text-primary-200' :
           toastMessage.type === 'error' ? 'bg-red-950/90 border-red-500/40 text-red-200' :
           'bg-blue-950/90 border-blue-500/40 text-blue-200'
         }`}>
-          {toastMessage.type === 'success' && <CheckCircle className="w-4 h-4 text-emerald-400" />}
+          {toastMessage.type === 'success' && <CheckCircle className="w-4 h-4 text-primary-400" />}
           {toastMessage.type === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
           {toastMessage.type === 'info' && <Info className="w-4 h-4 text-blue-400" />}
           <span>{toastMessage.text}</span>

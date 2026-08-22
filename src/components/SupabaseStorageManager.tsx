@@ -165,7 +165,7 @@ export default function SupabaseStorageManager() {
   const getFileIcon = (fileName: string) => {
     const ext = fileName.split('.').pop()?.toLowerCase();
     if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext || '')) {
-      return <ImageIcon className="w-5 h-5 text-emerald-500" />;
+      return <ImageIcon className="w-5 h-5 text-primary-500" />;
     }
     if (['pdf', 'doc', 'docx', 'txt'].includes(ext || '')) {
       return <FileText className="w-5 h-5 text-blue-500" />;
@@ -185,13 +185,13 @@ export default function SupabaseStorageManager() {
       {/* Top Banner Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400">
+          <div className="p-3 bg-primary-500/10 border border-primary-500/20 rounded-xl text-primary-400">
             <Database className="w-6 h-6" />
           </div>
           <div>
             <h2 className="text-xl font-bold flex items-center gap-2 text-[#686A6C] dark:text-[#686A6C]">
               Supabase Storage
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary-500/20 text-primary-300 font-mono">
                 Actif
               </span>
             </h2>
@@ -214,7 +214,7 @@ export default function SupabaseStorageManager() {
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-medium text-xs flex items-center gap-2 shadow-lg shadow-emerald-950/30 transition disabled:opacity-50"
+            className="px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-xl font-medium text-xs flex items-center gap-2 shadow-lg shadow-primary-950/30 transition disabled:opacity-50"
           >
             <CloudUpload className="w-4 h-4" />
             {uploading ? 'Téléversement...' : 'Téléverser un fichier'}
@@ -236,7 +236,7 @@ export default function SupabaseStorageManager() {
             statusMessage.type === 'error'
               ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
               : statusMessage.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              ? 'bg-primary-500/10 border-primary-500/30 text-primary-300'
               : 'bg-blue-500/10 border-blue-500/30 text-blue-300'
           }`}
         >
@@ -254,7 +254,7 @@ export default function SupabaseStorageManager() {
 
           <button
             onClick={() => setShowAddBucket(!showAddBucket)}
-            className="text-xs text-emerald-400 hover:text-emerald-300 font-medium flex items-center gap-1"
+            className="text-xs text-primary-400 hover:text-primary-300 font-medium flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" /> Nouveau bucket
           </button>
@@ -267,11 +267,11 @@ export default function SupabaseStorageManager() {
               placeholder="Nom du bucket (ex: archives)"
               value={newBucketName}
               onChange={(e) => setNewBucketName(e.target.value)}
-              className="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              className="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-primary-500"
             />
             <button
               type="submit"
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium"
+              className="px-3 py-1.5 bg-primary-600 hover:bg-primary-500 text-white rounded-lg text-xs font-medium"
             >
               Créer
             </button>
@@ -292,11 +292,11 @@ export default function SupabaseStorageManager() {
               onClick={() => setActiveBucket(b)}
               className={`px-3.5 py-2 rounded-xl text-xs font-medium border transition flex items-center gap-2 ${
                 activeBucket === b
-                  ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 shadow-sm'
+                  ? 'bg-primary-500/20 border-primary-500 text-primary-300 shadow-sm'
                   : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
               }`}
             >
-              <Folder className={`w-3.5 h-3.5 ${activeBucket === b ? 'text-emerald-400' : 'text-zinc-500'}`} />
+              <Folder className={`w-3.5 h-3.5 ${activeBucket === b ? 'text-primary-400' : 'text-zinc-500'}`} />
               <span>{b}</span>
             </button>
           ))}
@@ -312,7 +312,7 @@ export default function SupabaseStorageManager() {
             placeholder="Rechercher dans ce bucket..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-zinc-800/60 border border-zinc-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+            className="w-full bg-zinc-800/60 border border-zinc-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-primary-500"
           />
         </div>
 
@@ -325,7 +325,7 @@ export default function SupabaseStorageManager() {
       <div className="border border-zinc-800 rounded-xl overflow-hidden bg-zinc-950/40">
         {loading ? (
           <div className="p-12 text-center text-zinc-500 space-y-3">
-            <RefreshCw className="w-8 h-8 animate-spin mx-auto text-emerald-500" />
+            <RefreshCw className="w-8 h-8 animate-spin mx-auto text-primary-500" />
             <p className="text-xs">Chargement des fichiers depuis Supabase Storage...</p>
           </div>
         ) : filteredFiles.length === 0 ? (
@@ -337,7 +337,7 @@ export default function SupabaseStorageManager() {
             </p>
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-emerald-400 border border-zinc-700 rounded-xl text-xs font-medium transition"
+              className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-primary-400 border border-zinc-700 rounded-xl text-xs font-medium transition"
             >
               <Upload className="w-3.5 h-3.5" />
               Téléverser maintenant
@@ -363,7 +363,7 @@ export default function SupabaseStorageManager() {
                         <div className="flex items-center gap-3">
                           {getFileIcon(file.name)}
                           <div>
-                            <div className="font-medium text-zinc-200 group-hover:text-emerald-400 transition truncate max-w-xs">
+                            <div className="font-medium text-zinc-200 group-hover:text-primary-400 transition truncate max-w-xs">
                               {file.name}
                             </div>
                             <div className="text-[10px] text-zinc-500 font-mono truncate max-w-xs">
@@ -394,7 +394,7 @@ export default function SupabaseStorageManager() {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Ouvrir / Visualiser"
-                            className="p-1.5 hover:bg-zinc-800 text-zinc-400 hover:text-emerald-400 rounded-lg transition"
+                            className="p-1.5 hover:bg-zinc-800 text-zinc-400 hover:text-primary-400 rounded-lg transition"
                           >
                             <Eye className="w-4 h-4" />
                           </a>
@@ -406,7 +406,7 @@ export default function SupabaseStorageManager() {
                             className="p-1.5 hover:bg-zinc-800 text-zinc-400 hover:text-blue-400 rounded-lg transition"
                           >
                             {copiedUrl === fileUrl ? (
-                              <Check className="w-4 h-4 text-emerald-400" />
+                              <Check className="w-4 h-4 text-primary-400" />
                             ) : (
                               <Copy className="w-4 h-4" />
                             )}

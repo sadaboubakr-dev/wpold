@@ -425,7 +425,11 @@ async function ensurePostgresSchema(client: any) {
     'ALTER TABLE companies ADD COLUMN IF NOT EXISTS google_auth_auto_create BOOLEAN DEFAULT FALSE;',
     'ALTER TABLE companies ADD COLUMN IF NOT EXISTS google_auth_default_role TEXT DEFAULT \'VIEWER\';',
     'ALTER TABLE companies ADD COLUMN IF NOT EXISTS declarations_g50 JSONB;',
-    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS declarations_g12 JSONB;'
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS declarations_g12 JSONB;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo TEXT;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo_scale_login NUMERIC;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS logo_scale_sidebar NUMERIC;',
+    'ALTER TABLE companies ADD COLUMN IF NOT EXISTS theme_color TEXT;'
   ];
   for (const stmt of companyAlterStatements) {
     try {
@@ -592,8 +596,9 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
           id, nom, adresse, wilaya, daira, commune, codes_activite,
           nif, nis, rc, ai, exercice, regime, ifu_rate, allow_signup,
           google_auth_enabled, google_auth_auto_create, google_auth_default_role,
-          declarations_g50, declarations_g12
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+          declarations_g50, declarations_g12,
+          logo, logo_scale_login, logo_scale_sidebar, theme_color
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
         ON CONFLICT (id) DO UPDATE SET
           nom = EXCLUDED.nom,
           adresse = EXCLUDED.adresse,
@@ -613,7 +618,11 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
           google_auth_auto_create = EXCLUDED.google_auth_auto_create,
           google_auth_default_role = EXCLUDED.google_auth_default_role,
           declarations_g50 = EXCLUDED.declarations_g50,
-          declarations_g12 = EXCLUDED.declarations_g12;
+          declarations_g12 = EXCLUDED.declarations_g12,
+          logo = EXCLUDED.logo,
+          logo_scale_login = EXCLUDED.logo_scale_login,
+          logo_scale_sidebar = EXCLUDED.logo_scale_sidebar,
+          theme_color = EXCLUDED.theme_color;
       `, [
         companyId,
         ent.nom || 'Sans Nom',
@@ -634,7 +643,11 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
         ent.googleAuthAutoCreate || false,
         ent.googleAuthDefaultRole || 'ACCOUNTANT',
         comp.declarationsG50 ? JSON.stringify(comp.declarationsG50) : null,
-        comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null
+        comp.declarationsG12 ? JSON.stringify(comp.declarationsG12) : null,
+        ent.logo || null,
+        ent.logoScaleLogin || null,
+        ent.logoScaleSidebar || null,
+        ent.themeColor || null
       ]);
 
       // Comptes
@@ -886,7 +899,11 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
         allowSignUp: compRow.allow_signup !== false,
         googleAuthEnabled: compRow.google_auth_enabled || false,
         googleAuthAutoCreate: compRow.google_auth_auto_create || false,
-        googleAuthDefaultRole: compRow.google_auth_default_role as any
+        googleAuthDefaultRole: compRow.google_auth_default_role as any,
+        logo: compRow.logo || undefined,
+        logoScaleLogin: compRow.logo_scale_login ? parseFloat(compRow.logo_scale_login) : undefined,
+        logoScaleSidebar: compRow.logo_scale_sidebar ? parseFloat(compRow.logo_scale_sidebar) : undefined,
+        themeColor: compRow.theme_color as any
       };
 
       companies[companyId] = {

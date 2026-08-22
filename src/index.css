@@ -167,25 +167,25 @@
   }
 
   ::selection {
-    background-color: #007A3D !important;
+    background-color: var(--color-primary) !important;
     color: #ffffff !important;
     text-shadow: none !important;
   }
 
   ::-moz-selection {
-    background-color: #007A3D !important;
+    background-color: var(--color-primary) !important;
     color: #ffffff !important;
     text-shadow: none !important;
   }
 
   *::selection {
-    background-color: #007A3D !important;
+    background-color: var(--color-primary) !important;
     color: #ffffff !important;
     text-shadow: none !important;
   }
 
   *::-moz-selection {
-    background-color: #007A3D !important;
+    background-color: var(--color-primary) !important;
     color: #ffffff !important;
     text-shadow: none !important;
   }
@@ -310,7 +310,7 @@
   height: 620px;
   bottom: 6%;
   right: 16%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(52, 211, 153, 0.14) 30%, rgba(0, 122, 61, 0.04) 55%, transparent 75%);
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(52, 211, 153, 0.14) 30%, color-mix(in srgb, var(--color-primary) 4%, transparent) 55%, transparent 75%);
 }
 
 .ambient-light-emerald-glow {
@@ -423,7 +423,7 @@
 }
 
 .ambient-glow-primary {
-  background: radial-gradient(circle, rgba(0, 122, 61, 0.35) 0%, rgba(16, 185, 129, 0) 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary) 35%, transparent) 0%, rgba(16, 185, 129, 0) 70%);
 }
 
 .ambient-glow-emerald {
@@ -469,7 +469,7 @@
 }
 
 .apple-input:focus {
-  box-shadow: 0 0 0 3px rgba(0, 122, 61, 0.2), 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 body {
@@ -668,5 +668,76 @@ body {
 
 /* User overrides */
 div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(4) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1) {
-  color: #007A3D !important;
+  color: var(--color-primary) !important;
+}
+
+:root.theme-blue {
+  --color-primary: #2563eb;
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-200: #bfdbfe;
+  --color-primary-300: #93c5fd;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-primary-800: #1e40af;
+  --color-primary-900: #1e3a8a;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(37, 99, 235, 0.25) 0%, rgba(59, 130, 246, 0.12) 30%, transparent 75%), radial-gradient(ellipse 85% 65% at 90% 15%, rgba(29, 78, 216, 0.18) 0%, rgba(30, 64, 175, 0.08) 40%, transparent 70%);
+}
+:root.theme-red {
+  --color-primary: #dc2626;
+  --color-primary-50: #fef2f2;
+  --color-primary-100: #fee2e2;
+  --color-primary-200: #fecaca;
+  --color-primary-300: #fca5a5;
+  --color-primary-400: #f87171;
+  --color-primary-500: #ef4444;
+  --color-primary-600: #dc2626;
+  --color-primary-700: #b91c1c;
+  --color-primary-800: #991b1b;
+  --color-primary-900: #7f1d1d;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(220, 38, 38, 0.25) 0%, rgba(239, 68, 68, 0.12) 30%, transparent 75%), radial-gradient(ellipse 85% 65% at 90% 15%, rgba(185, 28, 28, 0.18) 0%, rgba(153, 27, 27, 0.08) 40%, transparent 70%);
+}
+:root.theme-orange {
+  --color-primary: #ea580c;
+  --color-primary-50: #fff7ed;
+  --color-primary-100: #ffedd5;
+  --color-primary-200: #fed7aa;
+  --color-primary-300: #fdba74;
+  --color-primary-400: #fb923c;
+  --color-primary-500: #f97316;
+  --color-primary-600: #ea580c;
+  --color-primary-700: #c2410c;
+  --color-primary-800: #9a3412;
+  --color-primary-900: #7c2d12;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(234, 88, 12, 0.25) 0%, rgba(249, 115, 22, 0.12) 30%, transparent 75%), radial-gradient(ellipse 85% 65% at 90% 15%, rgba(194, 65, 12, 0.18) 0%, rgba(154, 52, 18, 0.08) 40%, transparent 70%);
+}
+:root.theme-violet {
+  --color-primary: #7c3aed;
+  --color-primary-50: #f5f3ff;
+  --color-primary-100: #ede9fe;
+  --color-primary-200: #ddd6fe;
+  --color-primary-300: #c4b5fd;
+  --color-primary-400: #a78bfa;
+  --color-primary-500: #8b5cf6;
+  --color-primary-600: #7c3aed;
+  --color-primary-700: #6d28d9;
+  --color-primary-800: #5b21b6;
+  --color-primary-900: #4c1d95;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(124, 58, 237, 0.25) 0%, rgba(139, 92, 246, 0.12) 30%, transparent 75%), radial-gradient(ellipse 85% 65% at 90% 15%, rgba(109, 40, 217, 0.18) 0%, rgba(91, 33, 182, 0.08) 40%, transparent 70%);
+}
+:root.theme-nardo {
+  --color-primary: #808487;
+  --color-primary-50: #f4f5f5;
+  --color-primary-100: #e6e8e8;
+  --color-primary-200: #d1d4d5;
+  --color-primary-300: #b3b7b9;
+  --color-primary-400: #979ba0;
+  --color-primary-500: #808487;
+  --color-primary-600: #686b6e;
+  --color-primary-700: #56595c;
+  --color-primary-800: #474a4d;
+  --color-primary-900: #3c3f41;
+  --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(128, 132, 135, 0.25) 0%, rgba(151, 155, 160, 0.12) 30%, transparent 75%), radial-gradient(ellipse 85% 65% at 90% 15%, rgba(104, 107, 110, 0.18) 0%, rgba(86, 89, 92, 0.08) 40%, transparent 70%);
 }

@@ -380,7 +380,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
       isOpen: true,
       title: 'Comptabiliser la facture',
       message: 'Êtes-vous sûr de vouloir comptabiliser cette facture ? Cela va générer automatiquement les écritures de débit/crédit correspondantes dans le journal SCF.',
-      confirmBtnClass: 'bg-emerald-600 hover:bg-emerald-700',
+      confirmBtnClass: 'bg-primary-600 hover:bg-primary-700',
       onConfirm: async () => {
         setErrorMsg('');
         setIsProcessingComptabiliser(id);
@@ -467,7 +467,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
           onClick={() => { setActiveTab('VENTE'); setIsFormOpen(false); }}
           className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
             activeTab === 'VENTE'
-              ? 'bg-zinc-900 text-emerald-400 shadow-lg border border-zinc-800/80 shadow-emerald-500/5'
+              ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
               : 'text-zinc-500 hover:text-zinc-300'
           }`}
         >
@@ -477,7 +477,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
           onClick={() => { setActiveTab('ACHAT'); setIsFormOpen(false); }}
           className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
             activeTab === 'ACHAT'
-              ? 'bg-zinc-900 text-emerald-400 shadow-lg border border-zinc-800/80 shadow-emerald-500/5'
+              ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
               : 'text-zinc-500 hover:text-zinc-300'
           }`}
         >
@@ -526,16 +526,16 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
               </div>
             )}
             {/* Scan intelligent par IA */}
-            <div id="ai-scan-container" className="bg-gradient-to-b from-[#007A3D]/10 via-[#007A3D]/5 to-transparent p-6 rounded-2xl border border-[#007A3D]/25 space-y-5 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 relative overflow-hidden">
-              <div className="absolute -right-16 -top-16 w-32 h-32 bg-[#007A3D]/10 rounded-full blur-3xl pointer-events-none" />
+            <div id="ai-scan-container" className="bg-gradient-to-b from-primary/10 via-primary/5 to-transparent p-6 rounded-2xl border border-primary/25 space-y-5 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 relative overflow-hidden">
+              <div className="absolute -right-16 -top-16 w-32 h-32 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#007A3D]/15 text-[#10b981] border border-[#007A3D]/30 shadow-md">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-[#10b981] border border-primary/30 shadow-md">
                     <Sparkles className="w-5.5 h-5.5" />
                   </span>
                   <div>
                     <h4 className="text-sm font-extrabold text-zinc-100 uppercase tracking-wider flex items-center gap-2">
-                      Scan Intelligent par IA <span className="text-[10px] bg-[#007A3D]/20 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-mono">GEMINI</span>
+                      Scan Intelligent par IA <span className="text-[10px] bg-primary/20 text-primary-400 border border-primary-500/20 px-2 py-0.5 rounded-full font-mono">GEMINI</span>
                     </h4>
                     <p className="text-xs text-zinc-400 mt-0.5 font-medium leading-relaxed">Importez un scan ou un PDF pour pré-remplir instantanément la facture.</p>
                   </div>
@@ -549,7 +549,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-                <div className="relative border-2 border-dashed border-zinc-800/80 hover:border-emerald-500/40 bg-zinc-950/45 hover:bg-zinc-900/40 rounded-2xl p-6 text-center cursor-pointer transition-all duration-300 group hover:shadow-xl hover:shadow-[#007A3D]/5 flex flex-col justify-center min-h-[180px]">
+                <div className="relative border-2 border-dashed border-zinc-800/80 hover:border-primary-500/40 bg-zinc-950/45 hover:bg-zinc-900/40 rounded-2xl p-6 text-center cursor-pointer transition-all duration-300 group hover:shadow-xl hover:shadow-primary/5 flex flex-col justify-center min-h-[180px]">
                   <input
                     id="ai-scan-file-input"
                     type="file"
@@ -560,7 +560,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                     className="absolute inset-0 opacity-0 cursor-pointer z-10"
                   />
                   <div className="space-y-3.5 relative z-0">
-                    <div className="mx-auto h-12 w-12 rounded-2xl bg-zinc-900/90 border border-zinc-800/80 flex items-center justify-center text-zinc-400 group-hover:text-emerald-400 group-hover:border-emerald-500/30 group-hover:bg-emerald-500/5 group-hover:shadow-lg group-hover:shadow-[#007A3D]/10 transition-all duration-300">
+                    <div className="mx-auto h-12 w-12 rounded-2xl bg-zinc-900/90 border border-zinc-800/80 flex items-center justify-center text-zinc-400 group-hover:text-primary-400 group-hover:border-primary-500/30 group-hover:bg-primary-500/5 group-hover:shadow-lg group-hover:shadow-primary/10 transition-all duration-300">
                       <Upload className="w-5 h-5 group-hover:scale-110 transition-transform duration-300" />
                     </div>
                     <div className="text-xs font-bold text-zinc-200 group-hover:text-white transition-colors">
@@ -574,7 +574,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                           e.stopPropagation();
                           triggerMockScan();
                         }}
-                        className="relative z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/10 hover:bg-[#007A3D]/25 text-emerald-400 border border-[#007A3D]/30 hover:border-emerald-500/40 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 active:scale-95"
+                        className="relative z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-primary-500/10 hover:bg-primary/25 text-primary-400 border border-primary/30 hover:border-primary-500/40 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 active:scale-95"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         Simulation de démo IA
@@ -588,7 +588,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-primary-500" />
                       <div>
                         <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Facturation</p>
                         <p className="text-[9px] text-zinc-500 mt-0.5">Numéro & Date</p>
@@ -596,7 +596,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                     </div>
                     
                     <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-primary-500" />
                       <div>
                         <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Tiers & NIF</p>
                         <p className="text-[9px] text-zinc-500 mt-0.5">NIS, RC & AI</p>
@@ -604,7 +604,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                     </div>
 
                     <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-primary-500" />
                       <div>
                         <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Règlement</p>
                         <p className="text-[9px] text-zinc-500 mt-0.5">CASH, BANK, etc.</p>
@@ -612,7 +612,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                     </div>
 
                     <div className="p-2.5 bg-zinc-900/30 border border-zinc-900 rounded-xl flex items-center gap-2.5">
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-primary-500" />
                       <div>
                         <p className="text-[10px] font-black text-zinc-200 uppercase tracking-wide">Lignes d'articles</p>
                         <p className="text-[9px] text-zinc-500 mt-0.5">Qte, Prix & TVA</p>
@@ -814,12 +814,12 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <h4 className="text-xs font-black uppercase tracking-widest text-zinc-400 flex items-center gap-2">
                   Lignes d'Articles / Prestations
-                  <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">
+                  <span className="text-[10px] bg-primary-500/10 text-primary-400 border border-primary-500/20 px-2 py-0.5 rounded-full font-bold">
                     {items.length} {items.length <= 1 ? 'article' : 'articles'}
                   </span>
                 </h4>
                 <span className="text-[11px] text-zinc-400 font-medium flex items-center gap-1.5 bg-zinc-900/60 px-2.5 py-1 rounded-lg border border-zinc-800/60">
-                  <Pencil className="w-3 h-3 text-emerald-400" />
+                  <Pencil className="w-3 h-3 text-primary-400" />
                   Désignation et valeurs modifiables directement
                 </span>
               </div>
@@ -896,7 +896,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                       return (
                         <div key={it.id || idx} className="bg-zinc-950/60 border border-zinc-850 rounded-2xl p-4 space-y-3 shadow-md">
                           <div className="flex items-center justify-between gap-2 border-b border-zinc-850/60 pb-2.5">
-                            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-primary-400 bg-primary-500/10 px-2 py-0.5 rounded-lg border border-primary-500/20">
                               Ligne #{idx + 1}
                             </span>
                             <div className="flex items-center gap-2">
@@ -916,7 +916,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
 
                           <div>
                             <label className="block text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider mb-1 flex items-center gap-1">
-                              <Pencil className="w-3 h-3 text-emerald-400" />
+                              <Pencil className="w-3 h-3 text-primary-400" />
                               Désignation (Modifiable)
                             </label>
                             <input
@@ -924,7 +924,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                               value={desc}
                               onChange={(e) => handleUpdateItem(it.id, { description: e.target.value })}
                               placeholder="Désignation de l'article"
-                              className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-zinc-100 font-bold text-xs focus:outline-none transition-colors"
+                              className="w-full bg-zinc-900 border border-zinc-800 focus:border-primary-500 rounded-xl px-3 py-2 text-zinc-100 font-bold text-xs focus:outline-none transition-colors"
                             />
                           </div>
 
@@ -938,7 +938,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                                 min="1"
                                 value={qty}
                                 onChange={(e) => handleUpdateItem(it.id, { quantity: Math.max(1, parseInt(e.target.value) || 1) })}
-                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none"
+                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-primary-500 rounded-xl px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none"
                               />
                             </div>
                             <div>
@@ -950,7 +950,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                                 min="0"
                                 value={price}
                                 onChange={(e) => handleUpdateItem(it.id, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
-                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-2 py-1.5 text-end font-mono font-bold text-xs text-zinc-100 focus:outline-none"
+                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-primary-500 rounded-xl px-2 py-1.5 text-end font-mono font-bold text-xs text-zinc-100 focus:outline-none"
                               />
                             </div>
                             <div>
@@ -960,7 +960,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                               <select
                                 value={tva}
                                 onChange={(e) => handleUpdateItem(it.id, { tvaRate: parseInt(e.target.value) })}
-                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-emerald-500 rounded-xl px-1.5 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none"
+                                className="w-full bg-zinc-900 border border-zinc-800 focus:border-primary-500 rounded-xl px-1.5 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none"
                               >
                                 <option value="19">19%</option>
                                 <option value="9">9%</option>
@@ -1008,7 +1008,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                                       value={desc}
                                       onChange={(e) => handleUpdateItem(it.id, { description: e.target.value })}
                                       placeholder="Désignation de l'article"
-                                      className="w-full bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-zinc-100 font-bold text-xs focus:outline-none transition-all"
+                                      className="w-full bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-primary-500 rounded-lg px-2.5 py-1.5 text-zinc-100 font-bold text-xs focus:outline-none transition-all"
                                     />
                                     <Pencil className="w-3 h-3 text-zinc-600 group-hover:text-zinc-400 absolute end-2.5 pointer-events-none transition-colors" />
                                   </div>
@@ -1019,7 +1019,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                                     min="1"
                                     value={qty}
                                     onChange={(e) => handleUpdateItem(it.id, { quantity: Math.max(1, parseInt(e.target.value) || 1) })}
-                                    className="w-16 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none transition-all mx-auto"
+                                    className="w-16 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-primary-500 rounded-lg px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-100 focus:outline-none transition-all mx-auto"
                                   />
                                 </td>
                                 <td className="px-3 py-2.5 text-end">
@@ -1029,7 +1029,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                                       min="0"
                                       value={price}
                                       onChange={(e) => handleUpdateItem(it.id, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
-                                      className="w-24 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2 py-1.5 text-end font-mono font-bold text-xs text-zinc-100 focus:outline-none transition-all"
+                                      className="w-24 bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-primary-500 rounded-lg px-2 py-1.5 text-end font-mono font-bold text-xs text-zinc-100 focus:outline-none transition-all"
                                     />
                                     <span className="text-[10px] text-zinc-500 font-bold font-mono">DA</span>
                                   </div>
@@ -1038,14 +1038,14 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                                   <select
                                     value={tva}
                                     onChange={(e) => handleUpdateItem(it.id, { tvaRate: parseInt(e.target.value) })}
-                                    className="bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-emerald-500 rounded-lg px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-200 focus:outline-none transition-all"
+                                    className="bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-primary-500 rounded-lg px-2 py-1.5 text-center font-mono font-bold text-xs text-zinc-200 focus:outline-none transition-all"
                                   >
                                     <option value="19">19%</option>
                                     <option value="9">9%</option>
                                     <option value="0">0%</option>
                                   </select>
                                 </td>
-                                <td className="px-4 py-2.5 text-end font-mono font-bold text-emerald-400">
+                                <td className="px-4 py-2.5 text-end font-mono font-bold text-primary-400">
                                   {((qty || 0) * (price || 0))?.toLocaleString()} DA
                                 </td>
                                 <td className="px-3 py-2.5 text-end">
@@ -1220,7 +1220,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                 <div key={it.id || i} className="p-3 bg-zinc-950/60 border border-zinc-850 rounded-xl space-y-1.5 text-xs">
                   <div className="flex justify-between items-start">
                     <span className="font-bold text-zinc-100">{desc}</span>
-                    <span className="font-mono font-bold text-emerald-400">{((qty || 0) * (price || 0))?.toLocaleString()} DA HT</span>
+                    <span className="font-mono font-bold text-primary-400">{((qty || 0) * (price || 0))?.toLocaleString()} DA HT</span>
                   </div>
                   <div className="flex justify-between text-[11px] text-zinc-400 font-mono">
                     <span>{qty} × {(price || 0)?.toLocaleString()} DA</span>
@@ -1365,7 +1365,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                 <div className="flex justify-between items-center bg-zinc-950/60 p-3 rounded-xl border border-zinc-850">
                   <div>
                     <span className="text-zinc-500 text-[10px] uppercase font-bold block">Total TTC</span>
-                    <span className="font-mono font-black text-emerald-400 text-sm">{(facture.totalTTC || 0)?.toLocaleString()} DA</span>
+                    <span className="font-mono font-black text-primary-400 text-sm">{(facture.totalTTC || 0)?.toLocaleString()} DA</span>
                   </div>
                   <span className="inline-flex items-center rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[10px] font-black text-zinc-300 font-mono uppercase">
                     {facture.paymentMethod}
@@ -1382,7 +1382,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   </button>
                   <button
                     onClick={() => handleEditClick(facture)}
-                    className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-3 py-1.5 bg-primary-500/10 hover:bg-primary-500/20 text-primary-400 border border-primary-500/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Modifier
@@ -1545,7 +1545,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   setConfirmState(prev => ({ ...prev, isOpen: false }));
                   confirmState.onConfirm();
                 }}
-                className={`px-4.5 py-2.5 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg cursor-pointer transition-all ${confirmState.confirmBtnClass === 'bg-emerald-600 hover:bg-emerald-700' ? 'bg-success hover:bg-success/90 shadow-success/15' : 'bg-danger hover:bg-danger/90 shadow-danger/15'}`}
+                className={`px-4.5 py-2.5 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg cursor-pointer transition-all ${confirmState.confirmBtnClass === 'bg-primary-600 hover:bg-primary-700' ? 'bg-success hover:bg-success/90 shadow-success/15' : 'bg-danger hover:bg-danger/90 shadow-danger/15'}`}
               >
                 Confirmer
               </button>

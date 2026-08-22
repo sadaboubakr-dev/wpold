@@ -207,7 +207,7 @@ export function Login() {
   return (
     <div
       dir={dir}
-      className="relative min-h-screen flex flex-col justify-center py-10 sm:px-6 lg:px-8 overflow-hidden selection:bg-[#007A3D] selection:text-white transition-colors duration-300"
+      className="relative min-h-screen flex flex-col justify-center py-10 sm:px-6 lg:px-8 overflow-hidden selection:bg-primary selection:text-white transition-colors duration-300"
     >
       {/* Ambient Lighting Orbs with Smooth Clear Green & Red Atmosphere */}
       <div className="ambient-lighting-bg">
@@ -227,11 +227,11 @@ export function Login() {
         <button
           type="button"
           onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')}
-          className="group flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all duration-300 backdrop-blur-2xl border border-white/10 dark:border-white/10 light:border-slate-200/90 border-l-[3px] border-l-[#007A3D] bg-zinc-900/65 dark:bg-zinc-900/65 light:bg-white/85 text-zinc-100 dark:text-zinc-100 light:text-slate-800 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.12)] light:shadow-[0_6px_16px_-4px_rgba(15,23,42,0.06),inset_0_1px_0_0_rgba(255,255,255,0.9)] hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-400 dark:hover:text-emerald-400 light:hover:text-emerald-600 hover:shadow-[0_8px_24px_rgba(0,122,61,0.2)] active:scale-95 cursor-pointer"
+          className="group flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all duration-300 backdrop-blur-2xl border border-white/10 dark:border-white/10 light:border-slate-200/90 border-l-[3px] border-l-primary bg-zinc-900/65 dark:bg-zinc-900/65 light:bg-white/85 text-zinc-100 dark:text-zinc-100 light:text-slate-800 shadow-[0_6px_20px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_0_rgba(255,255,255,0.12)] light:shadow-[0_6px_16px_-4px_rgba(15,23,42,0.06),inset_0_1px_0_0_rgba(255,255,255,0.9)] hover:border-primary-500/50 hover:bg-primary-500/10 hover:text-primary-400 dark:hover:text-primary-400 light:hover:text-primary-600 hover:shadow-[0_8px_24px_color-mix(in_srgb,var(--color-primary)_20%,transparent)] active:scale-95 cursor-pointer"
           title="Changer de langue / تغيير اللغة"
         >
-          <div className="p-1 rounded-lg bg-emerald-500/15 border border-emerald-500/25 group-hover:bg-emerald-500/25 transition-colors">
-            <Globe className="w-3.5 h-3.5 text-emerald-400 light:text-emerald-600" />
+          <div className="p-1 rounded-lg bg-primary-500/15 border border-primary-500/25 group-hover:bg-primary-500/25 transition-colors">
+            <Globe className="w-3.5 h-3.5 text-primary-400 light:text-primary-600" />
           </div>
           <span className="tracking-wide">{lang === 'fr' ? 'العربية' : 'Français'}</span>
         </button>
@@ -248,8 +248,8 @@ export function Login() {
           className="flex justify-center"
         >
           <div className="relative group">
-            <div className="absolute -inset-2 bg-gradient-to-r from-[#00964b] via-[#007A3D] to-emerald-500 rounded-3xl blur-lg opacity-40 group-hover:opacity-65 transition duration-500" />
-            <div className="relative w-24 h-24 bg-white border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-[#007A3D]/35">
+            <div className="absolute -inset-2 bg-gradient-to-r from-primary-400 via-primary to-primary-500 rounded-3xl blur-lg opacity-40 group-hover:opacity-65 transition duration-500" />
+            <div className="relative w-24 h-24 bg-white border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-primary/35">
               <img src={appLogo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-md rounded-lg" style={{ width: `${(logoScaleLogin / 100) * 4}rem`, height: `${(logoScaleLogin / 100) * 4}rem` }} />
             </div>
           </div>
@@ -262,7 +262,7 @@ export function Login() {
           transition={{ delay: 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="text-center mt-5"
         >
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10px] uppercase tracking-widest font-black bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 backdrop-blur-md mb-2 shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10px] uppercase tracking-widest font-black bg-primary-500/10 dark:bg-primary-500/15 border border-primary-500/25 text-primary-600 dark:text-primary-400 backdrop-blur-md mb-2 shadow-sm">
             Système Comptable Financier (SCF) Algérien
           </div>
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-[#686A6C] dark:text-[#686A6C]">
@@ -295,7 +295,7 @@ export function Login() {
           className="ambient-card py-8 px-6 sm:px-10 rounded-3xl relative overflow-hidden"
         >
           {/* Top Emerald Specular Reflection Line */}
-          <div className="absolute top-0 left-6 right-6 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent pointer-events-none" />
+          <div className="absolute top-0 left-6 right-6 h-[1px] bg-gradient-to-r from-transparent via-primary-400/40 to-transparent pointer-events-none" />
 
           <form className="space-y-5" onSubmit={handleSubmit}>
             {error && (
@@ -315,9 +315,9 @@ export function Login() {
               <motion.div
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
+                className="bg-primary-500/10 border border-primary-500/25 text-primary-700 dark:text-primary-300 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium flex gap-2.5 items-start backdrop-blur-md shadow-sm"
               >
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-4 w-4 text-primary-500 shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p>{success}</p>
                 </div>
@@ -330,14 +330,14 @@ export function Login() {
               </label>
               <div className="relative rounded-2xl">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <Mail className="h-4.5 w-4.5 text-emerald-600/70 dark:text-emerald-400/70" />
+                  <Mail className="h-4.5 w-4.5 text-primary-600/70 dark:text-primary-400/70" />
                 </div>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-[#007A3D] dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-[#007A3D]/15 dark:focus:ring-emerald-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-primary dark:focus:border-primary-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-primary/15 dark:focus:ring-primary-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
                   placeholder="admin@compta-algerie.dz"
                 />
               </div>
@@ -351,14 +351,14 @@ export function Login() {
               </div>
               <div className="relative rounded-2xl">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <Lock className="h-4.5 w-4.5 text-emerald-600/70 dark:text-emerald-400/70" />
+                  <Lock className="h-4.5 w-4.5 text-primary-600/70 dark:text-primary-400/70" />
                 </div>
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-[#007A3D] dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-[#007A3D]/15 dark:focus:ring-emerald-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-primary dark:focus:border-primary-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-primary/15 dark:focus:ring-primary-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
                   placeholder="••••••••"
                 />
               </div>
@@ -369,7 +369,7 @@ export function Login() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="relative group w-full flex justify-center items-center gap-2 py-3.5 px-5 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-[#00964b] via-[#007A3D] to-[#014d26] hover:brightness-110 transition-all duration-300 shadow-lg shadow-[#007A3D]/30 border border-white/20 active:scale-[0.99] disabled:opacity-50 cursor-pointer overflow-hidden"
+                className="relative group w-full flex justify-center items-center gap-2 py-3.5 px-5 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-primary-400 via-primary to-primary-700 hover:brightness-110 transition-all duration-300 shadow-lg shadow-primary/30 border border-white/20 active:scale-[0.99] disabled:opacity-50 cursor-pointer overflow-hidden"
               >
                 <div className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
                 {isLoading ? (
@@ -406,7 +406,7 @@ export function Login() {
                   setError('');
                   setSuccess('');
                 }}
-                className="text-xs sm:text-sm font-bold text-[#007A3D] dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 transition cursor-pointer focus:outline-none"
+                className="text-xs sm:text-sm font-bold text-primary dark:text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition cursor-pointer focus:outline-none"
               >
                 {isSignUp
                   ? lang === 'ar'

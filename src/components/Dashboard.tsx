@@ -278,16 +278,16 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
       <div 
         className="relative rounded-2xl overflow-hidden p-4 sm:p-5 md:p-6 backdrop-blur-xl border transition-all duration-300 text-white dark:text-zinc-300"
         style={{
-          background: 'linear-gradient(135deg, rgba(0, 122, 61, 0.92) 0%, rgba(0, 150, 75, 0.88) 100%)',
-          borderColor: 'rgba(0, 122, 61, 0.4)',
-          boxShadow: '0 4px 16px rgba(0, 122, 61, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)'
+          background: 'linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 92%, transparent) 0%, color-mix(in srgb, var(--color-primary-400) 88%, transparent) 100%)',
+          borderColor: 'color-mix(in srgb, var(--color-primary) 40%, transparent)',
+          boxShadow: '0 4px 16px color-mix(in srgb, var(--color-primary) 35%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.3)'
         }}
       >
         
         {/* Subtle Ambient Gradients for Depth */}
         <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/10 via-transparent to-black/5 pointer-events-none" />
         <div className="absolute -top-24 -right-24 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-emerald-300/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-primary-300/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 lg:gap-6">
           {/* Left: Enterprise title & summary */}
@@ -323,10 +323,10 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
           <div className="w-full xl:w-auto shrink-0 flex">
             <div className="bg-white/10 backdrop-blur-md border border-white/20 shadow-sm rounded-xl p-4 flex flex-col gap-3 flex-1">
               <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-100 flex items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase tracking-widest text-primary-100 flex items-center gap-1.5">
                   <Building2 className="w-3.5 h-3.5" /> Informations Légales
                 </span>
-                <span className="text-[9px] font-black uppercase tracking-widest text-emerald-50 bg-white/10 px-2 py-1 rounded-md border border-white/10 flex items-center gap-1.5">
+                <span className="text-[9px] font-black uppercase tracking-widest text-primary-50 bg-white/10 px-2 py-1 rounded-md border border-white/10 flex items-center gap-1.5">
                   <Award className="w-3 h-3" />
                   {enterprise.regime === 'REEL' ? 'Régime du Réel' : `IFU (${enterprise.ifuRate}%)`}
                 </span>
@@ -334,25 +334,25 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
               
               <div className="grid grid-cols-2 gap-x-8 sm:gap-x-12 gap-y-3">
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
                     <Fingerprint className="w-3 h-3" /> NIF
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.nif || '—'}</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
                     <Hash className="w-3 h-3" /> NIS
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.nis || '—'}</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
                     <Building2 className="w-3 h-3" /> RC
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.rc || '—'}</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-emerald-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
                     <Receipt className="w-3 h-3" /> Art. Impo (AI)
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.ai || '—'}</span>
@@ -369,8 +369,8 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="ambient-card p-6 rounded-2xl flex justify-between items-start reflection-shine">
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">{t('dashboard.salesHT')}</span>
-            <div className="text-2xl font-black font-mono text-emerald-500 dark:text-emerald-400 tracking-tight">
-              {totalSalesHT?.toLocaleString()} <span className="text-xs font-semibold text-emerald-500/70 dark:text-emerald-400/70">DA</span>
+            <div className="text-2xl font-black font-mono text-primary-500 dark:text-primary-400 tracking-tight">
+              {totalSalesHT?.toLocaleString()} <span className="text-xs font-semibold text-primary-500/70 dark:text-primary-400/70">DA</span>
             </div>
             <span className="text-[10px] text-success font-bold flex items-center gap-1">
               <ArrowUpRight className="w-4 h-4 shrink-0 text-success" /> {t('dashboard.accounts70')}
@@ -436,7 +436,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
           <div className="ambient-card rounded-2xl overflow-hidden">
             <div className="px-6 py-4.5 border-b border-zinc-800/80 flex justify-between items-center bg-zinc-900/60 backdrop-blur-md">
               <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider flex items-center gap-2">
-                <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_rgba(0,122,61,0.5)]" />
+                <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_color-mix(in srgb, var(--color-primary) 50%, transparent)]" />
                 Factures à comptabiliser ({draftInvoices.length})
               </h3>
               <button 
@@ -478,7 +478,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
           {/* Quick Stats on standard counts */}
           <div className="ambient-card rounded-2xl p-6 space-y-5">
             <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider flex items-center gap-2">
-              <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_rgba(0,122,61,0.5)]" />
+              <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_color-mix(in srgb, var(--color-primary) 50%, transparent)]" />
               Répartition des Écritures par Journal
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 text-center">
@@ -487,7 +487,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
                 return (
                   <div key={j} className="bg-zinc-950/40 p-4 rounded-xl border border-zinc-800/60 space-y-1.5 hover:border-zinc-700/90 transition-all hover:scale-[1.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                     <div className="text-[10px] uppercase font-black text-zinc-400 tracking-widest">{j}</div>
-                    <div className="text-2xl font-black font-mono text-emerald-400 leading-none drop-shadow-sm">{count}</div>
+                    <div className="text-2xl font-black font-mono text-primary-400 leading-none drop-shadow-sm">{count}</div>
                     <div className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider">écritures</div>
                   </div>
                 );
@@ -506,7 +506,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
             <div className="space-y-4.5 text-xs text-zinc-400">
               {/* Step 1 */}
               <div className="flex gap-3.5">
-                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_rgba(0,122,61,0.2)]">
+                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_color-mix(in srgb, var(--color-primary) 20%, transparent)]">
                   1
                 </div>
                 <div>
@@ -517,7 +517,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
 
               {/* Step 2 */}
               <div className="flex gap-3.5">
-                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_rgba(0,122,61,0.2)]">
+                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_color-mix(in srgb, var(--color-primary) 20%, transparent)]">
                   2
                 </div>
                 <div>
@@ -528,7 +528,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
 
               {/* Step 3 */}
               <div className="flex gap-3.5">
-                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_rgba(0,122,61,0.2)]">
+                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_color-mix(in srgb, var(--color-primary) 20%, transparent)]">
                   3
                 </div>
                 <div>
@@ -539,7 +539,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
 
               {/* Step 4 */}
               <div className="flex gap-3.5">
-                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_rgba(0,122,61,0.2)]">
+                <div className="bg-primary/15 text-primary-300 font-extrabold rounded-full w-6 h-6 flex items-center justify-center shrink-0 border border-primary/30 text-xs shadow-[0_0_10px_color-mix(in srgb, var(--color-primary) 20%, transparent)]">
                   4
                 </div>
                 <div>
@@ -568,12 +568,12 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
               <div 
                 className="p-2.5 rounded-xl shrink-0"
                 style={{
-                  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.05) 100%)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.2), 0 0 12px rgba(16,185,129,0.2)',
+                  background: 'linear-gradient(135deg, color-mix(in srgb, var(--color-primary-400) 20%, transparent) 0%, color-mix(in srgb, var(--color-primary-400) 5%, transparent) 100%)',
+                  border: '1px solid color-mix(in srgb, var(--color-primary-400) 30%, transparent)',
+                  boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.2), 0 0 12px color-mix(in srgb, var(--color-primary-400) 20%, transparent)',
                 }}
               >
-                <CheckCircle className="w-4 h-4 text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                <CheckCircle className="w-4 h-4 text-primary-400 drop-shadow-[0_0_8px_color-mix(in srgb, var(--color-primary-400) 50%, transparent)]" />
               </div>
               <div className="min-w-0">
                 <span className="block font-black text-zinc-900 dark:text-white text-xs sm:text-sm truncate tracking-wide">
@@ -588,10 +588,10 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
             <span 
               className="px-3 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-full shrink-0 relative z-10"
               style={{
-                background: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                background: 'color-mix(in srgb, var(--color-primary-400) 10%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--color-primary-400) 30%, transparent)',
                 color: '#34d399',
-                boxShadow: '0 0 10px rgba(16, 185, 129, 0.1)'
+                boxShadow: '0 0 10px color-mix(in srgb, var(--color-primary-400) 10%, transparent)'
               }}
             >
               Certifié
