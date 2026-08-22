@@ -812,13 +812,29 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               )}
 
               <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
-                  <span className="text-zinc-500 font-medium block">Hôte DB</span>
-                  <span className="text-zinc-300 font-bold font-mono break-all">{dbStatus?.postgres.host || 'Chargement...'}</span>
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 col-span-2 flex items-center justify-between">
+                  <div>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Mode de Connexion</span>
+                    <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
+                      <CloudLightning className="w-3 h-3 text-emerald-400" />
+                      {dbStatus?.postgres.mode === 'SUPABASE_CONNECTION_POOLER' ? 'Connection Pooler (Port 6543 / Transaction Mode)' : (dbStatus?.postgres.mode || 'PostgreSQL')}
+                    </span>
+                  </div>
+                  {dbStatus?.postgres.projectRef && (
+                    <span className="text-[10px] font-mono bg-zinc-900 px-2 py-0.5 rounded text-zinc-400 border border-zinc-800">
+                      Ref: {dbStatus.postgres.projectRef}
+                    </span>
+                  )}
                 </div>
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
-                  <span className="text-zinc-500 font-medium block">Base de données</span>
-                  <span className="text-zinc-300 font-bold font-mono break-all">{dbStatus?.postgres.database || 'Chargement...'}</span>
+                  <span className="text-zinc-500 font-medium block">Hôte DB / Pooler</span>
+                  <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">{dbStatus?.postgres.host || 'Chargement...'}</span>
+                </div>
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
+                  <span className="text-zinc-500 font-medium block">Port & Utilisateur</span>
+                  <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">
+                    Port {dbStatus?.postgres.port || '6543'} ({dbStatus?.postgres.user || 'postgres'})
+                  </span>
                 </div>
               </div>
 

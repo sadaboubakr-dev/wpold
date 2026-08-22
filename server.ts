@@ -320,45 +320,90 @@ function createDefaultState(): MultiCompanyDB {
   };
 }
 
-// --- SUPABASE POSTGRESQL CONNECTION & OPERATIONS ---
-const rawDbHost = process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co';
+// --- SUPABASE POSTGRESQL & API POOLING CONFIGURATION ---
+const DEFAULT_PROJECT_REF = 'vtebnrysnzasnsyoynqf';
+const rawProjectRef = 
+  process.env.SUPABASE_PROJECT_REF || 
+  (process.env.SUPABASE_URL ? process.env.SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] : null) || 
+  DEFAULT_PROJECT_REF;
+
+const rawDbHost = process.env.SUPABASE_POOLER_HOST || process.env.SUPABASE_DB_HOST || `aws-0-eu-central-1.pooler.supabase.com`;
+const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+
+// Priority resolution for PostgreSQL Connection String (Pooler priority for Serverless)
+const connectionString = 
+  process.env.SUPABASE_POOLER_URL ||
+  process.env.DATABASE_URL || 
+  process.env.POSTGRES_PRISMA_URL ||
+  process.env.POSTGRES_URL || 
+  process.env.SUPABASE_DATABASE_URL ||
+  (cleanDbHost.startsWith('postgres://') || cleanDbHost.startsWith('postgresql://') ? cleanDbHost : null) ||
+  process.env.POSTGRES_URL_NON_POOLING;
+
+const isExplicitPooler = 
+  Boolean(process.env.SUPABASE_POOLER_URL) || 
+  Boolean(process.env.POSTGRES_PRISMA_URL) || 
+  (connectionString && (connectionString.includes(':6543') || connectionString.includes('pooler.supabase.com') || connectionString.includes('pgbouncer=true'))) ||
+  cleanDbHost.includes('pooler.supabase.com');
+
+const dbPort = process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : (isExplicitPooler || cleanDbHost.includes('pooler.supabase.com') ? 6543 : 6543);
+
+// In Supabase Connection Pooling (port 6543 or pooler.supabase.com), username must be formatted as postgres.[project_ref]
+let dbUser = process.env.SUPABASE_DB_USER || 'postgres';
+if ((dbPort === 6543 || cleanDbHost.includes('pooler.supabase.com')) && !dbUser.includes('.') && rawProjectRef) {
+  dbUser = `${dbUser}.${rawProjectRef}`;
+}
 
 let SUPABASE_CONFIG: any = {};
-
-const connectionString = 
-  process.env.POSTGRES_URL_NON_POOLING || 
-  process.env.POSTGRES_URL || 
-  process.env.DATABASE_URL || 
-  (rawDbHost.startsWith('postgres://') || rawDbHost.startsWith('postgresql://') ? rawDbHost : null);
 
 if (connectionString) {
   SUPABASE_CONFIG = {
     connectionString,
     ssl: { rejectUnauthorized: false },
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 30000,
-    max: process.env.VERCEL ? 5 : 20, // Avoid connection exhaustion on Serverless
+    max: process.env.VERCEL ? 5 : 15, // Serverless-optimized connection pool limit
     allowExitOnIdle: true,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000
   };
 } else {
-  const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
   SUPABASE_CONFIG = {
     host: cleanDbHost,
-    port: process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : 6543,
+    port: dbPort,
     database: process.env.SUPABASE_DB_NAME || 'postgres',
-    user: process.env.SUPABASE_DB_USER || 'postgres',
+    user: dbUser,
     password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
     ssl: { rejectUnauthorized: false },
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 30000,
-    max: process.env.VERCEL ? 5 : 20, // Avoid connection exhaustion on Serverless
+    max: process.env.VERCEL ? 5 : 15,
     allowExitOnIdle: true,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000
   };
 }
+
+// Server-side Supabase REST/PostgREST API Client for HTTP Pooling
+const supabaseServerUrl = (
+  process.env.SUPABASE_URL || 
+  process.env.VITE_SUPABASE_URL || 
+  `https://${rawProjectRef}.supabase.co`
+).replace(/\/+$/, '').trim();
+
+const supabaseServerKey = (
+  process.env.SUPABASE_SERVICE_ROLE_KEY || 
+  process.env.SUPABASE_ANON_KEY || 
+  process.env.VITE_SUPABASE_ANON_KEY || 
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ0ZWJucnlzbnphc25zeW95bnFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNTY0MjIsImV4cCI6MjA5OTgzMjQyMn0.ZSCNWxNdwlTHuvSTiZcy9o31Tk7omp_82zZ1qGOFqyo'
+).trim();
+
+export const supabaseServer = createClient(supabaseServerUrl, supabaseServerKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false
+  }
+});
 
 let pgPoolInstance: any = null;
 function getPgPool() {
@@ -1295,16 +1340,25 @@ app.get('/api/debug/db-status', async (req: any, res) => {
     timestamp: new Date().toISOString(),
     postgres: {
       connected: false,
-      host: SUPABASE_CONFIG.host,
-      database: SUPABASE_CONFIG.database,
-      user: SUPABASE_CONFIG.user,
+      mode: isExplicitPooler || cleanDbHost.includes('pooler.supabase.com') || dbPort === 6543 ? 'SUPABASE_CONNECTION_POOLER' : 'DIRECT_POSTGRESQL',
+      host: SUPABASE_CONFIG.host || (SUPABASE_CONFIG.connectionString ? 'via connectionString' : cleanDbHost),
+      port: SUPABASE_CONFIG.port || dbPort,
+      database: SUPABASE_CONFIG.database || 'postgres',
+      user: SUPABASE_CONFIG.user || dbUser,
+      projectRef: rawProjectRef,
       error: null,
       pingMs: null,
       tableCounts: {}
+    },
+    supabaseApi: {
+      connected: false,
+      url: supabaseServerUrl,
+      error: null,
+      pingMs: null
     }
   };
 
-  // 1. Check Postgres
+  // 1. Check Postgres Connection Pool
   try {
     const pool = getPgPool();
     const startTime = Date.now();
@@ -1326,6 +1380,23 @@ app.get('/api/debug/db-status', async (req: any, res) => {
     client.release();
   } catch (pgErr: any) {
     status.postgres.error = pgErr.message;
+  }
+
+  // 2. Check Supabase REST API
+  try {
+    const startApiTime = Date.now();
+    const { data: usersData, error: apiErr } = await supabaseServer
+      .from('users')
+      .select('id', { count: 'exact', head: true });
+    
+    status.supabaseApi.pingMs = Date.now() - startApiTime;
+    if (apiErr && apiErr.message && !apiErr.message.includes('permission denied')) {
+      status.supabaseApi.error = apiErr.message;
+    } else {
+      status.supabaseApi.connected = true;
+    }
+  } catch (apiErr: any) {
+    status.supabaseApi.error = apiErr.message;
   }
 
   res.json(status);
