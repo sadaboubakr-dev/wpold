@@ -58,5 +58,8 @@
     "@types/react-dom": "^19.2.3",
     "@types/stylis": "^4.2.7"
   },
-  "main": "dist/server.cjs"
+  "main": "dist/server.cjs",
+  "engines": {
+    "node": ">=18.0.0"
+  }
 }
