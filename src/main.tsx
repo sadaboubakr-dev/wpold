@@ -7,6 +7,8 @@ import { registerSW } from 'virtual:pwa-register';
 registerSW({ immediate: true });
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Login } from './pages/auth/Login';
+import { LoadingScreen } from './components/LoadingScreen';
+
 
 const App = lazy(() => import('./App.tsx'));
 
@@ -68,10 +70,7 @@ function RootComponent() {
   
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-zinc-300">
-        <div className="w-10 h-10 border-3 border-primary-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <span className="text-sm font-medium">Chargement de l'application...</span>
-      </div>
+      <LoadingScreen />
     );
   }
   
@@ -82,10 +81,7 @@ function RootComponent() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-zinc-300">
-          <div className="w-10 h-10 border-3 border-primary-500 border-t-transparent rounded-full animate-spin mb-4" />
-          <span className="text-sm font-medium">Chargement du tableau de bord...</span>
-        </div>
+        <LoadingScreen />
       }
     >
       <App />

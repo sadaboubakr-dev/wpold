@@ -56,6 +56,7 @@ import {
   ListItemText,
   Divider,
   CircularProgress,
+  LinearProgress,
   Alert,
   Select,
   MenuItem,
@@ -1099,7 +1100,7 @@ export default function App() {
       <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
         <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
           <CssBaseline />
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: '#ffffff', p: 3 }}>
             <Paper sx={{ p: 4, maxWidth: 400, width: '100%', textAlign: 'center', border: 1, borderColor: 'divider' }}>
               <Box sx={{ mx: 'auto', mb: 2, width: 48, height: 48, bgcolor: 'rgba(239, 68, 68, 0.1)', color: 'error.main', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <CloseIcon />
@@ -1126,10 +1127,12 @@ export default function App() {
         <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
           <CssBaseline />
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
-            <CircularProgress size={40} sx={{ mb: 2 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
-              {t('app.loading')}
-            </Typography>
+            <Box className="animate-pulse" sx={{ mb: 4, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <img src="/logo.svg" alt="Logo" style={{ width: '80px', height: '80px', objectFit: 'contain' }} />
+            </Box>
+            <Box sx={{ width: '200px' }}>
+              <LinearProgress sx={{ borderRadius: 2, height: 6, bgcolor: 'divider', '& .MuiLinearProgress-bar': { borderRadius: 2 } }} />
+            </Box>
           </Box>
         </ThemeProvider>
       </CacheProvider>
@@ -2058,10 +2061,9 @@ export default function App() {
             <Suspense
               fallback={
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 8 }}>
-                  <CircularProgress size={36} sx={{ color: "var(--color-primary)", mb: 2 }} />
-                  <Typography variant="body2" sx={{ color: theme === 'dark' ? '#9ca3af' : '#6b7280', fontWeight: 500 }}>
-                    {t('common.loading', 'Chargement du module...')}
-                  </Typography>
+                  <Box sx={{ width: '150px' }}>
+                    <LinearProgress sx={{ borderRadius: 2, height: 4, bgcolor: 'divider', '& .MuiLinearProgress-bar': { borderRadius: 2 } }} />
+                  </Box>
                 </Box>
               }
             >

@@ -337,8 +337,10 @@ if (connectionString) {
     ssl: { rejectUnauthorized: false },
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
-    max: process.env.VERCEL ? 1 : 10, // Avoid connection exhaustion on Serverless
-    allowExitOnIdle: true
+    max: process.env.VERCEL ? 5 : 20, // Avoid connection exhaustion on Serverless
+    allowExitOnIdle: true,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000
   };
 } else {
   const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
@@ -351,8 +353,10 @@ if (connectionString) {
     ssl: { rejectUnauthorized: false },
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
-    max: process.env.VERCEL ? 1 : 10, // Avoid connection exhaustion on Serverless
-    allowExitOnIdle: true
+    max: process.env.VERCEL ? 5 : 20, // Avoid connection exhaustion on Serverless
+    allowExitOnIdle: true,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000
   };
 }
 

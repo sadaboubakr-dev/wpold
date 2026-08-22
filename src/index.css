@@ -741,3 +741,11 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   --color-primary-900: #3c3f41;
   --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(128, 132, 135, 0.25) 0%, rgba(151, 155, 160, 0.12) 30%, transparent 75%), radial-gradient(ellipse 85% 65% at 90% 15%, rgba(104, 107, 110, 0.18) 0%, rgba(86, 89, 92, 0.08) 40%, transparent 70%);
 }
+
+@keyframes loading-bar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+.animate-loading-bar {
+  animation: loading-bar 1.5s infinite linear;
+}
