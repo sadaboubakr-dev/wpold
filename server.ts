@@ -322,33 +322,33 @@ function createDefaultState(): MultiCompanyDB {
 
 // --- SUPABASE POSTGRESQL & API POOLING CONFIGURATION ---
 const DEFAULT_PROJECT_REF = 'vtebnrysnzasnsyoynqf';
-const rawProjectRef = 
-  process.env.SUPABASE_PROJECT_REF || 
-  (process.env.SUPABASE_URL ? process.env.SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] : null) || 
+const rawProjectRef =
+  process.env.SUPABASE_PROJECT_REF ||
+  (process.env.SUPABASE_URL ? process.env.SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] : null) ||
   DEFAULT_PROJECT_REF;
 
-const rawDbHost = process.env.SUPABASE_POOLER_HOST || process.env.SUPABASE_DB_HOST || `aws-0-eu-central-1.pooler.supabase.com`;
-const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
-
-// Priority resolution for PostgreSQL Connection String (Pooler priority for Serverless)
-const connectionString = 
+// Prefer Supabase-specific URLs. Generic POSTGRES_PRISMA_URL/POSTGRES_URL values can
+// point at a different provider or an expired pooler tenant in Vercel projects.
+const configuredConnectionString =
   process.env.SUPABASE_POOLER_URL ||
-  process.env.DATABASE_URL || 
-  process.env.POSTGRES_PRISMA_URL ||
-  process.env.POSTGRES_URL || 
-  process.env.SUPABASE_DATABASE_URL ||
-  (cleanDbHost.startsWith('postgres://') || cleanDbHost.startsWith('postgresql://') ? cleanDbHost : null) ||
-  process.env.POSTGRES_URL_NON_POOLING;
+  process.env.POSTGRES_URL_NON_POOLING ||
+  process.env.SUPABASE_DATABASE_URL;
+const rawDbHost = process.env.SUPABASE_POOLER_HOST || process.env.SUPABASE_DB_HOST || `db.${rawProjectRef}.supabase.co`;
+const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+const connectionString = configuredConnectionString ||
+  (cleanDbHost.startsWith('postgres://') || cleanDbHost.startsWith('postgresql://') ? cleanDbHost : null);
 
-const isExplicitPooler = 
-  Boolean(process.env.SUPABASE_POOLER_URL) || 
-  Boolean(process.env.POSTGRES_PRISMA_URL) || 
+const isExplicitPooler = Boolean(process.env.SUPABASE_POOLER_URL) ||
   (connectionString && (connectionString.includes(':6543') || connectionString.includes('pooler.supabase.com') || connectionString.includes('pgbouncer=true'))) ||
   cleanDbHost.includes('pooler.supabase.com');
 
-const dbPort = process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : (isExplicitPooler || cleanDbHost.includes('pooler.supabase.com') ? 6543 : 6543);
+// Supabase direct connections use 5432; pooler connections use 6543.
+const configuredPort = Number.parseInt(process.env.SUPABASE_DB_PORT || '', 10);
+const dbPort = configuredPort === 5432 || configuredPort === 6543
+  ? configuredPort
+  : (isExplicitPooler ? 6543 : 5432);
 
-// In Supabase Connection Pooling (port 6543 or pooler.supabase.com), username must be formatted as postgres.[project_ref]
+// Pooler connections require postgres.[project_ref]; direct connections use postgres.
 let dbUser = process.env.SUPABASE_DB_USER || 'postgres';
 if ((dbPort === 6543 || cleanDbHost.includes('pooler.supabase.com')) && !dbUser.includes('.') && rawProjectRef) {
   dbUser = `${dbUser}.${rawProjectRef}`;
