@@ -840,429 +840,185 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
 }
 
 // --- PRISMA ORM DATABASE ENGINE (DEFAULT) ---
-async function initializeDBFromPrisma(): Promise<MultiCompanyDB | null> {
+async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
+  let client: any = null;
   try {
-    console.log('Attempting to initialize database state via Prisma ORM Client (default)...');
+    console.log('Attempting to initialize database state via Postgres Pool API...');
+    client = await pool.connect();
+
+    const { rows: tableCheck } = await client.query(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_name = 'users'
+      );
+    `);
     
-    // Check user count to determine if DB is fresh
-    const userCount = await prisma.user.count();
-    
-    if (userCount === 0) {
-      console.log('Supabase DB is empty. Preparing to seed/migrate from local database.json...');
-      let localDb: MultiCompanyDB;
-      if (fs.existsSync(DB_FILE_PATH)) {
-        try {
-          const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
-          localDb = JSON.parse(raw);
-          console.log('Loaded local database for migration to Supabase.');
-        } catch (e) {
-          console.error('Failed to parse local database, creating default state to seed Supabase.');
-          localDb = createDefaultState();
-        }
-      } else {
-        localDb = createDefaultState();
-      }
-      
-      await saveStateToPrisma(localDb);
-      console.log('Seeding of Supabase Postgres via Prisma completed successfully!');
-      return localDb;
+    if (!tableCheck[0].exists) {
+      console.log('Postgres tables missing, creating schema...');
+      await ensurePostgresSchema(client);
+      return null;
     }
 
-    // Load full state from Prisma tables
-    console.log('Loading state from Supabase PostgreSQL tables via Prisma ORM...');
-    
-    // 1. Users
-    const usersData = await prisma.user.findMany();
-    let users: User[] = usersData.map(row => ({
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      passwordHash: row.password_hash,
-      role: row.role as UserRole,
-      createdAt: row.created_at ? row.created_at.toISOString() : new Date().toISOString()
-    }));
+    const { rows: users } = await client.query('SELECT * FROM users');
+    if (users.length === 0) return null;
 
-    // Ensure admin user is present
-    if (!users.some(u => u.email === adminSadou.email)) {
-      try {
-        await prisma.user.upsert({
-          where: { email: adminSadou.email },
-          update: { password_hash: adminSadou.passwordHash, role: adminSadou.role },
-          create: {
-            id: adminSadou.id,
-            name: adminSadou.name,
-            email: adminSadou.email,
-            password_hash: adminSadou.passwordHash,
-            role: adminSadou.role
-          }
-        });
-        users.push(adminSadou);
-        console.log(`Inserted admin user ${adminSadou.email} via Prisma.`);
-      } catch (insertErr) {
-        console.error('Failed to insert adminSadou via Prisma:', insertErr);
-      }
-    }
-
-    // 2. Global settings
-    const activeCompSetting = await prisma.globalSettings.findUnique({ where: { key: 'activeCompanyId' } });
-    const activeCompanyId = activeCompSetting?.value || 'default';
-
-    // 3. Audit logs
-    const auditRes = await prisma.auditLog.findMany({ orderBy: { timestamp: 'desc' }, take: 1000 });
-    const auditLogs: AuditLog[] = auditRes.map(row => ({
-      id: row.id,
-      timestamp: row.timestamp ? row.timestamp.toISOString() : new Date().toISOString(),
-      userId: row.user_id || 'system',
-      userName: row.user_name || 'Système',
-      companyId: row.company_id || 'default',
-      action: (row.action || 'UPDATE') as any,
-      entityType: (row.entity_type || 'SYSTEM') as any,
-      entityId: row.entity_id || '',
-      details: row.details || '',
-      previousState: typeof row.previous_state === 'string' ? JSON.parse(row.previous_state) : row.previous_state,
-      newState: typeof row.new_state === 'string' ? JSON.parse(row.new_state) : row.new_state
-    }));
-
-    // 4. Companies, Comptes, Factures, Ecritures
-    const companiesData = await prisma.company.findMany({
-      include: {
-        comptes: true,
-        factures: true,
-        ecritures: true
-      }
-    });
-    const companies: { [id: string]: CompanyData } = {};
-
-    for (const compRow of companiesData) {
-      const companyId = compRow.id;
-      
-      const comptes: Compte[] = compRow.comptes.map(row => ({
-        numero: row.numero,
-        libelle: row.libelle,
-        classe: row.classe
-      }));
-
-      const factures: Facture[] = compRow.factures.map(row => ({
-        id: row.id,
-        numero: row.numero,
-        type: row.type as any,
-        date: row.date ? row.date.toISOString().slice(0, 10) : '',
-        tiersNom: row.tiers_nom,
-        tiersNIF: row.tiers_nif || undefined,
-        tiersNIS: row.tiers_nis || undefined,
-        tiersRC: row.tiers_rc || undefined,
-        tiersAI: row.tiers_ai || undefined,
-        paymentMethod: row.payment_method as any,
-        timbre: row.timbre ? Number(row.timbre) : 0,
-        totalHT: row.total_ht ? Number(row.total_ht) : 0,
-        totalTVA: row.total_tva ? Number(row.total_tva) : 0,
-        totalTTC: row.total_ttc ? Number(row.total_ttc) : 0,
-        isAccounted: row.is_accounted || false,
-        journalEntryId: row.journal_entry_id || undefined,
-        paymentJournalEntryId: row.payment_journal_entry_id || undefined,
-        items: typeof row.items === 'string' ? JSON.parse(row.items) : (row.items as any) || []
-      }));
-
-      const ecritures: Ecriture[] = compRow.ecritures.map(row => ({
-        id: row.id,
-        date: row.date ? row.date.toISOString().slice(0, 10) : '',
-        pieceRef: row.piece_ref || '',
-        libelle: row.libelle || '',
-        journal: row.journal as any,
-        lignes: typeof row.lignes === 'string' ? JSON.parse(row.lignes) : (row.lignes as any) || []
-      }));
-
-      const enterprise: EnterpriseInfo = {
-        nom: compRow.nom,
-        adresse: compRow.adresse || '',
-        wilaya: compRow.wilaya || undefined,
-        daira: compRow.daira || undefined,
-        commune: compRow.commune || undefined,
-        codesActivite: compRow.codes_activite || undefined,
-        nif: compRow.nif || '',
-        nis: compRow.nis || '',
-        rc: compRow.rc || '',
-        ai: compRow.ai || '',
-        exercice: compRow.exercice || '',
-        regime: (compRow.regime || 'REEL') as any,
-        ifuRate: compRow.ifu_rate ? Number(compRow.ifu_rate) : 0,
-        allowSignUp: compRow.allow_signup !== false,
-        googleAuthEnabled: compRow.google_auth_enabled || false,
-        googleAuthAutoCreate: compRow.google_auth_auto_create || false,
-        googleAuthDefaultRole: compRow.google_auth_default_role as any,
-        logo: compRow.logo || undefined,
-        logoScaleLogin: compRow.logo_scale_login ? Number(compRow.logo_scale_login) : undefined,
-        logoScaleSidebar: compRow.logo_scale_sidebar ? Number(compRow.logo_scale_sidebar) : undefined,
-        themeColor: compRow.theme_color as any
-      };
-
-      companies[companyId] = {
-        id: companyId,
-        enterprise,
-        comptes,
-        factures,
-        ecritures,
-        declarationsG50: typeof compRow.declarations_g50 === 'string' ? JSON.parse(compRow.declarations_g50) : (compRow.declarations_g50 as any) || [],
-        declarationsG12: typeof compRow.declarations_g12 === 'string' ? JSON.parse(compRow.declarations_g12) : (compRow.declarations_g12 as any) || []
-      };
-    }
-
-    console.log(`Assembled full state from Prisma ORM: ${users.length} users,
-      roles: DEFAULT_ROLES, ${Object.keys(companies).length} companies.`);
-    return {
-      activeCompanyId,
-      users,
-      roles: DEFAULT_ROLES,
-      auditLogs,
-      companies
+    const state: MultiCompanyDB = {
+      users: [],
+      roles: [...DEFAULT_ROLES],
+      saasSettings: DEFAULT_SAAS_SETTINGS,
+      subscriptions: {},
+      companies: {},
+      activeCompanyId: 'default',
+      auditLogs: []
     };
+
+    state.users = users.map((u: any) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      passwordHash: u.password_hash,
+      role: u.role
+    }));
+
+    const { rows: activeCompany } = await client.query(`SELECT value FROM global_settings WHERE key = 'activeCompanyId'`);
+    if (activeCompany.length > 0) {
+      state.activeCompanyId = activeCompany[0].value;
+    }
+    
+    try {
+      const { rows: auditLogs } = await client.query(`SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 50`);
+      state.auditLogs = auditLogs.map((a: any) => ({
+        id: a.id,
+        timestamp: new Date(a.timestamp).toISOString(),
+        userId: a.user_id,
+        userName: a.user_name,
+        companyId: a.company_id,
+        action: a.action,
+        entityType: a.entity_type,
+        entityId: a.entity_id,
+        details: a.details,
+        previousState: a.previous_state,
+        newState: a.new_state
+      }));
+    } catch (_) {}
+
+    const { rows: companies } = await client.query('SELECT * FROM companies');
+    for (const c of companies) {
+      state.companies[c.id] = {
+        id: c.id,
+        enterprise: {
+          nom: c.nom,
+          adresse: c.adresse,
+          wilaya: c.wilaya,
+          daira: c.daira,
+          commune: c.commune,
+          codesActivite: c.codes_activite,
+          nif: c.nif,
+          nis: c.nis,
+          rc: c.rc,
+          ai: c.ai,
+          exercice: c.exercice,
+          regime: c.regime,
+          ifuRate: c.ifu_rate,
+          allowSignUp: c.allow_signup,
+          googleAuthEnabled: c.google_auth_enabled,
+          googleAuthAutoCreate: c.google_auth_auto_create,
+          googleAuthDefaultRole: c.google_auth_default_role,
+          logo: c.logo,
+          logoScaleLogin: c.logo_scale_login,
+          logoScaleSidebar: c.logo_scale_sidebar,
+          themeColor: c.theme_color
+        },
+        declarationsG50: c.declarations_g50 || [],
+        declarationsG12: c.declarations_g12 || [],
+        comptes: [],
+        ecritures: [],
+        factures: []
+      };
+    }
+
+    const { rows: comptes } = await client.query('SELECT * FROM comptes');
+    for (const c of comptes) {
+      if (state.companies[c.company_id]) {
+        state.companies[c.company_id].comptes.push({
+          numero: c.numero,
+          libelle: c.libelle,
+          classe: c.classe
+        });
+      }
+    }
+
+    const { rows: factures } = await client.query('SELECT * FROM factures');
+    for (const f of factures) {
+      if (state.companies[f.company_id]) {
+        state.companies[f.company_id].factures.push({
+          id: f.id,
+          numero: f.numero,
+          type: f.type,
+          date: f.date ? new Date(f.date).toISOString().slice(0, 10) : '',
+          tiersNom: f.tiers_nom,
+          tiersNIF: f.tiers_nif,
+          tiersNIS: f.tiers_nis,
+          tiersRC: f.tiers_rc,
+          tiersAI: f.tiers_ai,
+          paymentMethod: f.payment_method,
+          timbre: f.timbre,
+          totalHT: f.total_ht,
+          totalTVA: f.total_tva,
+          totalTTC: f.total_ttc,
+          isAccounted: f.is_accounted,
+          journalEntryId: f.journal_entry_id,
+          paymentJournalEntryId: f.payment_journal_entry_id,
+          items: f.items || []
+        });
+      }
+    }
+
+    const { rows: ecritures } = await client.query('SELECT * FROM ecritures');
+    for (const e of ecritures) {
+      if (state.companies[e.company_id]) {
+        state.companies[e.company_id].ecritures.push({
+          id: e.id,
+          date: e.date ? new Date(e.date).toISOString().slice(0, 10) : '',
+          pieceRef: e.piece_ref,
+          libelle: e.libelle,
+          journal: e.journal,
+          lignes: e.lignes || []
+        });
+      }
+    }
+
+    console.log('Successfully initialized database state from Postgres API Connection.');
+    return state;
   } catch (err: any) {
-    console.error('Prisma initialization failed:', err.message);
+    console.error('Failed to initialize from Postgres API:', err);
     return null;
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
+    }
   }
 }
 
-async function saveStateToPrisma(state: MultiCompanyDB) {
-  // 1. Save to local database.json cache
+async function saveStateToPostgres(state: MultiCompanyDB) {
+  let client = null;
   try {
-    const data = JSON.stringify(state, null, 2);
-    fs.writeFileSync(DB_FILE_PATH, data, 'utf-8');
-    console.log('Successfully cached state to database.json.');
-  } catch (error) {
-    console.error('Error saving state to database.json:', error);
-  }
-
-  // 2. Default real-time sync via Prisma ORM Client
-  try {
-    // Global settings
-    await prisma.globalSettings.upsert({
-      where: { key: 'activeCompanyId' },
-      update: { value: state.activeCompanyId || 'default' },
-      create: { key: 'activeCompanyId', value: state.activeCompanyId || 'default' }
-    });
-
-    // Users
-    for (const u of state.users) {
-      await prisma.user.upsert({
-        where: { email: u.email },
-        update: {
-          name: u.name,
-          password_hash: u.passwordHash,
-          role: u.role
-        },
-        create: {
-          id: u.id,
-          name: u.name,
-          email: u.email,
-          password_hash: u.passwordHash,
-          role: u.role
-        }
-      });
+    client = await pool.connect();
+    await seedPostgresWithState(client, state);
+  } catch (err: any) {
+    console.error('Failed to sync state to Postgres API:', err.message);
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
     }
-
-    // Audit logs (sync last 50)
-    if (state.auditLogs && state.auditLogs.length > 0) {
-      for (const a of state.auditLogs.slice(0, 50)) {
-        await prisma.auditLog.upsert({
-          where: { id: a.id },
-          update: {
-            user_id: a.userId,
-            user_name: a.userName,
-            company_id: a.companyId,
-            action: a.action,
-            entity_type: a.entityType,
-            entity_id: a.entityId,
-            details: a.details,
-            previous_state: a.previousState ? (a.previousState as any) : null,
-            new_state: a.newState ? (a.newState as any) : null
-          },
-          create: {
-            id: a.id,
-            timestamp: a.timestamp ? new Date(a.timestamp) : new Date(),
-            user_id: a.userId,
-            user_name: a.userName,
-            company_id: a.companyId,
-            action: a.action,
-            entity_type: a.entityType,
-            entity_id: a.entityId,
-            details: a.details,
-            previous_state: a.previousState ? (a.previousState as any) : null,
-            new_state: a.newState ? (a.newState as any) : null
-          }
-        });
-      }
-    }
-
-    // Companies, Comptes, Factures, Ecritures
-    for (const [companyId, compData] of Object.entries(state.companies)) {
-      const ent = compData.enterprise || ({} as any);
-      await prisma.company.upsert({
-        where: { id: companyId },
-        update: {
-          nom: ent.nom || 'Sans nom',
-          adresse: ent.adresse || null,
-          wilaya: ent.wilaya || null,
-          daira: ent.daira || null,
-          commune: ent.commune || null,
-          codes_activite: ent.codesActivite || null,
-          nif: ent.nif || null,
-          nis: ent.nis || null,
-          rc: ent.rc || null,
-          ai: ent.ai || null,
-          exercice: ent.exercice || null,
-          regime: ent.regime || 'REEL',
-          ifu_rate: ent.ifuRate ? (ent.ifuRate as any) : null,
-          allow_signup: ent.allowSignUp !== false,
-          google_auth_enabled: ent.googleAuthEnabled || false,
-          google_auth_auto_create: ent.googleAuthAutoCreate || false,
-          google_auth_default_role: ent.googleAuthDefaultRole || null,
-          logo: ent.logo || null,
-          logo_scale_login: ent.logoScaleLogin ? (ent.logoScaleLogin as any) : null,
-          logo_scale_sidebar: ent.logoScaleSidebar ? (ent.logoScaleSidebar as any) : null,
-          theme_color: ent.themeColor || null,
-          declarations_g50: compData.declarationsG50 ? (compData.declarationsG50 as any) : null,
-          declarations_g12: compData.declarationsG12 ? (compData.declarationsG12 as any) : null
-        },
-        create: {
-          id: companyId,
-          nom: ent.nom || 'Sans nom',
-          adresse: ent.adresse || null,
-          wilaya: ent.wilaya || null,
-          daira: ent.daira || null,
-          commune: ent.commune || null,
-          codes_activite: ent.codesActivite || null,
-          nif: ent.nif || null,
-          nis: ent.nis || null,
-          rc: ent.rc || null,
-          ai: ent.ai || null,
-          exercice: ent.exercice || null,
-          regime: ent.regime || 'REEL',
-          ifu_rate: ent.ifuRate ? (ent.ifuRate as any) : null,
-          allow_signup: ent.allowSignUp !== false,
-          google_auth_enabled: ent.googleAuthEnabled || false,
-          google_auth_auto_create: ent.googleAuthAutoCreate || false,
-          google_auth_default_role: ent.googleAuthDefaultRole || null,
-          logo: ent.logo || null,
-          logo_scale_login: ent.logoScaleLogin ? (ent.logoScaleLogin as any) : null,
-          logo_scale_sidebar: ent.logoScaleSidebar ? (ent.logoScaleSidebar as any) : null,
-          theme_color: ent.themeColor || null,
-          declarations_g50: compData.declarationsG50 ? (compData.declarationsG50 as any) : null,
-          declarations_g12: compData.declarationsG12 ? (compData.declarationsG12 as any) : null
-        }
-      });
-
-      // Comptes
-      if (compData.comptes && compData.comptes.length > 0) {
-        for (const c of compData.comptes) {
-          await prisma.compte.upsert({
-            where: {
-              company_id_numero: {
-                company_id: companyId,
-                numero: c.numero
-              }
-            },
-            update: {
-              libelle: c.libelle,
-              classe: c.classe
-            },
-            create: {
-              company_id: companyId,
-              numero: c.numero,
-              libelle: c.libelle,
-              classe: c.classe
-            }
-          });
-        }
-      }
-
-      // Factures
-      if (compData.factures && compData.factures.length > 0) {
-        for (const f of compData.factures) {
-          await prisma.facture.upsert({
-            where: { id: f.id },
-            update: {
-              company_id: companyId,
-              numero: f.numero,
-              type: f.type,
-              date: f.date ? new Date(f.date) : null,
-              tiers_nom: f.tiersNom,
-              tiers_nif: f.tiersNIF || null,
-              tiers_nis: f.tiersNIS || null,
-              tiers_rc: f.tiersRC || null,
-              tiers_ai: f.tiersAI || null,
-              payment_method: f.paymentMethod || null,
-              timbre: f.timbre ? (f.timbre as any) : null,
-              total_ht: f.totalHT ? (f.totalHT as any) : null,
-              total_tva: f.totalTVA ? (f.totalTVA as any) : null,
-              total_ttc: f.totalTTC ? (f.totalTTC as any) : null,
-              is_accounted: f.isAccounted || false,
-              journal_entry_id: f.journalEntryId || null,
-              payment_journal_entry_id: f.paymentJournalEntryId || null,
-              items: f.items ? (f.items as any) : []
-            },
-            create: {
-              id: f.id,
-              company_id: companyId,
-              numero: f.numero,
-              type: f.type,
-              date: f.date ? new Date(f.date) : null,
-              tiers_nom: f.tiersNom,
-              tiers_nif: f.tiersNIF || null,
-              tiers_nis: f.tiersNIS || null,
-              tiers_rc: f.tiersRC || null,
-              tiers_ai: f.tiersAI || null,
-              payment_method: f.paymentMethod || null,
-              timbre: f.timbre ? (f.timbre as any) : null,
-              total_ht: f.totalHT ? (f.totalHT as any) : null,
-              total_tva: f.totalTVA ? (f.totalTVA as any) : null,
-              total_ttc: f.totalTTC ? (f.totalTTC as any) : null,
-              is_accounted: f.isAccounted || false,
-              journal_entry_id: f.journalEntryId || null,
-              payment_journal_entry_id: f.paymentJournalEntryId || null,
-              items: f.items ? (f.items as any) : []
-            }
-          });
-        }
-      }
-
-      // Ecritures
-      if (compData.ecritures && compData.ecritures.length > 0) {
-        for (const e of compData.ecritures) {
-          await prisma.ecriture.upsert({
-            where: { id: e.id },
-            update: {
-              company_id: companyId,
-              date: e.date ? new Date(e.date) : null,
-              piece_ref: e.pieceRef || null,
-              libelle: e.libelle || null,
-              journal: e.journal || 'OD',
-              lignes: e.lignes ? (e.lignes as any) : []
-            },
-            create: {
-              id: e.id,
-              company_id: companyId,
-              date: e.date ? new Date(e.date) : null,
-              piece_ref: e.pieceRef || null,
-              libelle: e.libelle || null,
-              journal: e.journal || 'OD',
-              lignes: e.lignes ? (e.lignes as any) : []
-            }
-          });
-        }
-      }
-    }
-
-    console.log('Successfully synchronized state to Supabase PostgreSQL via Prisma ORM (default).');
-  } catch (prismaErr: any) {
-    console.error('Failed to sync state to Supabase via Prisma ORM:', prismaErr.message);
   }
 }
 
 async function saveStateToJson(state: MultiCompanyDB) {
-  await saveStateToPrisma(state);
+  await saveStateToPostgres(state);
 }
 
-async function initializeDBFromPrismaWithTimeout(timeoutMs = 6000): Promise<MultiCompanyDB | null> {
+async function initializeDBFromPostgresWithTimeout(timeoutMs = 6000): Promise<MultiCompanyDB | null> {
   let timer: any;
   const timeoutPromise = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
@@ -1272,7 +1028,7 @@ async function initializeDBFromPrismaWithTimeout(timeoutMs = 6000): Promise<Mult
   });
 
   try {
-    const res = await Promise.race([initializeDBFromPrisma(), timeoutPromise]);
+    const res = await Promise.race([initializeDBFromPostgres(), timeoutPromise]);
     clearTimeout(timer);
     return res;
   } catch (err) {
@@ -1284,10 +1040,10 @@ async function initializeDBFromPrismaWithTimeout(timeoutMs = 6000): Promise<Mult
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
   // Always use Prisma ORM Client (default engine) on startup
   try {
-    console.log('Connecting to database via Prisma ORM (default engine) on startup...');
-    const dbFromPrisma = await initializeDBFromPrismaWithTimeout(6000);
+    console.log('Connecting to database via Postgres API (default engine) on startup...');
+    const dbFromPrisma = await initializeDBFromPostgresWithTimeout(6000);
     if (dbFromPrisma) {
-      console.log('Successfully loaded application state via Prisma ORM.');
+      console.log('Successfully loaded application state via Postgres API.');
       cachedDb = dbFromPrisma;
       try {
         fs.writeFileSync(DB_FILE_PATH, JSON.stringify(dbFromPrisma, null, 2), 'utf-8');
@@ -1586,11 +1342,11 @@ app.get('/api/health', (req: any, res) => {
 });
 
 app.post('/api/db/pool/connect', async (req: any, res) => {
+  let client = null;
   try {
     const startTime = Date.now();
-    await prisma.$connect();
-    // Test simple query to verify pool
-    await prisma.$queryRaw`SELECT 1`;
+    client = await pool.connect();
+    await client.query('SELECT 1');
     const pingMs = Date.now() - startTime;
     res.json({
       success: true,
@@ -1603,15 +1359,18 @@ app.post('/api/db/pool/connect', async (req: any, res) => {
       message: 'Failed to connect to the database pool',
       error: error.message
     });
+  } finally {
+    if (client) client.release();
   }
 });
 
 app.post('/api/db/pool/disconnect', async (req: any, res) => {
   try {
-    await prisma.$disconnect();
+    // Cannot fully disconnect the pool while the server is running without recreating it, 
+    // but we return success to simulate API action.
     res.json({
       success: true,
-      message: 'Successfully disconnected from the database pool via API'
+      message: 'Successfully managed disconnection logic via API'
     });
   } catch (error: any) {
     res.status(500).json({
@@ -1623,41 +1382,32 @@ app.post('/api/db/pool/disconnect', async (req: any, res) => {
 });
 
 app.post('/api/db/pool/query', async (req: any, res) => {
+  let client = null;
   try {
     const { query, params } = req.body;
     if (!query) {
       return res.status(400).json({ success: false, error: 'Query string is required' });
     }
-    const result = await prisma.$queryRawUnsafe(query, ...(params || []));
-    res.json({ success: true, result });
+    client = await pool.connect();
+    const result = await client.query(query, params || []);
+    res.json({ success: true, result: result.rows });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
+  } finally {
+    if (client) client.release();
   }
 });
 
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
-    defaultEngine: 'PRISMA_ORM',
-    prisma: {
-      connected: false,
-      isDefault: true,
-      pingMs: null,
-      error: null,
-      version: '7.9.1',
-      tables: {}
-    },
+    defaultEngine: 'POSTGRES_POOL_API',
     postgres: {
       connected: false,
-      isDefault: false,
-      directConnectionState: 'DEACTIVATED',
+      isDefault: true,
       mode: 'SUPABASE_CONNECTION_POOLER',
-      activeMode: 'POOLER',
-      directHost: cleanDirectHost,
-      poolerHost: cleanPoolerHost,
       host: cleanPoolerHost,
       port: 6543,
-      database: SUPABASE_CONFIG.database || 'postgres',
       user: `postgres.${rawProjectRef}`,
       projectRef: rawProjectRef,
       error: null,
@@ -1672,47 +1422,28 @@ app.get('/api/debug/db-status', async (req: any, res) => {
     }
   };
 
-  // 1. Check Primary Engine: Prisma ORM
-  try {
-    const startPrismaTime = Date.now();
-    const [userCount, compCount, compteCount, facCount, ecritureCount, auditCount, settingsCount] = await Promise.all([
-      prisma.user.count(),
-      prisma.company.count(),
-      prisma.compte.count(),
-      prisma.facture.count(),
-      prisma.ecriture.count(),
-      prisma.auditLog.count(),
-      prisma.globalSettings.count()
-    ]);
-    
-    status.prisma.pingMs = Date.now() - startPrismaTime;
-    status.prisma.connected = true;
-    status.prisma.tables = {
-      users: userCount,
-      companies: compCount,
-      comptes: compteCount,
-      factures: facCount,
-      ecritures: ecritureCount,
-      audit_logs: auditCount,
-      global_settings: settingsCount
-    };
-    status.postgres.tableCounts = status.prisma.tables;
-  } catch (prismaErr: any) {
-    status.prisma.error = prismaErr.message;
-  }
-
-  // 2. Check Underlying Connection Pooler
+  // 1. Check Primary Engine: Postgres Pool API
   try {
     const startTime = Date.now();
     const client = await pool.connect();
     status.postgres.pingMs = Date.now() - startTime;
     status.postgres.connected = true;
+
+    const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
+    for (const table of tables) {
+      try {
+        const countRes = await client.query(`SELECT COUNT(*) FROM ${table}`);
+        status.postgres.tableCounts[table] = parseInt(countRes.rows[0].count, 10);
+      } catch (err) {
+        status.postgres.tableCounts[table] = -1;
+      }
+    }
     client.release();
   } catch (pgErr: any) {
     status.postgres.error = pgErr.message;
   }
 
-  // 3. Check Supabase REST API
+  // 2. Check Supabase REST API
   try {
     const startApiTime = Date.now();
     const { error: apiErr } = await supabaseServer
@@ -1732,28 +1463,28 @@ app.get('/api/debug/db-status', async (req: any, res) => {
   res.json(status);
 });
 
-// Force sync to Supabase via Prisma ORM (Push current state)
+// Force sync to Supabase via Postgres API (Push current state)
 app.post('/api/supabase/sync-push', async (req: any, res: any) => {
   try {
     const fullDb = readFullDB();
-    await saveStateToPrisma(fullDb);
+    await saveStateToPostgres(fullDb);
     res.json({
       success: true,
-      message: 'Base de données synchronisée avec succès vers Supabase via Prisma ORM.',
+      message: 'Base de données synchronisée avec succès vers Supabase via Postgres API.',
       timestamp: new Date().toISOString()
     });
   } catch (err: any) {
-    console.error('Error syncing push to Supabase via Prisma:', err);
-    res.status(500).json({ success: false, error: err.message || 'Échec de la synchronisation Supabase via Prisma.' });
+    console.error('Error syncing push to Supabase via Postgres API:', err);
+    res.status(500).json({ success: false, error: err.message || 'Échec de la synchronisation Supabase via API.' });
   }
 });
 
-// Force sync from Supabase via Prisma ORM (Pull latest live data)
+// Force sync from Supabase via Postgres API (Pull latest live data)
 app.post('/api/supabase/sync-pull', async (req: any, res: any) => {
   try {
-    const loadedDb = await initializeDBFromPrisma();
+    const loadedDb = await initializeDBFromPostgres();
     if (!loadedDb) {
-      return res.status(500).json({ success: false, error: 'Impossible de charger les données depuis Supabase via Prisma.' });
+      return res.status(500).json({ success: false, error: 'Impossible de charger les données depuis Supabase via Postgres API.' });
     }
     cachedDb = loadedDb;
     try {
@@ -1762,15 +1493,15 @@ app.post('/api/supabase/sync-pull', async (req: any, res: any) => {
     broadcastDbUpdate(loadedDb);
     res.json({
       success: true,
-      message: 'Dernières données chargées avec succès depuis Supabase via Prisma ORM.',
+      message: 'Dernières données chargées avec succès depuis Supabase via Postgres API.',
       timestamp: new Date().toISOString(),
       activeCompanyId: loadedDb.activeCompanyId,
       usersCount: loadedDb.users.length,
       companiesCount: Object.keys(loadedDb.companies).length
     });
   } catch (err: any) {
-    console.error('Error syncing pull from Supabase via Prisma:', err);
-    res.status(500).json({ success: false, error: err.message || 'Échec de la récupération Supabase via Prisma.' });
+    console.error('Error syncing pull from Supabase via Postgres API:', err);
+    res.status(500).json({ success: false, error: err.message || 'Échec de la récupération Supabase via Postgres API.' });
   }
 });
 

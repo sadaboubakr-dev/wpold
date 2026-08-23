@@ -1,0 +1,421 @@
+  try {
+    console.log('Attempting to initialize database state via Prisma ORM Client (default)...');
+    
+    // Check user count to determine if DB is fresh
+    const userCount = await prisma.user.count();
+    
+    if (userCount === 0) {
+      console.log('Supabase DB is empty. Preparing to seed/migrate from local database.json...');
+      let localDb: MultiCompanyDB;
+      if (fs.existsSync(DB_FILE_PATH)) {
+        try {
+          const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+          localDb = JSON.parse(raw);
+          console.log('Loaded local database for migration to Supabase.');
+        } catch (e) {
+          console.error('Failed to parse local database, creating default state to seed Supabase.');
+          localDb = createDefaultState();
+        }
+      } else {
+        localDb = createDefaultState();
+      }
+      
+      await saveStateToPrisma(localDb);
+      console.log('Seeding of Supabase Postgres via Prisma completed successfully!');
+      return localDb;
+    }
+
+    // Load full state from Prisma tables
+    console.log('Loading state from Supabase PostgreSQL tables via Prisma ORM...');
+    
+    // 1. Users
+    const usersData = await prisma.user.findMany();
+    let users: User[] = usersData.map(row => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      passwordHash: row.password_hash,
+      role: row.role as UserRole,
+      createdAt: row.created_at ? row.created_at.toISOString() : new Date().toISOString()
+    }));
+
+    // Ensure admin user is present
+    if (!users.some(u => u.email === adminSadou.email)) {
+      try {
+        await prisma.user.upsert({
+          where: { email: adminSadou.email },
+          update: { password_hash: adminSadou.passwordHash, role: adminSadou.role },
+          create: {
+            id: adminSadou.id,
+            name: adminSadou.name,
+            email: adminSadou.email,
+            password_hash: adminSadou.passwordHash,
+            role: adminSadou.role
+          }
+        });
+        users.push(adminSadou);
+        console.log(`Inserted admin user ${adminSadou.email} via Prisma.`);
+      } catch (insertErr) {
+        console.error('Failed to insert adminSadou via Prisma:', insertErr);
+      }
+    }
+
+    // 2. Global settings
+    const activeCompSetting = await prisma.globalSettings.findUnique({ where: { key: 'activeCompanyId' } });
+    const activeCompanyId = activeCompSetting?.value || 'default';
+
+    // 3. Audit logs
+    const auditRes = await prisma.auditLog.findMany({ orderBy: { timestamp: 'desc' }, take: 1000 });
+    const auditLogs: AuditLog[] = auditRes.map(row => ({
+      id: row.id,
+      timestamp: row.timestamp ? row.timestamp.toISOString() : new Date().toISOString(),
+      userId: row.user_id || 'system',
+      userName: row.user_name || 'Système',
+      companyId: row.company_id || 'default',
+      action: (row.action || 'UPDATE') as any,
+      entityType: (row.entity_type || 'SYSTEM') as any,
+      entityId: row.entity_id || '',
+      details: row.details || '',
+      previousState: typeof row.previous_state === 'string' ? JSON.parse(row.previous_state) : row.previous_state,
+      newState: typeof row.new_state === 'string' ? JSON.parse(row.new_state) : row.new_state
+    }));
+
+    // 4. Companies, Comptes, Factures, Ecritures
+    const companiesData = await prisma.company.findMany({
+      include: {
+        comptes: true,
+        factures: true,
+        ecritures: true
+      }
+    });
+    const companies: { [id: string]: CompanyData } = {};
+
+    for (const compRow of companiesData) {
+      const companyId = compRow.id;
+      
+      const comptes: Compte[] = compRow.comptes.map(row => ({
+        numero: row.numero,
+        libelle: row.libelle,
+        classe: row.classe
+      }));
+
+      const factures: Facture[] = compRow.factures.map(row => ({
+        id: row.id,
+        numero: row.numero,
+        type: row.type as any,
+        date: row.date ? row.date.toISOString().slice(0, 10) : '',
+        tiersNom: row.tiers_nom,
+        tiersNIF: row.tiers_nif || undefined,
+        tiersNIS: row.tiers_nis || undefined,
+        tiersRC: row.tiers_rc || undefined,
+        tiersAI: row.tiers_ai || undefined,
+        paymentMethod: row.payment_method as any,
+        timbre: row.timbre ? Number(row.timbre) : 0,
+        totalHT: row.total_ht ? Number(row.total_ht) : 0,
+        totalTVA: row.total_tva ? Number(row.total_tva) : 0,
+        totalTTC: row.total_ttc ? Number(row.total_ttc) : 0,
+        isAccounted: row.is_accounted || false,
+        journalEntryId: row.journal_entry_id || undefined,
+        paymentJournalEntryId: row.payment_journal_entry_id || undefined,
+        items: typeof row.items === 'string' ? JSON.parse(row.items) : (row.items as any) || []
+      }));
+
+      const ecritures: Ecriture[] = compRow.ecritures.map(row => ({
+        id: row.id,
+        date: row.date ? row.date.toISOString().slice(0, 10) : '',
+        pieceRef: row.piece_ref || '',
+        libelle: row.libelle || '',
+        journal: row.journal as any,
+        lignes: typeof row.lignes === 'string' ? JSON.parse(row.lignes) : (row.lignes as any) || []
+      }));
+
+      const enterprise: EnterpriseInfo = {
+        nom: compRow.nom,
+        adresse: compRow.adresse || '',
+        wilaya: compRow.wilaya || undefined,
+        daira: compRow.daira || undefined,
+        commune: compRow.commune || undefined,
+        codesActivite: compRow.codes_activite || undefined,
+        nif: compRow.nif || '',
+        nis: compRow.nis || '',
+        rc: compRow.rc || '',
+        ai: compRow.ai || '',
+        exercice: compRow.exercice || '',
+        regime: (compRow.regime || 'REEL') as any,
+        ifuRate: compRow.ifu_rate ? Number(compRow.ifu_rate) : 0,
+        allowSignUp: compRow.allow_signup !== false,
+        googleAuthEnabled: compRow.google_auth_enabled || false,
+        googleAuthAutoCreate: compRow.google_auth_auto_create || false,
+        googleAuthDefaultRole: compRow.google_auth_default_role as any,
+        logo: compRow.logo || undefined,
+        logoScaleLogin: compRow.logo_scale_login ? Number(compRow.logo_scale_login) : undefined,
+        logoScaleSidebar: compRow.logo_scale_sidebar ? Number(compRow.logo_scale_sidebar) : undefined,
+        themeColor: compRow.theme_color as any
+      };
+
+      companies[companyId] = {
+        id: companyId,
+        enterprise,
+        comptes,
+        factures,
+        ecritures,
+        declarationsG50: typeof compRow.declarations_g50 === 'string' ? JSON.parse(compRow.declarations_g50) : (compRow.declarations_g50 as any) || [],
+        declarationsG12: typeof compRow.declarations_g12 === 'string' ? JSON.parse(compRow.declarations_g12) : (compRow.declarations_g12 as any) || []
+      };
+    }
+
+    console.log(`Assembled full state from Prisma ORM: ${users.length} users,
+      roles: DEFAULT_ROLES, ${Object.keys(companies).length} companies.`);
+    return {
+      activeCompanyId,
+      users,
+      roles: DEFAULT_ROLES,
+      auditLogs,
+      companies
+    };
+  } catch (err: any) {
+    console.error('Prisma initialization failed:', err.message);
+    return null;
+  }
+}
+
+async function saveStateToPrisma(state: MultiCompanyDB) {
+  // 1. Save to local database.json cache
+  try {
+    const data = JSON.stringify(state, null, 2);
+    fs.writeFileSync(DB_FILE_PATH, data, 'utf-8');
+    console.log('Successfully cached state to database.json.');
+  } catch (error) {
+    console.error('Error saving state to database.json:', error);
+  }
+
+  // 2. Default real-time sync via Prisma ORM Client
+  try {
+    // Global settings
+    await prisma.globalSettings.upsert({
+      where: { key: 'activeCompanyId' },
+      update: { value: state.activeCompanyId || 'default' },
+      create: { key: 'activeCompanyId', value: state.activeCompanyId || 'default' }
+    });
+
+    // Users
+    for (const u of state.users) {
+      await prisma.user.upsert({
+        where: { email: u.email },
+        update: {
+          name: u.name,
+          password_hash: u.passwordHash,
+          role: u.role
+        },
+        create: {
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          password_hash: u.passwordHash,
+          role: u.role
+        }
+      });
+    }
+
+    // Audit logs (sync last 50)
+    if (state.auditLogs && state.auditLogs.length > 0) {
+      for (const a of state.auditLogs.slice(0, 50)) {
+        await prisma.auditLog.upsert({
+          where: { id: a.id },
+          update: {
+            user_id: a.userId,
+            user_name: a.userName,
+            company_id: a.companyId,
+            action: a.action,
+            entity_type: a.entityType,
+            entity_id: a.entityId,
+            details: a.details,
+            previous_state: a.previousState ? (a.previousState as any) : null,
+            new_state: a.newState ? (a.newState as any) : null
+          },
+          create: {
+            id: a.id,
+            timestamp: a.timestamp ? new Date(a.timestamp) : new Date(),
+            user_id: a.userId,
+            user_name: a.userName,
+            company_id: a.companyId,
+            action: a.action,
+            entity_type: a.entityType,
+            entity_id: a.entityId,
+            details: a.details,
+            previous_state: a.previousState ? (a.previousState as any) : null,
+            new_state: a.newState ? (a.newState as any) : null
+          }
+        });
+      }
+    }
+
+    // Companies, Comptes, Factures, Ecritures
+    for (const [companyId, compData] of Object.entries(state.companies)) {
+      const ent = compData.enterprise || ({} as any);
+      await prisma.company.upsert({
+        where: { id: companyId },
+        update: {
+          nom: ent.nom || 'Sans nom',
+          adresse: ent.adresse || null,
+          wilaya: ent.wilaya || null,
+          daira: ent.daira || null,
+          commune: ent.commune || null,
+          codes_activite: ent.codesActivite || null,
+          nif: ent.nif || null,
+          nis: ent.nis || null,
+          rc: ent.rc || null,
+          ai: ent.ai || null,
+          exercice: ent.exercice || null,
+          regime: ent.regime || 'REEL',
+          ifu_rate: ent.ifuRate ? (ent.ifuRate as any) : null,
+          allow_signup: ent.allowSignUp !== false,
+          google_auth_enabled: ent.googleAuthEnabled || false,
+          google_auth_auto_create: ent.googleAuthAutoCreate || false,
+          google_auth_default_role: ent.googleAuthDefaultRole || null,
+          logo: ent.logo || null,
+          logo_scale_login: ent.logoScaleLogin ? (ent.logoScaleLogin as any) : null,
+          logo_scale_sidebar: ent.logoScaleSidebar ? (ent.logoScaleSidebar as any) : null,
+          theme_color: ent.themeColor || null,
+          declarations_g50: compData.declarationsG50 ? (compData.declarationsG50 as any) : null,
+          declarations_g12: compData.declarationsG12 ? (compData.declarationsG12 as any) : null
+        },
+        create: {
+          id: companyId,
+          nom: ent.nom || 'Sans nom',
+          adresse: ent.adresse || null,
+          wilaya: ent.wilaya || null,
+          daira: ent.daira || null,
+          commune: ent.commune || null,
+          codes_activite: ent.codesActivite || null,
+          nif: ent.nif || null,
+          nis: ent.nis || null,
+          rc: ent.rc || null,
+          ai: ent.ai || null,
+          exercice: ent.exercice || null,
+          regime: ent.regime || 'REEL',
+          ifu_rate: ent.ifuRate ? (ent.ifuRate as any) : null,
+          allow_signup: ent.allowSignUp !== false,
+          google_auth_enabled: ent.googleAuthEnabled || false,
+          google_auth_auto_create: ent.googleAuthAutoCreate || false,
+          google_auth_default_role: ent.googleAuthDefaultRole || null,
+          logo: ent.logo || null,
+          logo_scale_login: ent.logoScaleLogin ? (ent.logoScaleLogin as any) : null,
+          logo_scale_sidebar: ent.logoScaleSidebar ? (ent.logoScaleSidebar as any) : null,
+          theme_color: ent.themeColor || null,
+          declarations_g50: compData.declarationsG50 ? (compData.declarationsG50 as any) : null,
+          declarations_g12: compData.declarationsG12 ? (compData.declarationsG12 as any) : null
+        }
+      });
+
+      // Comptes
+      if (compData.comptes && compData.comptes.length > 0) {
+        for (const c of compData.comptes) {
+          await prisma.compte.upsert({
+            where: {
+              company_id_numero: {
+                company_id: companyId,
+                numero: c.numero
+              }
+            },
+            update: {
+              libelle: c.libelle,
+              classe: c.classe
+            },
+            create: {
+              company_id: companyId,
+              numero: c.numero,
+              libelle: c.libelle,
+              classe: c.classe
+            }
+          });
+        }
+      }
+
+      // Factures
+      if (compData.factures && compData.factures.length > 0) {
+        for (const f of compData.factures) {
+          await prisma.facture.upsert({
+            where: { id: f.id },
+            update: {
+              company_id: companyId,
+              numero: f.numero,
+              type: f.type,
+              date: f.date ? new Date(f.date) : null,
+              tiers_nom: f.tiersNom,
+              tiers_nif: f.tiersNIF || null,
+              tiers_nis: f.tiersNIS || null,
+              tiers_rc: f.tiersRC || null,
+              tiers_ai: f.tiersAI || null,
+              payment_method: f.paymentMethod || null,
+              timbre: f.timbre ? (f.timbre as any) : null,
+              total_ht: f.totalHT ? (f.totalHT as any) : null,
+              total_tva: f.totalTVA ? (f.totalTVA as any) : null,
+              total_ttc: f.totalTTC ? (f.totalTTC as any) : null,
+              is_accounted: f.isAccounted || false,
+              journal_entry_id: f.journalEntryId || null,
+              payment_journal_entry_id: f.paymentJournalEntryId || null,
+              items: f.items ? (f.items as any) : []
+            },
+            create: {
+              id: f.id,
+              company_id: companyId,
+              numero: f.numero,
+              type: f.type,
+              date: f.date ? new Date(f.date) : null,
+              tiers_nom: f.tiersNom,
+              tiers_nif: f.tiersNIF || null,
+              tiers_nis: f.tiersNIS || null,
+              tiers_rc: f.tiersRC || null,
+              tiers_ai: f.tiersAI || null,
+              payment_method: f.paymentMethod || null,
+              timbre: f.timbre ? (f.timbre as any) : null,
+              total_ht: f.totalHT ? (f.totalHT as any) : null,
+              total_tva: f.totalTVA ? (f.totalTVA as any) : null,
+              total_ttc: f.totalTTC ? (f.totalTTC as any) : null,
+              is_accounted: f.isAccounted || false,
+              journal_entry_id: f.journalEntryId || null,
+              payment_journal_entry_id: f.paymentJournalEntryId || null,
+              items: f.items ? (f.items as any) : []
+            }
+          });
+        }
+      }
+
+      // Ecritures
+      if (compData.ecritures && compData.ecritures.length > 0) {
+        for (const e of compData.ecritures) {
+          await prisma.ecriture.upsert({
+            where: { id: e.id },
+            update: {
+              company_id: companyId,
+              date: e.date ? new Date(e.date) : null,
+              piece_ref: e.pieceRef || null,
+              libelle: e.libelle || null,
+              journal: e.journal || 'OD',
+              lignes: e.lignes ? (e.lignes as any) : []
+            },
+            create: {
+              id: e.id,
+              company_id: companyId,
+              date: e.date ? new Date(e.date) : null,
+              piece_ref: e.pieceRef || null,
+              libelle: e.libelle || null,
+              journal: e.journal || 'OD',
+              lignes: e.lignes ? (e.lignes as any) : []
+            }
+          });
+        }
+      }
+    }
+
+    console.log('Successfully synchronized state to Supabase PostgreSQL via Prisma ORM (default).');
+  } catch (prismaErr: any) {
+    console.error('Failed to sync state to Supabase via Prisma ORM:', prismaErr.message);
+  }
+}
+
+async function saveStateToJson(state: MultiCompanyDB) {
+  await saveStateToPrisma(state);
+}
+
