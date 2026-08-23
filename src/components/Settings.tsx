@@ -778,13 +778,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Supabase Postgres Pool (API) Card */}
+          {/* Supabase Server-Side Client JS Card */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  Supabase Client JS (Moteur par Défaut)
+                  Supabase Client JS (Backend Engine)
                 </h4>
                 {dbStatus ? (
                   dbStatus?.supabaseApi?.connected ? (
@@ -811,32 +811,26 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 col-span-2 flex items-center justify-between">
+              <div className="grid grid-cols-1 gap-2 text-[11px]">
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
-                    <span className="text-zinc-500 font-medium block text-[10px]">Moteur & Mode de Connexion</span>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Moteur de Synchronisation</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      Supabase Connection Pooler (Port 6543)
+                      @supabase/supabase-js (REST / PostgREST)
                     </span>
                   </div>
-                  <span className="text-[9px] font-mono bg-zinc-900 px-2 py-0.5 rounded text-amber-400/90 border border-zinc-800">
-                    Connexion directe : Désactivée
+                  <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">
+                    Actif
                   </span>
                 </div>
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
-                  <span className="text-zinc-500 font-medium block">Hôte Pooler</span>
-                  <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">{dbStatus?.postgres?.poolerHost || 'aws-0-eu-central-1.pooler.supabase.com'}</span>
-                </div>
-                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
-                  <span className="text-zinc-500 font-medium block">Port & Utilisateur</span>
-                  <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">
-                    Port 6543 (postgres.{dbStatus?.postgres?.projectRef || 'vtebnrysnzasnsyoynqf'})
-                  </span>
+                  <span className="text-zinc-500 font-medium block">URL du Projet</span>
+                  <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">{dbStatus?.supabaseApi?.url || 'https://vtebnrysnzasnsyoynqf.supabase.co'}</span>
                 </div>
               </div>
 
-              {dbStatus?.prisma?.connected && (
+              {dbStatus?.supabaseApi?.connected && (
                 <div className="space-y-2 pt-1">
                   <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
                     Statistiques des tables Supabase JS
@@ -856,13 +850,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
           </div>
 
-          {/* Supabase REST Client Card */}
+          {/* Supabase Client-Side JS Card */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-blue-500" />
-                  Supabase Client JS (REST API)
+                  Supabase Client JS (Frontend SDK)
                 </h4>
                 {supabaseClientStatus ? (
                   supabaseClientStatus.connected ? (
@@ -896,26 +890,12 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 </div>
               </div>
 
-              {/* Prisma ORM Status Banner */}
-              <div className="p-3 bg-zinc-950/60 rounded-xl border border-zinc-900/60 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <div>
-                    <span className="text-zinc-300 font-bold text-[11px] block">Prisma ORM Client v7.9.1</span>
-                    <span className="text-zinc-500 text-[10px]">Driver Adapter: @prisma/adapter-pg</span>
-                  </div>
-                </div>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  {dbStatus?.supabaseApi?.connected ? `Actif (${dbStatus.supabaseApi.pingMs}ms)` : 'Prêt'}
-                </span>
-              </div>
-
               <div className="p-3.5 bg-zinc-950/30 rounded-xl border border-zinc-900/30 text-[11px] text-zinc-400 font-medium space-y-2">
                 <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
                   SDK & Intégration
                 </span>
                 <p className="text-zinc-500 leading-relaxed font-medium">
-                  Le client Supabase JS est initialisé avec succès.
+                  Le client Supabase JS est initialisé avec succès via <code className="text-blue-400">@supabase/supabase-js</code>.
                 </p>
                 <div className="bg-zinc-950/80 p-2 rounded-lg font-mono text-[10px] text-blue-400 border border-zinc-900 overflow-x-auto whitespace-nowrap">
                   import &#123; supabase &#125; from '../utils/supabaseClient';
