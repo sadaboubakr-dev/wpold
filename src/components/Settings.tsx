@@ -817,7 +817,11 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                     <span className="text-zinc-500 font-medium block text-[10px]">Mode de Connexion</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      {dbStatus?.postgres.mode === 'SUPABASE_CONNECTION_POOLER' ? 'Connection Pooler (Port 6543 / Transaction Mode)' : (dbStatus?.postgres.mode || 'PostgreSQL')}
+                      {dbStatus?.postgres.mode === 'DIRECT_POSTGRESQL'
+                        ? 'Connexion Directe PostgreSQL (Port 5432)'
+                        : dbStatus?.postgres.mode === 'SUPABASE_CONNECTION_POOLER'
+                        ? 'Connection Pooler (Port 6543 / Transaction Mode)'
+                        : (dbStatus?.postgres.mode || 'PostgreSQL Direct')}
                     </span>
                   </div>
                   {dbStatus?.postgres.projectRef && (

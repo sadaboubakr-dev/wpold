@@ -320,25 +320,47 @@ function createDefaultState(): MultiCompanyDB {
   };
 }
 
-// --- SUPABASE POSTGRESQL & API POOLING CONFIGURATION ---
+// --- SUPABASE DIRECT POSTGRESQL & API CONFIGURATION ---
 const DEFAULT_PROJECT_REF = 'vtebnrysnzasnsyoynqf';
 const rawProjectRef = 
   process.env.SUPABASE_PROJECT_REF || 
   (process.env.SUPABASE_URL ? process.env.SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] : null) || 
   DEFAULT_PROJECT_REF;
 
-const rawDbHost = process.env.SUPABASE_POOLER_HOST || process.env.SUPABASE_DB_HOST || `aws-0-eu-central-1.pooler.supabase.com`;
+// Direct PostgreSQL host (db.[ref].supabase.co)
+const rawDbHost = process.env.SUPABASE_DB_HOST || process.env.POSTGRES_HOST || `db.${rawProjectRef}.supabase.co`;
 const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
 
-// Priority resolution for PostgreSQL Connection String (Pooler priority for Serverless)
-const connectionString = 
-  process.env.SUPABASE_POOLER_URL ||
+// Priority resolution for Direct PostgreSQL Connection String
+let rawConnectionString = 
+  process.env.POSTGRES_URL_NON_POOLING ||
+  process.env.SUPABASE_DIRECT_URL ||
+  process.env.DATABASE_DIRECT_URL ||
   process.env.DATABASE_URL || 
-  process.env.POSTGRES_PRISMA_URL ||
   process.env.POSTGRES_URL || 
   process.env.SUPABASE_DATABASE_URL ||
-  (cleanDbHost.startsWith('postgres://') || cleanDbHost.startsWith('postgresql://') ? cleanDbHost : null) ||
-  process.env.POSTGRES_URL_NON_POOLING;
+  (cleanDbHost.startsWith('postgres://') || cleanDbHost.startsWith('postgresql://') ? cleanDbHost : null);
+
+// Helper to sanitize connection strings where password may contain unencoded special characters like '@'
+function sanitizePgConnectionString(str: string | null | undefined): string | null {
+  if (!str) return null;
+  const trimmed = str.trim();
+  try {
+    // Check if the URL has unencoded '@' in the password part (e.g. postgres://user:pass@word@host:5432/postgres)
+    const urlPattern = /^(postgres(?:ql)?:\/\/)([^:]+):(.+)@([^@/:]+)(?::(\d+))?(\/.*)?$/;
+    const match = trimmed.match(urlPattern);
+    if (match) {
+      const [, proto, user, rawPassword, host, portStr, pathAndQuery] = match;
+      const encodedPassword = encodeURIComponent(decodeURIComponent(rawPassword));
+      const port = portStr ? `:${portStr}` : '';
+      const rest = pathAndQuery || '/postgres';
+      return `${proto}${user}:${encodedPassword}@${host}${port}${rest}`;
+    }
+  } catch (_) {}
+  return trimmed;
+}
+
+const connectionString = sanitizePgConnectionString(rawConnectionString);
 
 const isExplicitPooler = 
   Boolean(process.env.SUPABASE_POOLER_URL) || 
@@ -346,12 +368,16 @@ const isExplicitPooler =
   (connectionString && (connectionString.includes(':6543') || connectionString.includes('pooler.supabase.com') || connectionString.includes('pgbouncer=true'))) ||
   cleanDbHost.includes('pooler.supabase.com');
 
-const dbPort = process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : (isExplicitPooler || cleanDbHost.includes('pooler.supabase.com') ? 6543 : 6543);
+// Port 5432 for Direct PostgreSQL (default), or 6543 if explicitly configured for pooler
+const dbPort = process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : (isExplicitPooler ? 6543 : 5432);
 
-// In Supabase Connection Pooling (port 6543 or pooler.supabase.com), username must be formatted as postgres.[project_ref]
+// In direct connection (port 5432), user is 'postgres'. In pooler (port 6543), user is 'postgres.[project_ref]'
 let dbUser = process.env.SUPABASE_DB_USER || 'postgres';
 if ((dbPort === 6543 || cleanDbHost.includes('pooler.supabase.com')) && !dbUser.includes('.') && rawProjectRef) {
   dbUser = `${dbUser}.${rawProjectRef}`;
+} else if (dbPort === 5432 && dbUser.includes('.') && dbUser.startsWith('postgres.')) {
+  // Direct connection expects plain postgres username
+  dbUser = 'postgres';
 }
 
 let SUPABASE_CONFIG: any = {};
@@ -362,7 +388,7 @@ if (connectionString) {
     ssl: { rejectUnauthorized: false },
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 30000,
-    max: process.env.VERCEL ? 5 : 15, // Serverless-optimized connection pool limit
+    max: process.env.VERCEL ? 5 : 15,
     allowExitOnIdle: true,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000
