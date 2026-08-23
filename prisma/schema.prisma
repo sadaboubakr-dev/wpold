@@ -1,0 +1,127 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  password_hash String
+  role          String   @default("user")
+  company_ids   String[] @default([])
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Company {
+  id           String   @id @default(uuid())
+  name         String
+  nif          String?
+  nis          String?
+  rc           String?
+  ai           String?
+  address      String?
+  phone        String?
+  email        String?
+  devise       String   @default("DZD")
+  logo         String?
+  fiscal_year  String?
+  owner_id     String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@map("companies")
+}
+
+model Compte {
+  id          String   @id @default(uuid())
+  code        String
+  libelle     String
+  type        String
+  company_id  String
+  solde_debit Float    @default(0)
+  solde_credit Float   @default(0)
+  is_custom   Boolean  @default(false)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@unique([company_id, code])
+  @@map("comptes")
+}
+
+model Facture {
+  id              String   @id @default(uuid())
+  numero          String
+  type            String
+  client_nom      String?
+  client_nif      String?
+  client_address  String?
+  client_rc       String?
+  client_ai       String?
+  client_nis      String?
+  date            String
+  date_echeance   String?
+  items           Json     @default("[]")
+  montant_ht      Float    @default(0)
+  tva             Float    @default(0)
+  montant_ttc     Float    @default(0)
+  remise          Float    @default(0)
+  statut          String   @default("BROUILLON")
+  company_id      String
+  notes           String?
+  mode_paiement   String?
+  timber          Float    @default(0)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  @@map("factures")
+}
+
+model Ecriture {
+  id          String   @id @default(uuid())
+  date        String
+  journal     String
+  piece       String?
+  compte_code String
+  libelle     String
+  debit       Float    @default(0)
+  credit      Float    @default(0)
+  company_id  String
+  lettrage    String?
+  validee     Boolean  @default(false)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@map("ecritures")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  user_id    String?
+  user_email String?
+  action     String
+  details    Json?
+  timestamp  DateTime @default(now())
+  company_id String?
+
+  @@map("audit_logs")
+}
+
+model GlobalSettings {
+  id         String   @id @default("singleton")
+  settings   Json     @default("{}")
+  updated_at DateTime @updatedAt
+
+  @@map("global_settings")
+}

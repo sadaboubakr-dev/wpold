@@ -327,9 +327,12 @@ const rawProjectRef =
   (process.env.SUPABASE_URL ? process.env.SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] : null) || 
   DEFAULT_PROJECT_REF;
 
-// Direct PostgreSQL host (db.[ref].supabase.co)
-const rawDbHost = process.env.SUPABASE_DB_HOST || process.env.POSTGRES_HOST || `db.${rawProjectRef}.supabase.co`;
-const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+// Direct PostgreSQL host (db.[ref].supabase.co) and Pooler host (aws-0-*.pooler.supabase.com)
+const rawDirectHost = process.env.SUPABASE_DB_HOST || process.env.POSTGRES_HOST || `db.${rawProjectRef}.supabase.co`;
+const cleanDirectHost = rawDirectHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+
+const rawPoolerHost = process.env.SUPABASE_POOLER_HOST || `aws-0-eu-central-1.pooler.supabase.com`;
+const cleanPoolerHost = rawPoolerHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
 
 // Priority resolution for Direct PostgreSQL Connection String
 let rawConnectionString = 
@@ -339,14 +342,13 @@ let rawConnectionString =
   process.env.DATABASE_URL || 
   process.env.POSTGRES_URL || 
   process.env.SUPABASE_DATABASE_URL ||
-  (cleanDbHost.startsWith('postgres://') || cleanDbHost.startsWith('postgresql://') ? cleanDbHost : null);
+  (cleanDirectHost.startsWith('postgres://') || cleanDirectHost.startsWith('postgresql://') ? cleanDirectHost : null);
 
 // Helper to sanitize connection strings where password may contain unencoded special characters like '@'
 function sanitizePgConnectionString(str: string | null | undefined): string | null {
   if (!str) return null;
   const trimmed = str.trim();
   try {
-    // Check if the URL has unencoded '@' in the password part (e.g. postgres://user:pass@word@host:5432/postgres)
     const urlPattern = /^(postgres(?:ql)?:\/\/)([^:]+):(.+)@([^@/:]+)(?::(\d+))?(\/.*)?$/;
     const match = trimmed.match(urlPattern);
     if (match) {
@@ -366,17 +368,16 @@ const isExplicitPooler =
   Boolean(process.env.SUPABASE_POOLER_URL) || 
   Boolean(process.env.POSTGRES_PRISMA_URL) || 
   (connectionString && (connectionString.includes(':6543') || connectionString.includes('pooler.supabase.com') || connectionString.includes('pgbouncer=true'))) ||
-  cleanDbHost.includes('pooler.supabase.com');
+  cleanDirectHost.includes('pooler.supabase.com');
 
-// Port 5432 for Direct PostgreSQL (default), or 6543 if explicitly configured for pooler
+// Method 1 (Direct): Port 5432, User 'postgres', Host db.[ref].supabase.co
+// Method 2 (Pooler): Port 6543, User 'postgres.[ref]', Host aws-0-*.pooler.supabase.com
 const dbPort = process.env.SUPABASE_DB_PORT ? parseInt(process.env.SUPABASE_DB_PORT, 10) : (isExplicitPooler ? 6543 : 5432);
 
-// In direct connection (port 5432), user is 'postgres'. In pooler (port 6543), user is 'postgres.[project_ref]'
 let dbUser = process.env.SUPABASE_DB_USER || 'postgres';
-if ((dbPort === 6543 || cleanDbHost.includes('pooler.supabase.com')) && !dbUser.includes('.') && rawProjectRef) {
+if ((dbPort === 6543 || cleanDirectHost.includes('pooler.supabase.com')) && !dbUser.includes('.') && rawProjectRef) {
   dbUser = `${dbUser}.${rawProjectRef}`;
 } else if (dbPort === 5432 && dbUser.includes('.') && dbUser.startsWith('postgres.')) {
-  // Direct connection expects plain postgres username
   dbUser = 'postgres';
 }
 
@@ -395,7 +396,7 @@ if (connectionString) {
   };
 } else {
   SUPABASE_CONFIG = {
-    host: cleanDbHost,
+    host: cleanDirectHost,
     port: dbPort,
     database: process.env.SUPABASE_DB_NAME || 'postgres',
     user: dbUser,
@@ -409,6 +410,22 @@ if (connectionString) {
     keepAliveInitialDelayMillis: 10000
   };
 }
+
+// Backup Pooler Config (Method 2 fallback when Direct Method 1 encounters IPv6 / timeout on serverless)
+const POOLER_FALLBACK_CONFIG: any = {
+  host: cleanPoolerHost,
+  port: 6543,
+  database: process.env.SUPABASE_DB_NAME || 'postgres',
+  user: `postgres.${rawProjectRef}`,
+  password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
+  ssl: { rejectUnauthorized: false },
+  connectionTimeoutMillis: 8000,
+  idleTimeoutMillis: 30000,
+  max: process.env.VERCEL ? 5 : 15,
+  allowExitOnIdle: true,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000
+};
 
 // Server-side Supabase REST/PostgREST API Client for HTTP Pooling
 const supabaseServerUrl = (
@@ -432,14 +449,48 @@ export const supabaseServer = createClient(supabaseServerUrl, supabaseServerKey,
 });
 
 let pgPoolInstance: any = null;
-function getPgPool() {
+let activePoolMode: 'DIRECT' | 'POOLER' = dbPort === 6543 || isExplicitPooler ? 'POOLER' : 'DIRECT';
+
+function getPgPool(forceMode?: 'DIRECT' | 'POOLER') {
+  if (forceMode && forceMode !== activePoolMode) {
+    if (pgPoolInstance) {
+      try { pgPoolInstance.end(); } catch (_) {}
+      pgPoolInstance = null;
+    }
+    activePoolMode = forceMode;
+  }
+
   if (!pgPoolInstance) {
-    pgPoolInstance = new Pool(SUPABASE_CONFIG);
+    const configToUse = activePoolMode === 'POOLER' ? POOLER_FALLBACK_CONFIG : SUPABASE_CONFIG;
+    pgPoolInstance = new Pool(configToUse);
     pgPoolInstance.on('error', (err: any) => {
-      console.error('Unexpected error on idle PostgreSQL connection pool:', err?.message || err);
+      console.error(`Unexpected error on idle PostgreSQL pool (${activePoolMode}):`, err?.message || err);
     });
   }
   return pgPoolInstance;
+}
+
+// Helper to acquire client with automatic fallback between Method 1 (Direct) and Method 2 (Pooler)
+async function getConnectedPgClient(): Promise<{ client: any; mode: 'DIRECT' | 'POOLER' }> {
+  try {
+    const pool = getPgPool();
+    const client = await pool.connect();
+    return { client, mode: activePoolMode };
+  } catch (primaryErr: any) {
+    console.warn(`Primary PostgreSQL connection (${activePoolMode}) failed: ${primaryErr.message}. Attempting fallback...`);
+    
+    // Switch to opposite mode
+    const fallbackMode = activePoolMode === 'DIRECT' ? 'POOLER' : 'DIRECT';
+    try {
+      const fallbackPool = getPgPool(fallbackMode);
+      const client = await fallbackPool.connect();
+      console.log(`Successfully connected using fallback mode: ${fallbackMode}`);
+      return { client, mode: fallbackMode };
+    } catch (fallbackErr: any) {
+      console.error(`Fallback PostgreSQL connection (${fallbackMode}) also failed: ${fallbackErr.message}`);
+      throw primaryErr;
+    }
+  }
 }
 
 async function ensurePostgresSchema(client: any) {
@@ -824,12 +875,12 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
 }
 
 async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
-  const pool = getPgPool();
   let client: any = null;
   try {
     console.log('Attempting to connect to Supabase PostgreSQL...');
-    client = await pool.connect();
-    console.log('Connected to Supabase PostgreSQL successfully!');
+    const conn = await getConnectedPgClient();
+    client = conn.client;
+    console.log(`Connected to Supabase PostgreSQL successfully using ${conn.mode} mode!`);
     
     // Ensure all tables and columns exist
     await ensurePostgresSchema(client);
@@ -1021,13 +1072,13 @@ async function saveStateToJson(state: MultiCompanyDB) {
     console.error('Error saving state to database.json:', error);
   }
 
-  // 2. Direct real-time sync to Supabase PostgreSQL
+  // 2. Direct / Pooler real-time sync to Supabase PostgreSQL
   let client: any = null;
   try {
-    const pool = getPgPool();
-    client = await pool.connect();
+    const conn = await getConnectedPgClient();
+    client = conn.client;
     await seedPostgresWithState(client, state);
-    console.log('Successfully synchronized state directly to Supabase PostgreSQL.');
+    console.log(`Successfully synchronized state directly to Supabase PostgreSQL (${conn.mode} mode).`);
   } catch (pgErr: any) {
     console.error('Failed to sync state to Supabase PostgreSQL:', pgErr.message);
   } finally {
@@ -1366,11 +1417,14 @@ app.get('/api/debug/db-status', async (req: any, res) => {
     timestamp: new Date().toISOString(),
     postgres: {
       connected: false,
-      mode: isExplicitPooler || cleanDbHost.includes('pooler.supabase.com') || dbPort === 6543 ? 'SUPABASE_CONNECTION_POOLER' : 'DIRECT_POSTGRESQL',
-      host: SUPABASE_CONFIG.host || (SUPABASE_CONFIG.connectionString ? 'via connectionString' : cleanDbHost),
-      port: SUPABASE_CONFIG.port || dbPort,
+      mode: activePoolMode === 'POOLER' ? 'SUPABASE_CONNECTION_POOLER' : 'DIRECT_POSTGRESQL',
+      activeMode: activePoolMode,
+      directHost: cleanDirectHost,
+      poolerHost: cleanPoolerHost,
+      host: activePoolMode === 'POOLER' ? cleanPoolerHost : (SUPABASE_CONFIG.host || cleanDirectHost),
+      port: activePoolMode === 'POOLER' ? 6543 : dbPort,
       database: SUPABASE_CONFIG.database || 'postgres',
-      user: SUPABASE_CONFIG.user || dbUser,
+      user: activePoolMode === 'POOLER' ? `postgres.${rawProjectRef}` : dbUser,
       projectRef: rawProjectRef,
       error: null,
       pingMs: null,
@@ -1384,14 +1438,15 @@ app.get('/api/debug/db-status', async (req: any, res) => {
     }
   };
 
-  // 1. Check Postgres Connection Pool
+  // 1. Check Postgres Connection (with auto fallback Direct <-> Pooler)
   try {
-    const pool = getPgPool();
     const startTime = Date.now();
-    const client = await pool.connect();
+    const { client, mode } = await getConnectedPgClient();
     const duration = Date.now() - startTime;
     status.postgres.connected = true;
     status.postgres.pingMs = duration;
+    status.postgres.mode = mode === 'POOLER' ? 'SUPABASE_CONNECTION_POOLER' : 'DIRECT_POSTGRESQL';
+    status.postgres.activeMode = mode;
 
     // Check table counts
     const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
@@ -1400,7 +1455,7 @@ app.get('/api/debug/db-status', async (req: any, res) => {
         const countRes = await client.query(`SELECT COUNT(*) FROM "${table}"`);
         status.postgres.tableCounts[table] = parseInt(countRes.rows[0].count, 10);
       } catch (tableErr: any) {
-        status.postgres.tableCounts[table] = -1; // Table doesn't exist yet or other error
+        status.postgres.tableCounts[table] = -1;
       }
     }
     client.release();
