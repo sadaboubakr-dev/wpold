@@ -4,6 +4,20 @@ import './index.css';
 import { I18nProvider } from './i18n.tsx';
 import { registerSW } from 'virtual:pwa-register';
 
+// Vérification des variables d'environnement Supabase requises au démarrage
+const missingVars = [];
+if (!import.meta.env.VITE_SUPABASE_URL) missingVars.push('VITE_SUPABASE_URL');
+if (!import.meta.env.VITE_SUPABASE_ANON_KEY) missingVars.push('VITE_SUPABASE_ANON_KEY');
+
+if (missingVars.length > 0) {
+  console.error(
+    `%c[Erreur de Configuration Supabase]%c Variables d'environnement manquantes : ${missingVars.join(', ')}.\n` +
+    `Veuillez les définir dans votre fichier .env ou les variables de l'environnement de déploiement. (Des valeurs de repli (fallbacks) sont peut-être utilisées).`,
+    'color: #ef4444; font-weight: bold; font-size: 14px;',
+    'color: inherit; font-size: 13px;'
+  );
+}
+
 registerSW({ immediate: true });
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Login } from './pages/auth/Login';

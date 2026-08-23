@@ -875,7 +875,8 @@ async function initializeDBFromSupabaseClient(): Promise<MultiCompanyDB | null> 
       name: u.name,
       email: u.email,
       passwordHash: u.password_hash,
-      role: u.role
+      role: u.role,
+      createdAt: u.created_at || new Date().toISOString()
     }));
 
     const { data: activeCompany } = await supabaseServer.from('global_settings').select('value').eq('key', 'activeCompanyId');
@@ -1134,6 +1135,10 @@ async function saveStateToSupabaseClient(state: MultiCompanyDB) {
   } catch (err: any) {
     console.error('Failed to sync state to Supabase Client JS:', err.message);
   }
+}
+
+async function saveStateToJson(state: MultiCompanyDB) {
+  await saveStateToSupabaseClient(state);
 }
 
 async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 6000): Promise<MultiCompanyDB | null> {
