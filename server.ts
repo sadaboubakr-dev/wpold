@@ -333,7 +333,11 @@ const configuredConnectionString =
   process.env.SUPABASE_POOLER_URL ||
   process.env.POSTGRES_URL_NON_POOLING ||
   process.env.SUPABASE_DATABASE_URL;
-const rawDbHost = process.env.SUPABASE_POOLER_HOST || process.env.SUPABASE_DB_HOST || `db.${rawProjectRef}.supabase.co`;
+const rawDbHost =
+  process.env.SUPABASE_POOLER_HOST ||
+  process.env.SUPABASE_DB_HOST ||
+  process.env.POSTGRES_HOST ||
+  `db.${rawProjectRef}.supabase.co`;
 const cleanDbHost = rawDbHost.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
 const connectionString = configuredConnectionString ||
   (cleanDbHost.startsWith('postgres://') || cleanDbHost.startsWith('postgresql://') ? cleanDbHost : null);
@@ -371,9 +375,9 @@ if (connectionString) {
   SUPABASE_CONFIG = {
     host: cleanDbHost,
     port: dbPort,
-    database: process.env.SUPABASE_DB_NAME || 'postgres',
-    user: dbUser,
-    password: process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou',
+    database: process.env.SUPABASE_DB_NAME || process.env.POSTGRES_DATABASE || 'postgres',
+    user: process.env.SUPABASE_DB_USER || process.env.POSTGRES_USER || dbUser,
+    password: process.env.SUPABASE_DB_PASSWORD || process.env.POSTGRES_PASSWORD,
     ssl: { rejectUnauthorized: false },
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 30000,
