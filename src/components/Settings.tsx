@@ -784,13 +784,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  Postgres Pool API (Moteur par Défaut)
+                  Supabase Client JS (Moteur par Défaut)
                 </h4>
                 {dbStatus ? (
-                  dbStatus?.postgres?.connected ? (
+                  dbStatus?.supabaseApi?.connected ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      Connecté ({dbStatus.postgres.pingMs}ms)
+                      Connecté ({dbStatus.supabaseApi.pingMs}ms)
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-danger/10 text-danger border border-danger/20">
@@ -805,9 +805,9 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 )}
               </div>
 
-              {dbStatus?.postgres?.error && (
+              {dbStatus?.supabaseApi?.error && (
                 <div className="p-3 bg-danger/5 border border-danger/10 rounded-xl text-[11px] text-danger/90 font-mono leading-relaxed whitespace-pre-wrap break-all">
-                  <strong>Erreur de connexion :</strong> {dbStatus.postgres.error}
+                  <strong>Erreur de connexion :</strong> {dbStatus.supabaseApi.error}
                 </div>
               )}
 
@@ -839,10 +839,10 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               {dbStatus?.prisma?.connected && (
                 <div className="space-y-2 pt-1">
                   <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
-                    Statistiques des tables PostgreSQL
+                    Statistiques des tables Supabase JS
                   </span>
                   <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                    {Object.entries(dbStatus.postgres?.tableCounts || {}).map(([table, count]: any) => (
+                    {Object.entries(dbStatus.supabaseApi?.tableCounts || {}).map(([table, count]: any) => (
                       <div key={table} className="flex items-center justify-between p-2 bg-zinc-950/30 rounded-lg border border-zinc-900/30">
                         <span className="text-zinc-500 font-semibold">{table}</span>
                         <span className={`font-black ${count >= 0 ? 'text-zinc-300' : 'text-danger'}`}>
@@ -906,7 +906,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                   </div>
                 </div>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  {dbStatus?.postgres?.connected ? `Actif (${dbStatus.postgres.pingMs}ms)` : 'Prêt'}
+                  {dbStatus?.supabaseApi?.connected ? `Actif (${dbStatus.supabaseApi.pingMs}ms)` : 'Prêt'}
                 </span>
               </div>
 
@@ -915,7 +915,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                   SDK & Intégration
                 </span>
                 <p className="text-zinc-500 leading-relaxed font-medium">
-                  Le client Postgres Pool et Supabase JS sont initialisés avec succès.
+                  Le client Supabase JS est initialisé avec succès.
                 </p>
                 <div className="bg-zinc-950/80 p-2 rounded-lg font-mono text-[10px] text-blue-400 border border-zinc-900 overflow-x-auto whitespace-nowrap">
                   import &#123; supabase &#125; from '../utils/supabaseClient';
