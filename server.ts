@@ -14,7 +14,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import { createClient } from '@supabase/supabase-js';
-import { prisma, pool } from './src/db/prismaClient.js';
+import { hasDatabaseConfig, prisma, pool } from './src/db/prismaClient.js';
 
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
@@ -841,6 +841,11 @@ async function seedPostgresWithState(client: any, state: MultiCompanyDB) {
 
 // --- PRISMA ORM DATABASE ENGINE (DEFAULT) ---
 async function initializeDBFromPrisma(): Promise<MultiCompanyDB | null> {
+  if (!hasDatabaseConfig) {
+    console.info('No database connection configured; using database.json fallback.');
+    return null;
+  }
+
   try {
     console.log('Attempting to initialize database state via Prisma ORM Client (default)...');
     
@@ -1259,6 +1264,14 @@ async function saveStateToPrisma(state: MultiCompanyDB) {
 }
 
 async function saveStateToJson(state: MultiCompanyDB) {
+  if (!hasDatabaseConfig) {
+    try {
+      fs.writeFileSync(DB_FILE_PATH, JSON.stringify(state, null, 2), 'utf-8');
+    } catch (error) {
+      console.error('Failed to save local database.json:', error);
+    }
+    return;
+  }
   await saveStateToPrisma(state);
 }
 
@@ -1282,9 +1295,10 @@ async function initializeDBFromPrismaWithTimeout(timeoutMs = 6000): Promise<Mult
 }
 
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
-  // Always use Prisma ORM Client (default engine) on startup
+  // Use Prisma only when a connection URL was explicitly configured.
   try {
-    console.log('Connecting to database via Prisma ORM (default engine) on startup...');
+    if (hasDatabaseConfig) {
+      console.log('Connecting to database via Prisma ORM on startup...');
     const dbFromPrisma = await initializeDBFromPrismaWithTimeout(6000);
     if (dbFromPrisma) {
       console.log('Successfully loaded application state via Prisma ORM.');
@@ -1293,6 +1307,7 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
         fs.writeFileSync(DB_FILE_PATH, JSON.stringify(dbFromPrisma, null, 2), 'utf-8');
       } catch (_) {}
       return dbFromPrisma;
+      }
     }
   } catch (err: any) {
     console.error('Prisma startup initialization skipped/failed, using local fallback:', err.message);
