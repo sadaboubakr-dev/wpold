@@ -1415,6 +1415,12 @@ app.get('/api/health', (req: any, res) => {
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
+    prisma: {
+      connected: false,
+      pingMs: null,
+      error: null,
+      version: '7.9.1'
+    },
     postgres: {
       connected: false,
       mode: activePoolMode === 'POOLER' ? 'SUPABASE_CONNECTION_POOLER' : 'DIRECT_POSTGRESQL',
@@ -1478,6 +1484,23 @@ app.get('/api/debug/db-status', async (req: any, res) => {
     }
   } catch (apiErr: any) {
     status.supabaseApi.error = apiErr.message;
+  }
+
+  // 3. Check Prisma Client with PG Adapter
+  try {
+    const startPrismaTime = Date.now();
+    const { PrismaClient } = await import('@prisma/client');
+    const { PrismaPg } = await import('@prisma/adapter-pg');
+    const pool = getPgPool();
+    const adapter = new PrismaPg(pool);
+    const prisma = new PrismaClient({ adapter });
+    
+    await prisma.$connect();
+    status.prisma.pingMs = Date.now() - startPrismaTime;
+    status.prisma.connected = true;
+    await prisma.$disconnect();
+  } catch (prismaErr: any) {
+    status.prisma.error = prismaErr.message;
   }
 
   res.json(status);

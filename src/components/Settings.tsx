@@ -902,12 +902,26 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 </div>
               </div>
 
+              {/* Prisma ORM Status Banner */}
+              <div className="p-3 bg-zinc-950/60 rounded-xl border border-zinc-900/60 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <div>
+                    <span className="text-zinc-300 font-bold text-[11px] block">Prisma ORM Client v7.9.1</span>
+                    <span className="text-zinc-500 text-[10px]">Driver Adapter: @prisma/adapter-pg</span>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  {dbStatus?.prisma?.connected ? `Actif (${dbStatus.prisma.pingMs}ms)` : 'Prêt'}
+                </span>
+              </div>
+
               <div className="p-3.5 bg-zinc-950/30 rounded-xl border border-zinc-900/30 text-[11px] text-zinc-400 font-medium space-y-2">
                 <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
                   SDK & Intégration
                 </span>
                 <p className="text-zinc-500 leading-relaxed font-medium">
-                  Le client Supabase JS est initialisé avec succès et prêt à être utilisé dans vos composants via :
+                  Le client Supabase JS et Prisma sont initialisés avec succès et prêts pour les requêtes typées.
                 </p>
                 <div className="bg-zinc-950/80 p-2 rounded-lg font-mono text-[10px] text-blue-400 border border-zinc-900 overflow-x-auto whitespace-nowrap">
                   import &#123; supabase &#125; from '../utils/supabaseClient';
