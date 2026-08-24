@@ -814,10 +814,10 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               <div className="grid grid-cols-1 gap-2 text-[11px]">
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
-                    <span className="text-zinc-500 font-medium block text-[10px]">Moteur de Synchronisation</span>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Mode de Connexion</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
-                      <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      @supabase/supabase-js (REST / PostgREST)
+                      <Database className="w-3 h-3 text-emerald-400" />
+                      MODE DATABASE (Client JS)
                     </span>
                   </div>
                   <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">

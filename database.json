@@ -6,7 +6,7 @@
       "email": "new@accounting.local",
       "passwordHash": "$2b$10$SHFqdM2vCblYCYFIOle3teMRs/hbSuXrVSs/J1Ca8X.JAwilgHcIO",
       "role": "ADMIN",
-      "createdAt": "2026-08-23T23:03:55.024Z"
+      "createdAt": "2026-08-24T17:00:01.625Z"
     },
     {
       "id": "user_1787093879024",
@@ -14,7 +14,7 @@
       "email": "assia@accounting.local",
       "passwordHash": "$2b$10$5/S1FmM1TjwzPGDaRowCzenFGBCZ15AdxALMn9jQz313y90wbawKq",
       "role": "ACCOUNTANT",
-      "createdAt": "2026-08-23T23:03:55.024Z"
+      "createdAt": "2026-08-24T17:00:01.625Z"
     },
     {
       "id": "user-1786981583751",
@@ -22,7 +22,7 @@
       "email": "comp@accounting.local",
       "passwordHash": "$2b$10$UM.TL9Y1LHW3vY8/peCt/Oln01k.cpjRY/sIABkblrjCjdvKhM5hu",
       "role": "SUPER_ADMIN",
-      "createdAt": "2026-08-23T23:03:55.024Z"
+      "createdAt": "2026-08-24T17:00:01.625Z"
     },
     {
       "id": "0a8861c1-34df-460d-ba8c-a43140c349d3",
@@ -30,7 +30,7 @@
       "email": "sadaboubakr@gmail.com",
       "passwordHash": "$2b$10$Mm/nbXGA9QSe2sjmo.P.Me0owlqgN7FnXBToDGBfh6O9s2zEjACHW",
       "role": "SUPER_ADMIN",
-      "createdAt": "2026-08-23T23:03:55.024Z"
+      "createdAt": "2026-08-24T17:00:01.625Z"
     },
     {
       "id": "admin",
@@ -38,7 +38,7 @@
       "email": "admin@accounting.local",
       "passwordHash": "$2b$10$t.37X6NhiWaZCzsuzf7qm.1s2s9k4Vfyg9LWsZs5rCm6jS1ZQ4M1G",
       "role": "ADMIN",
-      "createdAt": "2026-08-23T23:03:55.024Z"
+      "createdAt": "2026-08-24T17:00:01.625Z"
     },
     {
       "id": "user_1786983760331",
@@ -46,7 +46,7 @@
       "email": "sadou.seddik@gmail.com",
       "passwordHash": "$2b$10$JGmK2/hD0udG9257VN26n.n3CCeRfIiqC8QTJ8rjE93TlRQtJh7KO",
       "role": "ACCOUNTANT",
-      "createdAt": "2026-08-23T23:03:55.024Z"
+      "createdAt": "2026-08-24T17:00:01.625Z"
     },
     {
       "id": "user_1787166991204",
@@ -54,7 +54,7 @@
       "email": "sana@accounting.local",
       "passwordHash": "$2b$10$531Fn7SDxDAi.aQ9UgziEetphx9haD3MAoT8tWe6ALyLKr8KSiiUW",
       "role": "ADMIN",
-      "createdAt": "2026-08-23T23:03:55.024Z"
+      "createdAt": "2026-08-24T17:00:01.625Z"
     }
   ],
   "roles": [
