@@ -709,7 +709,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
 
         <p className="text-xs text-zinc-400 font-medium leading-relaxed">
-          Vérifiez l'état de connexion de l'application avec le système de base de données principal : **Supabase PostgreSQL** pour la persistance relationnelle, et **Supabase JS Client** pour l'intégration des fonctionnalités d'API modernes.
+          Vérifiez l'état de connexion de l'application avec le moteur de base de données principal : **Supabase Admin REST API** (HTTPS / PostgREST) pour la persistance cloud sécurisée et la synchronisation en temps réel.
         </p>
 
         {testError && (
@@ -742,7 +742,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-zinc-950/50 rounded-2xl border border-zinc-800/80">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-primary-500 animate-pulse" />
-            <span className="text-xs font-bold text-zinc-300">Connexion Directe Supabase</span>
+            <span className="text-xs font-bold text-zinc-300">Supabase Admin REST API</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -750,10 +750,10 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               onClick={handleSyncPush}
               disabled={isSyncingSupabase || isTestingDb}
               className="px-3 py-1.5 bg-primary-600/20 hover:bg-primary-600/30 text-primary-400 border border-primary-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
-              title="Envoyer l'état actuel vers Supabase PostgreSQL"
+              title="Envoyer l'état actuel vers Supabase"
             >
               <Upload className="w-3.5 h-3.5" />
-              {isSyncingSupabase ? 'Synchronisation...' : 'Synchroniser vers Supabase (Push)'}
+              {isSyncingSupabase ? 'Synchronisation...' : 'Pousser vers Supabase (Push)'}
             </button>
 
             <button
@@ -761,7 +761,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               onClick={handleSyncPull}
               disabled={isSyncingSupabase || isTestingDb}
               className="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
-              title="Recharger les données fraîches depuis Supabase PostgreSQL"
+              title="Recharger les données fraîches depuis Supabase"
             >
               <Download className="w-3.5 h-3.5" />
               Recharger depuis Supabase (Pull)
@@ -780,13 +780,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Supabase Server-Side Connection Pooler Card */}
+          {/* Supabase Server-Side Admin REST Client Card */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  PostgreSQL Connection Pooler
+                  Supabase Admin REST API (Serveur)
                 </h4>
                 {dbStatus ? (
                   dbStatus?.supabaseApi?.connected ? (
@@ -816,10 +816,10 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               <div className="grid grid-cols-1 gap-2 text-[11px]">
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
-                    <span className="text-zinc-500 font-medium block text-[10px]">Architecture par défaut</span>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Architecture Sélectionnée</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      Connection Pooler (Transaction Mode)
+                      SUPABASE_ADMIN_REST_API (HTTPS)
                     </span>
                   </div>
                   <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">
@@ -827,7 +827,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                   </span>
                 </div>
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
-                  <span className="text-zinc-500 font-medium block">URL du Projet</span>
+                  <span className="text-zinc-500 font-medium block">URL du Projet Supabase</span>
                   <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">{dbStatus?.supabaseApi?.url || 'https://vtebnrysnzasnsyoynqf.supabase.co'}</span>
                 </div>
               </div>
@@ -835,7 +835,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               {dbStatus?.supabaseApi?.connected && (
                 <div className="space-y-2 pt-1">
                   <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
-                    Statistiques des tables Supabase JS
+                    Statistiques des tables Supabase
                   </span>
                   <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                     {Object.entries(dbStatus.supabaseApi?.tableCounts || {}).map(([table, count]: any) => (
@@ -858,7 +858,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-blue-500" />
-                  Supabase Connection Pooler (Frontend SDK)
+                  Supabase Client JS (Frontend SDK)
                 </h4>
                 {supabaseClientStatus ? (
                   supabaseClientStatus.connected ? (
@@ -897,7 +897,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                   SDK & Intégration
                 </span>
                 <p className="text-zinc-500 leading-relaxed font-medium">
-                  Le Pool de connexion est initialisé avec succès via <code className="text-blue-400">pg (Node Postgres Pool)</code>.
+                  Le client Supabase communique directement avec la base via le protocole REST PostgREST haute performance.
                 </p>
                 <div className="bg-zinc-950/80 p-2 rounded-lg font-mono text-[10px] text-blue-400 border border-zinc-900 overflow-x-auto whitespace-nowrap">
                   import &#123; supabase &#125; from '../utils/supabaseClient';

@@ -8,7 +8,6 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { Pool } from 'pg';
 // @ts-expect-error archiver has no default export in types but does in JS
 import archiver from 'archiver';
 import bcrypt from 'bcryptjs';
@@ -324,27 +323,12 @@ function createDefaultState(): MultiCompanyDB {
   };
 }
 
-// --- SUPABASE CLIENT JS (REST / POSTGREST API) ENGINE ---
+// --- SUPABASE CLIENT JS (ADMIN REST / POSTGREST API) ENGINE ---
 const DEFAULT_PROJECT_REF = 'vtebnrysnzasnsyoynqf';
 const rawProjectRef = 
   process.env.SUPABASE_PROJECT_REF || 
   (process.env.SUPABASE_URL ? process.env.SUPABASE_URL.match(/https:\/\/([^.]+)\.supabase\.co/)?.[1] : null) || 
   DEFAULT_PROJECT_REF;
-
-// Server-side Supabase REST/PostgREST API Client (Uses Connection Pooler with service_role / secret key)
-
-const dbConnectionString = 
-  process.env.DIRECT_URL || 
-  (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('pooler.supabase.com:6543') ? process.env.DATABASE_URL : null) ||
-  `postgres://${process.env.SUPABASE_DB_USER || 'postgres'}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou')}@${process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co'}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}`;
-
-const dbPool = new Pool({
-  connectionString: dbConnectionString,
-  ssl: { rejectUnauthorized: false },
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 8000
-});
 
 const supabaseServerUrl = (
   process.env.SUPABASE_URL || 
@@ -600,261 +584,18 @@ async function saveStateToSupabaseClient(state: MultiCompanyDB) {
 
     console.log('Successfully saved state via Supabase Admin REST API Client.');
   } catch (err: any) {
-    console.error('Failed to sync state to Supabase Admin REST API, falling back to SQL Pool:', err.message);
-    await saveStateToPooler(state);
-  }
-}
-
-// --- POSTGRES CONNECTION POOLER FALLBACK ENGINE ---
-
-async function initializeDBFromPooler(): Promise<MultiCompanyDB | null> {
-  try {
-    console.log('Attempting to initialize database state via Postgres Connection Pooler...');
-    
-    let users, uErr;
-    try {
-      const res = await dbPool.query('SELECT * FROM users');
-      users = res.rows;
-    } catch(e: any) {
-      uErr = e;
-    }
-
-    if (uErr) {
-      console.log('Postgres Connection Pooler notice/error:', uErr.message);
-      return null;
-    }
-    
-    if (!users || users.length === 0) return null;
-
-    const state: MultiCompanyDB = {
-      users: [],
-      roles: [...DEFAULT_ROLES],
-      saasSettings: DEFAULT_SAAS_SETTINGS,
-      subscriptions: {},
-      companies: {},
-      activeCompanyId: 'default',
-      auditLogs: []
-    };
-
-    state.users = users.map((u: any) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      passwordHash: u.password_hash,
-      role: u.role,
-      createdAt: u.created_at ? new Date(u.created_at).toISOString() : new Date().toISOString()
-    }));
-
-    const { rows: activeCompany } = await dbPool.query("SELECT value FROM global_settings WHERE key = 'activeCompanyId'");
-    if (activeCompany && activeCompany.length > 0) {
-      state.activeCompanyId = activeCompany[0].value;
-    }
-    
-    const { rows: auditLogs } = await dbPool.query('SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 50');
-    if (auditLogs) {
-      state.auditLogs = auditLogs.map((a: any) => ({
-        id: a.id,
-        timestamp: a.timestamp ? new Date(a.timestamp).toISOString() : new Date().toISOString(),
-        userId: a.user_id,
-        userName: a.user_name,
-        companyId: a.company_id,
-        action: a.action,
-        entityType: a.entity_type,
-        entityId: a.entity_id,
-        details: a.details,
-        previousState: a.previous_state,
-        newState: a.new_state
-      }));
-    }
-
-    const { rows: companies } = await dbPool.query('SELECT * FROM companies');
-    if (companies) {
-      for (const c of companies) {
-        state.companies[c.id] = {
-          id: c.id,
-          enterprise: {
-            nom: c.nom,
-            adresse: c.adresse,
-            wilaya: c.wilaya,
-            daira: c.daira,
-            commune: c.commune,
-            codesActivite: c.codes_activite,
-            nif: c.nif,
-            nis: c.nis,
-            rc: c.rc,
-            ai: c.ai,
-            exercice: c.exercice,
-            regime: c.regime,
-            ifuRate: c.ifu_rate,
-            allowSignUp: c.allow_signup,
-            googleAuthEnabled: c.google_auth_enabled,
-            googleAuthAutoCreate: c.google_auth_auto_create,
-            googleAuthDefaultRole: c.google_auth_default_role,
-            logo: c.logo,
-            logoScaleLogin: c.logo_scale_login,
-            logoScaleSidebar: c.logo_scale_sidebar,
-            themeColor: c.theme_color
-          },
-          declarationsG50: c.declarations_g50 || [],
-          declarationsG12: c.declarations_g12 || [],
-          comptes: [],
-          ecritures: [],
-          factures: []
-        };
-      }
-    }
-
-    const { rows: comptes } = await dbPool.query('SELECT * FROM comptes');
-    if (comptes) {
-      for (const c of comptes) {
-        if (state.companies[c.company_id]) {
-          state.companies[c.company_id].comptes.push({
-            numero: c.numero,
-            libelle: c.libelle,
-            classe: c.classe
-          });
-        }
-      }
-    }
-
-    const { rows: factures } = await dbPool.query('SELECT * FROM factures');
-    if (factures) {
-      for (const f of factures) {
-        if (state.companies[f.company_id]) {
-          state.companies[f.company_id].factures.push({
-            id: f.id,
-            numero: f.numero,
-            type: f.type,
-            date: f.date ? new Date(f.date).toISOString().slice(0, 10) : '',
-            tiersNom: f.tiers_nom,
-            tiersNIF: f.tiers_nif,
-            tiersNIS: f.tiers_nis,
-            tiersRC: f.tiers_rc,
-            tiersAI: f.tiers_ai,
-            paymentMethod: f.payment_method,
-            timbre: f.timbre,
-            totalHT: f.total_ht,
-            totalTVA: f.total_tva,
-            totalTTC: f.total_ttc,
-            isAccounted: f.is_accounted,
-            journalEntryId: f.journal_entry_id,
-            paymentJournalEntryId: f.payment_journal_entry_id,
-            items: f.items || []
-          });
-        }
-      }
-    }
-
-    const { rows: ecritures } = await dbPool.query('SELECT * FROM ecritures');
-    if (ecritures) {
-      for (const e of ecritures) {
-        if (state.companies[e.company_id]) {
-          state.companies[e.company_id].ecritures.push({
-            id: e.id,
-            date: e.date ? new Date(e.date).toISOString().slice(0, 10) : '',
-            pieceRef: e.piece_ref,
-            libelle: e.libelle,
-            journal: e.journal,
-            lignes: e.lignes || []
-          });
-        }
-      }
-    }
-
-    console.log('Successfully initialized database state from Postgres Connection Pooler.');
-    return state;
-  } catch (err: any) {
-    console.error('Failed to initialize from Postgres Connection Pooler:', err);
-    return null;
-  }
-}
-
-
-async function saveStateToPooler(state: MultiCompanyDB) {
-  try {
-    // Upsert global_settings
-    await dbPool.query(
-      `INSERT INTO global_settings (key, value) VALUES ($1, $2)
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-      ['activeCompanyId', state.activeCompanyId || 'default']
-    );
-
-    // Persist users
-    for (const u of state.users || []) {
-      await dbPool.query(
-        `INSERT INTO users (id, name, email, password_hash, role, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (id) DO UPDATE SET
-           name = EXCLUDED.name,
-           email = EXCLUDED.email,
-           password_hash = EXCLUDED.password_hash,
-           role = EXCLUDED.role`,
-        [u.id, u.name, u.email, u.passwordHash, u.role, u.createdAt ? new Date(u.createdAt) : new Date()]
-      );
-    }
-
-    // Persist companies
-    for (const compId of Object.keys(state.companies || {})) {
-      const c = state.companies[compId];
-      const ent: any = c.enterprise || {};
-      await dbPool.query(
-        `INSERT INTO companies (
-          id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, ifu_rate,
-          allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role,
-          logo, logo_scale_login, logo_scale_sidebar, theme_color, declarations_g50, declarations_g12
-        ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24
-        ) ON CONFLICT (id) DO UPDATE SET
-          nom = EXCLUDED.nom,
-          adresse = EXCLUDED.adresse,
-          wilaya = EXCLUDED.wilaya,
-          daira = EXCLUDED.daira,
-          commune = EXCLUDED.commune,
-          codes_activite = EXCLUDED.codes_activite,
-          nif = EXCLUDED.nif,
-          nis = EXCLUDED.nis,
-          rc = EXCLUDED.rc,
-          ai = EXCLUDED.ai,
-          exercice = EXCLUDED.exercice,
-          regime = EXCLUDED.regime,
-          ifu_rate = EXCLUDED.ifu_rate,
-          allow_signup = EXCLUDED.allow_signup,
-          google_auth_enabled = EXCLUDED.google_auth_enabled,
-          google_auth_auto_create = EXCLUDED.google_auth_auto_create,
-          google_auth_default_role = EXCLUDED.google_auth_default_role,
-          logo = EXCLUDED.logo,
-          logo_scale_login = EXCLUDED.logo_scale_login,
-          logo_scale_sidebar = EXCLUDED.logo_scale_sidebar,
-          theme_color = EXCLUDED.theme_color,
-          declarations_g50 = EXCLUDED.declarations_g50,
-          declarations_g12 = EXCLUDED.declarations_g12`,
-        [
-          c.id, ent.nom || '', ent.adresse || '', ent.wilaya || '', ent.daira || '', ent.commune || '',
-          ent.codesActivite || '', ent.nif || '', ent.nis || '', ent.rc || '', ent.ai || '',
-          ent.exercice || '', ent.regime || 'reel', ent.ifuRate || 5,
-          ent.allowSignUp ?? true, ent.googleAuthEnabled ?? false, ent.googleAuthAutoCreate ?? false,
-          ent.googleAuthDefaultRole || 'VIEWER', ent.logo || '', ent.logoScaleLogin || 1, ent.logoScaleSidebar || 1,
-          ent.themeColor || 'emerald', JSON.stringify(c.declarationsG50 || []), JSON.stringify(c.declarationsG12 || [])
-        ]
-      );
-    }
-
+    console.error('Failed to sync state to Supabase Admin REST API:', err.message);
     try {
       fs.writeFileSync(DB_FILE_PATH, JSON.stringify(state, null, 2), 'utf-8');
     } catch (_) {}
-
-    console.log('Successfully saved state via PostgreSQL database pool.');
-  } catch (err: any) {
-    console.error('Failed to sync state to PostgreSQL database:', err.message);
   }
 }
-
 
 async function saveStateToJson(state: MultiCompanyDB) {
   await saveStateToSupabaseClient(state);
 }
 
-async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 5000): Promise<MultiCompanyDB | null> {
+async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 6000): Promise<MultiCompanyDB | null> {
   let timer: any;
   const timeoutPromise = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
@@ -873,42 +614,16 @@ async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 5000): Prom
   }
 }
 
-async function initializeDBFromPoolerWithTimeout(timeoutMs = 5000): Promise<MultiCompanyDB | null> {
-  let timer: any;
-  const timeoutPromise = new Promise<null>((resolve) => {
-    timer = setTimeout(() => {
-      console.warn(`Database pooler initialization timed out after ${timeoutMs}ms.`);
-      resolve(null);
-    }, timeoutMs);
-  });
-
-  try {
-    const res = await Promise.race([initializeDBFromPooler(), timeoutPromise]);
-    clearTimeout(timer);
-    return res;
-  } catch (err: any) {
-    clearTimeout(timer);
-    return null;
-  }
-}
-
-
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
-  // 1. Try Default Engine: Server-Side Admin REST API Client
-  const dbFromSupabase = await initializeDBFromSupabaseClientWithTimeout(5000);
+  // 1. Primary Engine: Supabase Admin REST API Client
+  const dbFromSupabase = await initializeDBFromSupabaseClientWithTimeout(6000);
   if (dbFromSupabase) {
     cachedDb = dbFromSupabase;
     return dbFromSupabase;
   }
 
-  // 2. Fallback Engine: Direct PostgreSQL Connection Pooler
-  console.log('Falling back to PostgreSQL Connection Pooler...');
-  const dbFromPooler = await initializeDBFromPoolerWithTimeout(5000);
-  if (dbFromPooler) {
-    cachedDb = dbFromPooler;
-    return dbFromPooler;
-  }
-  
+  // 2. Offline / Local Backup Engine
+  console.log('Falling back to local disk backup cache...');
   if (fs.existsSync(DB_FILE_PATH)) {
     try {
       const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
@@ -921,7 +636,7 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
     } catch (_) {}
   }
 
-  console.warn("Connection Pooler unavailable, initializing default state.");
+  console.warn("Supabase API unavailable, initializing default state.");
   const defState = createDefaultState();
   cachedDb = defState;
   return defState;
@@ -1182,9 +897,7 @@ app.get('/api/debug/db-status', async (req: any, res) => {
       try {
         const { count, error } = await supabaseServer.from(table).select('*', { count: 'exact', head: true });
         if (error) {
-          // Fallback check on dbPool
-          const poolRes = await dbPool.query(`SELECT count(*) FROM "${table}"`);
-          status.supabaseApi.tableCounts[table] = parseInt(poolRes.rows[0].count, 10);
+          status.supabaseApi.tableCounts[table] = -1;
         } else {
           status.supabaseApi.tableCounts[table] = count ?? 0;
         }
