@@ -967,7 +967,7 @@ app.get('/api/health', (req: any, res) => {
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
-    defaultEngine: 'SUPABASE_CLIENT_JS',
+    defaultEngine: 'BAAS_HTTP_API',
     supabaseApi: {
       connected: false,
       url: supabaseServerUrl,
