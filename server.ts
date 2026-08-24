@@ -366,7 +366,246 @@ export const supabaseServer = createClient(supabaseServerUrl, supabaseServerKey,
   }
 });
 
-// --- SUPABASE CLIENT JS DATABASE ENGINE ---
+// --- SUPABASE ADMIN REST API CLIENT DATABASE ENGINE (DEFAULT) ---
+
+async function fetchAllComptesFromSupabase() {
+  let allComptes: any[] = [];
+  let from = 0;
+  const step = 1000;
+  while (true) {
+    const { data, error } = await supabaseServer.from('comptes').select('*').range(from, from + step - 1);
+    if (error || !data || data.length === 0) break;
+    allComptes = allComptes.concat(data);
+    if (data.length < step) break;
+    from += step;
+  }
+  return allComptes;
+}
+
+async function initializeDBFromSupabaseClient(): Promise<MultiCompanyDB | null> {
+  try {
+    console.log('Attempting to initialize database state via Server-Side Admin REST API Client...');
+    
+    const { data: users, error: uErr } = await supabaseServer.from('users').select('*');
+    if (uErr) {
+      console.log('Supabase Admin REST API notice/error:', uErr.message);
+      return null;
+    }
+    
+    if (!users || users.length === 0) return null;
+
+    const state: MultiCompanyDB = {
+      users: [],
+      roles: [...DEFAULT_ROLES],
+      saasSettings: DEFAULT_SAAS_SETTINGS,
+      subscriptions: {},
+      companies: {},
+      activeCompanyId: 'default',
+      auditLogs: []
+    };
+
+    state.users = users.map((u: any) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      passwordHash: u.password_hash,
+      role: u.role,
+      createdAt: u.created_at ? new Date(u.created_at).toISOString() : new Date().toISOString()
+    }));
+
+    const { data: activeCompanyData } = await supabaseServer.from('global_settings').select('value').eq('key', 'activeCompanyId').limit(1);
+    if (activeCompanyData && activeCompanyData.length > 0) {
+      state.activeCompanyId = activeCompanyData[0].value;
+    }
+    
+    const { data: auditLogs } = await supabaseServer.from('audit_logs').select('*').order('timestamp', { ascending: false }).limit(50);
+    if (auditLogs) {
+      state.auditLogs = auditLogs.map((a: any) => ({
+        id: a.id,
+        timestamp: a.timestamp ? new Date(a.timestamp).toISOString() : new Date().toISOString(),
+        userId: a.user_id,
+        userName: a.user_name,
+        companyId: a.company_id,
+        action: a.action,
+        entityType: a.entity_type,
+        entityId: a.entity_id,
+        details: a.details,
+        previousState: a.previous_state,
+        newState: a.new_state
+      }));
+    }
+
+    const { data: companies } = await supabaseServer.from('companies').select('*');
+    if (companies) {
+      for (const c of companies) {
+        state.companies[c.id] = {
+          id: c.id,
+          enterprise: {
+            nom: c.nom,
+            adresse: c.adresse,
+            wilaya: c.wilaya,
+            daira: c.daira,
+            commune: c.commune,
+            codesActivite: c.codes_activite,
+            nif: c.nif,
+            nis: c.nis,
+            rc: c.rc,
+            ai: c.ai,
+            exercice: c.exercice,
+            regime: c.regime,
+            ifuRate: c.ifu_rate,
+            allowSignUp: c.allow_signup,
+            googleAuthEnabled: c.google_auth_enabled,
+            googleAuthAutoCreate: c.google_auth_auto_create,
+            googleAuthDefaultRole: c.google_auth_default_role,
+            logo: c.logo,
+            logoScaleLogin: c.logo_scale_login,
+            logoScaleSidebar: c.logo_scale_sidebar,
+            themeColor: c.theme_color
+          },
+          declarationsG50: c.declarations_g50 || [],
+          declarationsG12: c.declarations_g12 || [],
+          comptes: [],
+          ecritures: [],
+          factures: []
+        };
+      }
+    }
+
+    const comptes = await fetchAllComptesFromSupabase();
+    if (comptes && comptes.length > 0) {
+      for (const c of comptes) {
+        if (state.companies[c.company_id]) {
+          state.companies[c.company_id].comptes.push({
+            numero: c.numero,
+            libelle: c.libelle,
+            classe: c.classe
+          });
+        }
+      }
+    }
+
+    const { data: factures } = await supabaseServer.from('factures').select('*');
+    if (factures) {
+      for (const f of factures) {
+        if (state.companies[f.company_id]) {
+          state.companies[f.company_id].factures.push({
+            id: f.id,
+            numero: f.numero,
+            type: f.type,
+            date: f.date ? new Date(f.date).toISOString().slice(0, 10) : '',
+            tiersNom: f.tiers_nom,
+            tiersNIF: f.tiers_nif,
+            tiersNIS: f.tiers_nis,
+            tiersRC: f.tiers_rc,
+            tiersAI: f.tiers_ai,
+            paymentMethod: f.payment_method,
+            timbre: f.timbre,
+            totalHT: f.total_ht,
+            totalTVA: f.total_tva,
+            totalTTC: f.total_ttc,
+            isAccounted: f.is_accounted,
+            journalEntryId: f.journal_entry_id,
+            paymentJournalEntryId: f.payment_journal_entry_id,
+            items: f.items || []
+          });
+        }
+      }
+    }
+
+    const { data: ecritures } = await supabaseServer.from('ecritures').select('*');
+    if (ecritures) {
+      for (const e of ecritures) {
+        if (state.companies[e.company_id]) {
+          state.companies[e.company_id].ecritures.push({
+            id: e.id,
+            date: e.date ? new Date(e.date).toISOString().slice(0, 10) : '',
+            pieceRef: e.piece_ref,
+            libelle: e.libelle,
+            journal: e.journal,
+            lignes: e.lignes || []
+          });
+        }
+      }
+    }
+
+    console.log('Successfully initialized database state from Supabase Admin REST API.');
+    return state;
+  } catch (err: any) {
+    console.error('Failed to initialize from Supabase Admin REST API:', err);
+    return null;
+  }
+}
+
+async function saveStateToSupabaseClient(state: MultiCompanyDB) {
+  try {
+    // 1. Upsert global_settings
+    await supabaseServer.from('global_settings').upsert({
+      key: 'activeCompanyId',
+      value: state.activeCompanyId || 'default'
+    });
+
+    // 2. Upsert users
+    if (state.users && state.users.length > 0) {
+      const userRows = state.users.map((u: any) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        password_hash: u.passwordHash,
+        role: u.role,
+        created_at: u.createdAt ? new Date(u.createdAt) : new Date()
+      }));
+      await supabaseServer.from('users').upsert(userRows);
+    }
+
+    // 3. Upsert companies
+    const compRows = Object.keys(state.companies || {}).map((compId) => {
+      const c = state.companies[compId];
+      const ent: any = c.enterprise || {};
+      return {
+        id: c.id,
+        nom: ent.nom || '',
+        adresse: ent.adresse || '',
+        wilaya: ent.wilaya || '',
+        daira: ent.daira || '',
+        commune: ent.commune || '',
+        codes_activite: ent.codesActivite || '',
+        nif: ent.nif || '',
+        nis: ent.nis || '',
+        rc: ent.rc || '',
+        ai: ent.ai || '',
+        exercice: ent.exercice || '',
+        regime: ent.regime || 'reel',
+        ifu_rate: ent.ifuRate || 5,
+        allow_signup: ent.allowSignUp ?? true,
+        google_auth_enabled: ent.googleAuthEnabled ?? false,
+        google_auth_auto_create: ent.googleAuthAutoCreate ?? false,
+        google_auth_default_role: ent.googleAuthDefaultRole || 'VIEWER',
+        logo: ent.logo || '',
+        logo_scale_login: ent.logoScaleLogin || 1,
+        logo_scale_sidebar: ent.logoScaleSidebar || 1,
+        theme_color: ent.themeColor || 'emerald',
+        declarations_g50: c.declarationsG50 || [],
+        declarations_g12: c.declarationsG12 || []
+      };
+    });
+
+    if (compRows.length > 0) {
+      await supabaseServer.from('companies').upsert(compRows);
+    }
+
+    try {
+      fs.writeFileSync(DB_FILE_PATH, JSON.stringify(state, null, 2), 'utf-8');
+    } catch (_) {}
+
+    console.log('Successfully saved state via Supabase Admin REST API Client.');
+  } catch (err: any) {
+    console.error('Failed to sync state to Supabase Admin REST API, falling back to SQL Pool:', err.message);
+    await saveStateToPooler(state);
+  }
+}
+
+// --- POSTGRES CONNECTION POOLER FALLBACK ENGINE ---
 
 async function initializeDBFromPooler(): Promise<MultiCompanyDB | null> {
   try {
@@ -612,14 +851,33 @@ async function saveStateToPooler(state: MultiCompanyDB) {
 
 
 async function saveStateToJson(state: MultiCompanyDB) {
-  await saveStateToPooler(state);
+  await saveStateToSupabaseClient(state);
 }
 
-async function initializeDBFromPoolerWithTimeout(timeoutMs = 6000): Promise<MultiCompanyDB | null> {
+async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 5000): Promise<MultiCompanyDB | null> {
   let timer: any;
   const timeoutPromise = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
-      console.warn(`Database initialization timed out after ${timeoutMs}ms.`);
+      console.warn(`Supabase Admin REST API initialization timed out after ${timeoutMs}ms.`);
+      resolve(null);
+    }, timeoutMs);
+  });
+
+  try {
+    const res = await Promise.race([initializeDBFromSupabaseClient(), timeoutPromise]);
+    clearTimeout(timer);
+    return res;
+  } catch (err: any) {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+async function initializeDBFromPoolerWithTimeout(timeoutMs = 5000): Promise<MultiCompanyDB | null> {
+  let timer: any;
+  const timeoutPromise = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`Database pooler initialization timed out after ${timeoutMs}ms.`);
       resolve(null);
     }, timeoutMs);
   });
@@ -636,7 +894,16 @@ async function initializeDBFromPoolerWithTimeout(timeoutMs = 6000): Promise<Mult
 
 
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
-  const dbFromPooler = await initializeDBFromPoolerWithTimeout(6000);
+  // 1. Try Default Engine: Server-Side Admin REST API Client
+  const dbFromSupabase = await initializeDBFromSupabaseClientWithTimeout(5000);
+  if (dbFromSupabase) {
+    cachedDb = dbFromSupabase;
+    return dbFromSupabase;
+  }
+
+  // 2. Fallback Engine: Direct PostgreSQL Connection Pooler
+  console.log('Falling back to PostgreSQL Connection Pooler...');
+  const dbFromPooler = await initializeDBFromPoolerWithTimeout(5000);
   if (dbFromPooler) {
     cachedDb = dbFromPooler;
     return dbFromPooler;
@@ -896,7 +1163,7 @@ app.get('/api/health', (req: any, res) => {
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
-    defaultEngine: 'CONNECTION_POOLER',
+    defaultEngine: 'SUPABASE_ADMIN_REST_API',
     supabaseApi: {
       connected: false,
       url: supabaseServerUrl,
@@ -908,14 +1175,21 @@ app.get('/api/debug/db-status', async (req: any, res) => {
 
   try {
     const startApiTime = Date.now();
-    // Check tables via Connection Pooler
     const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
+    
+    // Check tables via Supabase Admin REST API Client (Default)
     for (const table of tables) {
       try {
-        const res = await dbPool.query(`SELECT count(*) FROM "${table}"`);
-        status.supabaseApi.tableCounts[table] = parseInt(res.rows[0].count, 10);
+        const { count, error } = await supabaseServer.from(table).select('*', { count: 'exact', head: true });
+        if (error) {
+          // Fallback check on dbPool
+          const poolRes = await dbPool.query(`SELECT count(*) FROM "${table}"`);
+          status.supabaseApi.tableCounts[table] = parseInt(poolRes.rows[0].count, 10);
+        } else {
+          status.supabaseApi.tableCounts[table] = count ?? 0;
+        }
       } catch (err: any) {
-        console.error("DB Error:", err);
+        console.error("DB Status check error:", err);
         status.supabaseApi.tableCounts[table] = -1;
       }
     }
@@ -923,7 +1197,7 @@ app.get('/api/debug/db-status', async (req: any, res) => {
     const allFailed = Object.values(status.supabaseApi.tableCounts).every(v => v === -1);
     if (allFailed) {
       status.supabaseApi.connected = false;
-      status.supabaseApi.error = "Connection Pooler error: tenant/user not found or connection timeout.";
+      status.supabaseApi.error = "Supabase Admin REST API Client error: unable to reach endpoint.";
     } else {
       status.supabaseApi.connected = true;
     }
@@ -935,28 +1209,28 @@ app.get('/api/debug/db-status', async (req: any, res) => {
   res.json(status);
 });
 
-// Force sync to Supabase via Connection Pooler (Push current state)
+// Force sync to Supabase via Server-Side Admin REST API Client (Push current state)
 app.post('/api/supabase/sync-push', async (req: any, res: any) => {
   try {
     const fullDb = readFullDB();
-    await saveStateToPooler(fullDb);
+    await saveStateToSupabaseClient(fullDb);
     res.json({
       success: true,
-      message: 'Base de données synchronisée avec succès vers Supabase via Connection Pooler.',
+      message: 'Base de données synchronisée avec succès vers Supabase via Admin REST API Client.',
       timestamp: new Date().toISOString()
     });
   } catch (err: any) {
-    console.error('Error syncing push to Supabase via Connection Pooler:', err);
-    res.status(500).json({ success: false, error: err.message || 'Échec de la synchronisation Supabase via Connection Pooler.' });
+    console.error('Error syncing push to Supabase:', err);
+    res.status(500).json({ success: false, error: err.message || 'Échec de la synchronisation Supabase via Admin REST API.' });
   }
 });
 
-// Force sync from Supabase via Connection Pooler (Pull latest live data)
+// Force sync from Supabase via Server-Side Admin REST API Client (Pull latest live data)
 app.post('/api/supabase/sync-pull', async (req: any, res: any) => {
   try {
-    const loadedDb = await initializeDBFromPooler();
+    const loadedDb = await initializeDBFromSupabaseClient();
     if (!loadedDb) {
-      return res.status(500).json({ success: false, error: 'Impossible de charger les données depuis Supabase via Connection Pooler.' });
+      return res.status(500).json({ success: false, error: 'Impossible de charger les données depuis Supabase via Admin REST API Client.' });
     }
     cachedDb = loadedDb;
     try {
@@ -965,15 +1239,15 @@ app.post('/api/supabase/sync-pull', async (req: any, res: any) => {
     broadcastDbUpdate(loadedDb);
     res.json({
       success: true,
-      message: 'Dernières données chargées avec succès depuis Supabase via Connection Pooler.',
+      message: 'Dernières données chargées avec succès depuis Supabase via Admin REST API Client.',
       timestamp: new Date().toISOString(),
       activeCompanyId: loadedDb.activeCompanyId,
       usersCount: loadedDb.users.length,
       companiesCount: Object.keys(loadedDb.companies).length
     });
   } catch (err: any) {
-    console.error('Error syncing pull from Supabase via Connection Pooler:', err);
-    res.status(500).json({ success: false, error: err.message || 'Échec de la récupération Supabase via Connection Pooler.' });
+    console.error('Error syncing pull from Supabase:', err);
+    res.status(500).json({ success: false, error: err.message || 'Échec de la récupération Supabase via Admin REST API.' });
   }
 });
 
