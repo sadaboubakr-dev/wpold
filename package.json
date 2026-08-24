@@ -20,6 +20,7 @@
     "@netlify/functions": "^6.0.0",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
+    "@supabase/server": "^1.4.1",
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.110.7",
     "@tailwindcss/vite": "^4.3.2",
