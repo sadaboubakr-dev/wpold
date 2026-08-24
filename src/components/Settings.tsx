@@ -121,11 +121,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           url: import.meta.env.VITE_SUPABASE_URL || 'https://vtebnrysnzasnsyoynqf.supabase.co'
         });
       } else {
-        // Even if permission is denied or no such table, receiving any response means connection is established
+        // Un message PostgREST (ex: permission denied) prouve que l'API est bien accessible
+        const isApiReachableError = sbError && (sbError.code === '42P01' || sbError.message?.toLowerCase().includes('permission') || sbError.code === 'PGRST301' || sbError.code === 'PGRST116');
+        
         setSupabaseClientStatus({
           connected: true,
           pingMs: duration,
-          error: sbError ? sbError.message : null,
+          error: (sbError && !isApiReachableError) ? sbError.message : null,
           url: import.meta.env.VITE_SUPABASE_URL || 'https://vtebnrysnzasnsyoynqf.supabase.co'
         });
       }
@@ -778,13 +780,13 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Supabase Server-Side Client JS Card */}
+          {/* Supabase Server-Side Connection Pooler Card */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  Supabase Client JS (Backend Engine)
+                  PostgreSQL Connection Pooler
                 </h4>
                 {dbStatus ? (
                   dbStatus?.supabaseApi?.connected ? (
@@ -817,7 +819,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                     <span className="text-zinc-500 font-medium block text-[10px]">Architecture par défaut</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      Backend-as-a-Service (BaaS) SDKs & HTTP APIs
+                      Connection Pooler (Transaction Mode)
                     </span>
                   </div>
                   <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">
@@ -856,7 +858,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-blue-500" />
-                  Supabase Client JS (Frontend SDK)
+                  Supabase Connection Pooler (Frontend SDK)
                 </h4>
                 {supabaseClientStatus ? (
                   supabaseClientStatus.connected ? (
@@ -895,7 +897,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                   SDK & Intégration
                 </span>
                 <p className="text-zinc-500 leading-relaxed font-medium">
-                  Le client Supabase JS est initialisé avec succès via <code className="text-blue-400">@supabase/supabase-js</code>.
+                  Le Pool de connexion est initialisé avec succès via <code className="text-blue-400">pg (Node Postgres Pool)</code>.
                 </p>
                 <div className="bg-zinc-950/80 p-2 rounded-lg font-mono text-[10px] text-blue-400 border border-zinc-900 overflow-x-auto whitespace-nowrap">
                   import &#123; supabase &#125; from '../utils/supabaseClient';

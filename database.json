@@ -6,7 +6,7 @@
       "email": "new@accounting.local",
       "passwordHash": "$2b$10$SHFqdM2vCblYCYFIOle3teMRs/hbSuXrVSs/J1Ca8X.JAwilgHcIO",
       "role": "ADMIN",
-      "createdAt": "2026-08-24T17:00:01.625Z"
+      "createdAt": "2026-08-24T17:44:53.403Z"
     },
     {
       "id": "user_1787093879024",
@@ -14,7 +14,7 @@
       "email": "assia@accounting.local",
       "passwordHash": "$2b$10$5/S1FmM1TjwzPGDaRowCzenFGBCZ15AdxALMn9jQz313y90wbawKq",
       "role": "ACCOUNTANT",
-      "createdAt": "2026-08-24T17:00:01.625Z"
+      "createdAt": "2026-08-24T17:44:53.403Z"
     },
     {
       "id": "user-1786981583751",
@@ -22,7 +22,7 @@
       "email": "comp@accounting.local",
       "passwordHash": "$2b$10$UM.TL9Y1LHW3vY8/peCt/Oln01k.cpjRY/sIABkblrjCjdvKhM5hu",
       "role": "SUPER_ADMIN",
-      "createdAt": "2026-08-24T17:00:01.625Z"
+      "createdAt": "2026-08-24T17:44:53.403Z"
     },
     {
       "id": "0a8861c1-34df-460d-ba8c-a43140c349d3",
@@ -30,7 +30,7 @@
       "email": "sadaboubakr@gmail.com",
       "passwordHash": "$2b$10$Mm/nbXGA9QSe2sjmo.P.Me0owlqgN7FnXBToDGBfh6O9s2zEjACHW",
       "role": "SUPER_ADMIN",
-      "createdAt": "2026-08-24T17:00:01.625Z"
+      "createdAt": "2026-08-24T17:44:53.403Z"
     },
     {
       "id": "admin",
@@ -38,7 +38,7 @@
       "email": "admin@accounting.local",
       "passwordHash": "$2b$10$t.37X6NhiWaZCzsuzf7qm.1s2s9k4Vfyg9LWsZs5rCm6jS1ZQ4M1G",
       "role": "ADMIN",
-      "createdAt": "2026-08-24T17:00:01.625Z"
+      "createdAt": "2026-08-24T17:44:53.403Z"
     },
     {
       "id": "user_1786983760331",
@@ -46,7 +46,7 @@
       "email": "sadou.seddik@gmail.com",
       "passwordHash": "$2b$10$JGmK2/hD0udG9257VN26n.n3CCeRfIiqC8QTJ8rjE93TlRQtJh7KO",
       "role": "ACCOUNTANT",
-      "createdAt": "2026-08-24T17:00:01.625Z"
+      "createdAt": "2026-08-24T17:44:53.403Z"
     },
     {
       "id": "user_1787166991204",
@@ -54,7 +54,7 @@
       "email": "sana@accounting.local",
       "passwordHash": "$2b$10$531Fn7SDxDAi.aQ9UgziEetphx9haD3MAoT8tWe6ALyLKr8KSiiUW",
       "role": "ADMIN",
-      "createdAt": "2026-08-24T17:00:01.625Z"
+      "createdAt": "2026-08-24T17:44:53.403Z"
     }
   ],
   "roles": [
@@ -703,6 +703,71 @@
           "classe": 6
         },
         {
+          "numero": "623",
+          "libelle": "Publicité, publications, relations publiques",
+          "classe": 6
+        },
+        {
+          "numero": "585",
+          "libelle": "Virements de fonds (Virements internes)",
+          "classe": 5
+        },
+        {
+          "numero": "600",
+          "libelle": "Achats de marchandises vendues",
+          "classe": 6
+        },
+        {
+          "numero": "601",
+          "libelle": "Achats de matières premières consommées",
+          "classe": 6
+        },
+        {
+          "numero": "602",
+          "libelle": "Achats de fournitures et autres approvisionnements consommés",
+          "classe": 6
+        },
+        {
+          "numero": "603",
+          "libelle": "Variations des stocks (Approvisionnements et marchandises)",
+          "classe": 6
+        },
+        {
+          "numero": "604",
+          "libelle": "Achats d'études et prestations de services",
+          "classe": 6
+        },
+        {
+          "numero": "605",
+          "libelle": "Achats d'électricité, eau et gaz",
+          "classe": 6
+        },
+        {
+          "numero": "607",
+          "libelle": "Achats d'équipements, fournitures de bureau non stockés",
+          "classe": 6
+        },
+        {
+          "numero": "608",
+          "libelle": "Frais accessoires d'achats",
+          "classe": 6
+        },
+        {
+          "numero": "609",
+          "libelle": "Rabais, remises et ristournes obtenus sur achats",
+          "classe": 6
+        },
+        {
+          "numero": "611",
+          "libelle": "Sous-traitance générale",
+          "classe": 6
+        },
+        {
+          "numero": "624",
+          "libelle": "Transports de biens et transports collectifs du personnel",
+          "classe": 6
+        },
+        {
           "numero": "442",
           "libelle": "État - Impôts et taxes recouvrables sur des tiers",
           "classe": 4
@@ -960,71 +1025,6 @@
         {
           "numero": "622",
           "libelle": "Rémunérations d'intermédiaires et honoraires",
-          "classe": 6
-        },
-        {
-          "numero": "623",
-          "libelle": "Publicité, publications, relations publiques",
-          "classe": 6
-        },
-        {
-          "numero": "585",
-          "libelle": "Virements de fonds (Virements internes)",
-          "classe": 5
-        },
-        {
-          "numero": "600",
-          "libelle": "Achats de marchandises vendues",
-          "classe": 6
-        },
-        {
-          "numero": "601",
-          "libelle": "Achats de matières premières consommées",
-          "classe": 6
-        },
-        {
-          "numero": "602",
-          "libelle": "Achats de fournitures et autres approvisionnements consommés",
-          "classe": 6
-        },
-        {
-          "numero": "603",
-          "libelle": "Variations des stocks (Approvisionnements et marchandises)",
-          "classe": 6
-        },
-        {
-          "numero": "604",
-          "libelle": "Achats d'études et prestations de services",
-          "classe": 6
-        },
-        {
-          "numero": "605",
-          "libelle": "Achats d'électricité, eau et gaz",
-          "classe": 6
-        },
-        {
-          "numero": "607",
-          "libelle": "Achats d'équipements, fournitures de bureau non stockés",
-          "classe": 6
-        },
-        {
-          "numero": "608",
-          "libelle": "Frais accessoires d'achats",
-          "classe": 6
-        },
-        {
-          "numero": "609",
-          "libelle": "Rabais, remises et ristournes obtenus sur achats",
-          "classe": 6
-        },
-        {
-          "numero": "611",
-          "libelle": "Sous-traitance générale",
-          "classe": 6
-        },
-        {
-          "numero": "624",
-          "libelle": "Transports de biens et transports collectifs du personnel",
           "classe": 6
         },
         {
@@ -2438,11 +2438,6 @@
       "declarationsG12": [],
       "comptes": [
         {
-          "numero": "616",
-          "libelle": "Primes d'assurances",
-          "classe": 6
-        },
-        {
           "numero": "603",
           "libelle": "Variations des stocks (Approvisionnements et marchandises)",
           "classe": 6
@@ -2465,6 +2460,11 @@
         {
           "numero": "611",
           "libelle": "Sous-traitance générale",
+          "classe": 6
+        },
+        {
+          "numero": "616",
+          "libelle": "Primes d'assurances",
           "classe": 6
         },
         {
@@ -2723,11 +2723,6 @@
           "classe": 2
         },
         {
-          "numero": "211",
-          "libelle": "Terrains",
-          "classe": 2
-        },
-        {
           "numero": "213",
           "libelle": "Constructions / Bâtiments",
           "classe": 2
@@ -2961,6 +2956,11 @@
           "numero": "441",
           "libelle": "État - Subventions à recevoir",
           "classe": 4
+        },
+        {
+          "numero": "211",
+          "libelle": "Terrains",
+          "classe": 2
         },
         {
           "numero": "442",
@@ -3987,11 +3987,6 @@
           "classe": 6
         },
         {
-          "numero": "616",
-          "libelle": "Primes d'assurances",
-          "classe": 6
-        },
-        {
           "numero": "618",
           "libelle": "Divers services extérieurs",
           "classe": 6
@@ -4179,6 +4174,11 @@
         {
           "numero": "603",
           "libelle": "Variations des stocks (Approvisionnements et marchandises)",
+          "classe": 6
+        },
+        {
+          "numero": "616",
+          "libelle": "Primes d'assurances",
           "classe": 6
         },
         {
@@ -4376,11 +4376,6 @@
         {
           "numero": "205",
           "libelle": "Concessions, brevets, licences, marques",
-          "classe": 2
-        },
-        {
-          "numero": "211",
-          "libelle": "Terrains",
           "classe": 2
         },
         {
@@ -4672,6 +4667,11 @@
           "numero": "723",
           "libelle": "Variation des stocks de produits (En-cours et produits)",
           "classe": 7
+        },
+        {
+          "numero": "211",
+          "libelle": "Terrains",
+          "classe": 2
         },
         {
           "numero": "731",
