@@ -3,22 +3,26 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.ts": {
+    "api/**/*.ts": {
       "memory": 1024,
       "maxDuration": 15
     }
   },
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "/api/health.ts"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/health.ts"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index.ts"
     },
     {
       "source": "/api",
-      "destination": "/api/index.ts"
-    },
-    {
-      "source": "/health",
       "destination": "/api/index.ts"
     },
     {
