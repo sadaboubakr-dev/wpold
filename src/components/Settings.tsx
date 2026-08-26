@@ -11,6 +11,7 @@ import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, A
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 import SupabaseStorageManager from './SupabaseStorageManager';
+import ApiDebugLogViewer from './ApiDebugLogViewer';
 import { parseJsonSafe } from '../utils/apiUtils';
 import { clearAppCache } from '../utils/cacheUtils';
 
@@ -909,6 +910,9 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           </div>
         </div>
       </div>
+
+      {/* API Debug Logs & Telemetry Section */}
+      <ApiDebugLogViewer />
 
       {/* Sauvegarde & Restauration Card */}
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">

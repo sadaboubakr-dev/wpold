@@ -156,6 +156,60 @@ let pendingWrites: Promise<any>[] = [];
 let isDBInitialized = false;
 let dbInitializationPromise: Promise<MultiCompanyDB> | null = null;
 
+// API Debug Logs In-Memory Buffer
+export interface ApiDebugLog {
+  id: string;
+  timestamp: string;
+  method: string;
+  url: string;
+  statusCode: number;
+  durationMs: number;
+  ip?: string;
+  user?: string;
+  error?: string;
+}
+
+const apiDebugLogs: ApiDebugLog[] = [];
+const MAX_DEBUG_LOGS = 150;
+
+function addApiDebugLog(log: ApiDebugLog) {
+  apiDebugLogs.unshift(log);
+  if (apiDebugLogs.length > MAX_DEBUG_LOGS) {
+    apiDebugLogs.length = MAX_DEBUG_LOGS;
+  }
+}
+
+// API Request Telemetry Logging Middleware
+app.use((req: any, res: any, next: any) => {
+  if (req.url && (req.url.startsWith('/api') || req.url.startsWith('/health'))) {
+    const startTime = Date.now();
+    const originalEnd = res.end;
+
+    res.end = function (...args: any[]) {
+      const durationMs = Date.now() - startTime;
+      const cleanUrl = req.originalUrl || req.url;
+      // Filter out high-frequency pollers from polluting the log list unless error
+      if (!cleanUrl.includes('/api/debug/logs') && !cleanUrl.includes('/api/health') && !cleanUrl.includes('/health')) {
+        const authHeader = req.headers['authorization'];
+        const userHint = req.user?.email || req.user?.name || (authHeader ? 'Bearer Token' : 'Public / Anonyme');
+        addApiDebugLog({
+          id: 'log-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
+          timestamp: new Date().toISOString(),
+          method: req.method,
+          url: cleanUrl,
+          statusCode: res.statusCode,
+          durationMs,
+          ip: req.ip || req.headers['x-forwarded-for'] || '127.0.0.1',
+          user: userHint,
+          error: res.statusCode >= 400 ? (res.statusMessage || `HTTP ${res.statusCode}`) : undefined
+        });
+      }
+      return originalEnd.apply(res, args);
+    };
+  }
+  next();
+});
+
 async function ensureDBInitialized() {
   if (isDBInitialized && cachedDb) {
     return cachedDb;
@@ -969,6 +1023,29 @@ app.get('/api/health', (req: any, res) => {
   res.json({ status: 'ok' });
 });
 
+app.get('/api/debug/logs', (req: any, res: any) => {
+  res.json({
+    success: true,
+    total: apiDebugLogs.length,
+    environment: {
+      isServerless: !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME),
+      platform: process.env.VERCEL ? 'Vercel Serverless' : (process.env.NETLIFY ? 'Netlify Functions' : (process.env.K_SERVICE ? 'Google Cloud Run' : 'Node.js Container / Localhost')),
+      nodeVersion: process.version,
+      hasSupabaseUrl: !!(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL),
+      hasServiceRoleKey: !!(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY),
+      hasJwtSecret: !!process.env.JWT_SECRET,
+      dbFilePath: DB_FILE_PATH,
+      timestamp: new Date().toISOString()
+    },
+    logs: apiDebugLogs
+  });
+});
+
+app.delete('/api/debug/logs', (req: any, res: any) => {
+  apiDebugLogs.length = 0;
+  res.json({ success: true, message: 'Logs de débogage API réinitialisés.' });
+});
+
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
@@ -978,6 +1055,17 @@ app.get('/api/debug/db-status', async (req: any, res) => {
       url: supabaseServerUrl,
       error: null,
       pingMs: null,
+      authMode: (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY) ? 'SERVICE_ROLE (Admin Full Bypass)' : (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY ? 'ANON_KEY (Public/Client Key)' : 'HARDCODED_DEFAULT_KEY'),
+      environment: {
+        isServerless: !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME),
+        platform: process.env.VERCEL ? 'Vercel Serverless' : (process.env.NETLIFY ? 'Netlify Functions' : (process.env.K_SERVICE ? 'Google Cloud Run' : 'Node.js Container / Localhost')),
+        hasSupabaseUrl: !!(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL),
+        hasServiceRoleKey: !!(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY),
+        hasAnonKey: !!(process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY),
+        hasJwtSecret: !!process.env.JWT_SECRET,
+        nodeVersion: process.version,
+        dbFilePath: DB_FILE_PATH
+      },
       tableCounts: {}
     }
   };
