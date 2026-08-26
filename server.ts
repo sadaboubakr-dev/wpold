@@ -333,18 +333,22 @@ const rawProjectRef =
 
 // Server-side Supabase REST/PostgREST API Client (Uses Connection Pooler with service_role / secret key)
 
-const dbConnectionString = 
-  process.env.DIRECT_URL || 
-  (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('pooler.supabase.com:6543') ? process.env.DATABASE_URL : null) ||
-  `postgres://${process.env.SUPABASE_DB_USER || 'postgres'}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou')}@${process.env.SUPABASE_DB_HOST || 'db.vtebnrysnzasnsyoynqf.supabase.co'}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}`;
+const dbConnectionString =
+  process.env.POSTGRES_URL_NON_POOLING ||
+  process.env.POSTGRES_URL ||
+  process.env.DIRECT_URL ||
+  process.env.DATABASE_URL ||
+  null;
 
-const dbPool = new Pool({
-  connectionString: dbConnectionString,
-  ssl: { rejectUnauthorized: false },
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 8000
-});
+const dbPool = dbConnectionString
+  ? new Pool({
+      connectionString: dbConnectionString,
+      ssl: { rejectUnauthorized: false },
+      max: 20,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 8000,
+    })
+  : null;
 
 const supabaseServerUrl = (
   process.env.SUPABASE_URL || 
@@ -369,6 +373,10 @@ export const supabaseServer = createClient(supabaseServerUrl, supabaseServerKey,
 // --- SUPABASE CLIENT JS DATABASE ENGINE ---
 
 async function initializeDBFromPooler(): Promise<MultiCompanyDB | null> {
+  if (!dbPool) {
+    console.warn('Database connection is not configured; using local JSON storage.');
+    return null;
+  }
   try {
     console.log('Attempting to initialize database state via Postgres Connection Pooler...');
     
