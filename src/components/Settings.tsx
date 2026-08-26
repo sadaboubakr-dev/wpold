@@ -4,9 +4,10 @@
  */
 
 import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDairaId } from 'algeria-locations';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { EnterpriseInfo } from '../types';
-import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy, UserCheck, UserX, Check } from 'lucide-react';
+import { DEFAULT_ENTERPRISE } from '../defaultData';
+import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy, UserCheck, UserX, Check, Terminal, Shield, Plus, Building2, ChevronRight, Activity, Smartphone, Eye, EyeOff, FileText, CheckCircle, XCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 import SupabaseStorageManager from './SupabaseStorageManager';
@@ -14,35 +15,36 @@ import { parseJsonSafe } from '../utils/apiUtils';
 import { clearAppCache } from '../utils/cacheUtils';
 
 interface SettingsProps {
-  enterprise: EnterpriseInfo;
+  enterprise?: EnterpriseInfo;
   onUpdateEnterprise: (info: EnterpriseInfo) => Promise<boolean>;
   onResetDB: () => Promise<boolean>;
 }
 
 export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: SettingsProps) {
+  const ent = enterprise || DEFAULT_ENTERPRISE;
   const { user, token, login } = useAuth();
   
-  const [nom, setNom] = useState(enterprise.nom);
-  const [adresse, setAdresse] = useState(enterprise.adresse);
-  const [wilaya, setWilaya] = useState(enterprise.wilaya || '');
-  const [daira, setDaira] = useState(enterprise.daira || '');
-  const [commune, setCommune] = useState(enterprise.commune || '');
-  const [codesActivite, setCodesActivite] = useState(enterprise.codesActivite || '');
-  const [nif, setNif] = useState(enterprise.nif);
-  const [nis, setNis] = useState(enterprise.nis);
-  const [rc, setRc] = useState(enterprise.rc);
-  const [ai, setAi] = useState(enterprise.ai);
-  const [exercice, setExercice] = useState(enterprise.exercice);
-  const [regime, setRegime] = useState<'REEL' | 'IFU'>(enterprise.regime);
-  const [ifuRate, setIfuRate] = useState(enterprise.ifuRate);
+  const [nom, setNom] = useState(ent.nom || '');
+  const [adresse, setAdresse] = useState(ent.adresse || '');
+  const [wilaya, setWilaya] = useState(ent.wilaya || '');
+  const [daira, setDaira] = useState(ent.daira || '');
+  const [commune, setCommune] = useState(ent.commune || '');
+  const [codesActivite, setCodesActivite] = useState(ent.codesActivite || '');
+  const [nif, setNif] = useState(ent.nif || '');
+  const [nis, setNis] = useState(ent.nis || '');
+  const [rc, setRc] = useState(ent.rc || '');
+  const [ai, setAi] = useState(ent.ai || '');
+  const [exercice, setExercice] = useState(ent.exercice || new Date().getFullYear().toString());
+  const [regime, setRegime] = useState<'REEL' | 'IFU'>(ent.regime || 'REEL');
+  const [ifuRate, setIfuRate] = useState(ent.ifuRate || 5);
 
   // User Signup option
-  const [allowSignUp, setAllowSignUp] = useState(enterprise.allowSignUp !== false);
+  const [allowSignUp, setAllowSignUp] = useState(ent.allowSignUp !== false);
 
   // System Google Auth options
-  const [googleAuthEnabled, setGoogleAuthEnabled] = useState(enterprise.googleAuthEnabled !== false);
-  const [googleAuthAutoCreate, setGoogleAuthAutoCreate] = useState(enterprise.googleAuthAutoCreate !== false);
-  const [googleAuthDefaultRole, setGoogleAuthDefaultRole] = useState<'ADMIN' | 'ACCOUNTANT' | 'VIEWER'>(enterprise.googleAuthDefaultRole || 'ADMIN');
+  const [googleAuthEnabled, setGoogleAuthEnabled] = useState(ent.googleAuthEnabled !== false);
+  const [googleAuthAutoCreate, setGoogleAuthAutoCreate] = useState(ent.googleAuthAutoCreate !== false);
+  const [googleAuthDefaultRole, setGoogleAuthDefaultRole] = useState<'ADMIN' | 'ACCOUNTANT' | 'VIEWER'>(ent.googleAuthDefaultRole || 'ADMIN');
 
   // Personal Google Account linking
   const [isLinking, setIsLinking] = useState(false);

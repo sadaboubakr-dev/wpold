@@ -127,6 +127,31 @@ app.use(compression());
 app.use(express.json({ limit: '50mb' }));
 app.use(cookieParser());
 
+// Vercel serverless path normalizer
+app.use((req: any, res: any, next: any) => {
+  if (req.url && !req.url.startsWith('/api') && !req.url.startsWith('/assets') && !req.url.startsWith('/favicon') && !req.url.startsWith('/@')) {
+    const isApiRoute = req.url.startsWith('/auth') || 
+                       req.url.startsWith('/debug') || 
+                       req.url.startsWith('/db') || 
+                       req.url.startsWith('/companies') || 
+                       req.url.startsWith('/users') || 
+                       req.url.startsWith('/roles') || 
+                       req.url.startsWith('/factures') || 
+                       req.url.startsWith('/comptes') || 
+                       req.url.startsWith('/ecritures') || 
+                       req.url.startsWith('/declarations') || 
+                       req.url.startsWith('/saas') || 
+                       req.url.startsWith('/storage') || 
+                       req.url.startsWith('/enterprise') || 
+                       req.url.startsWith('/audit') ||
+                       req.url.startsWith('/health');
+    if (isApiRoute) {
+      req.url = '/api' + req.url;
+    }
+  }
+  next();
+});
+
 let pendingWrites: Promise<any>[] = [];
 let isDBInitialized = false;
 let dbInitializationPromise: Promise<MultiCompanyDB> | null = null;
@@ -139,22 +164,28 @@ async function ensureDBInitialized() {
     dbInitializationPromise = initializeDBFromJson().then((db) => {
       isDBInitialized = true;
       return db;
+    }).catch((err) => {
+      console.error('Failed to initialize database:', err);
+      isDBInitialized = true;
+      const fallback = createDefaultState();
+      cachedDb = fallback;
+      return fallback;
     });
   }
   return dbInitializationPromise;
 }
 
-// 1. Lazy DB Warmup Middleware (only for /api routes)
-app.use('/api', async (req: any, res: any, next: any) => {
-  if (req.path === '/health') return next();
-  try {
-    await ensureDBInitialized();
-    next();
-  } catch (err: any) {
-        console.error("DB Error:", err);
-    console.error('Failed to ensure DB is initialized:', err);
-    next();
+// 1. Lazy DB Warmup Middleware (for all /api routes)
+app.use(async (req: any, res: any, next: any) => {
+  if (req.url && (req.url.startsWith('/api') || req.url === '/api')) {
+    if (req.url === '/api/health' || req.url === '/health') return next();
+    try {
+      await ensureDBInitialized();
+    } catch (err: any) {
+      console.error('Lazy DB Warmup error:', err);
+    }
   }
+  next();
 });
 
 // 2. Serverless Write-Awaiter Middleware
@@ -578,6 +609,58 @@ async function saveStateToSupabaseClient(state: MultiCompanyDB) {
       await supabaseServer.from('companies').upsert(compRows);
     }
 
+    // 4. Upsert factures
+    const factureRows: any[] = [];
+    for (const compId of Object.keys(state.companies || {})) {
+      const c = state.companies[compId];
+      for (const f of c.factures || []) {
+        factureRows.push({
+          id: f.id,
+          company_id: compId,
+          numero: f.numero,
+          type: f.type,
+          date: f.date ? new Date(f.date) : new Date(),
+          tiers_nom: f.tiersNom || '',
+          tiers_nif: f.tiersNIF || '',
+          tiers_nis: f.tiersNIS || '',
+          tiers_rc: f.tiersRC || '',
+          tiers_ai: f.tiersAI || '',
+          payment_method: f.paymentMethod || 'VIREMENT',
+          timbre: f.timbre || 0,
+          total_ht: f.totalHT || 0,
+          total_tva: f.totalTVA || 0,
+          total_ttc: f.totalTTC || 0,
+          is_accounted: f.isAccounted ?? true,
+          journal_entry_id: f.journalEntryId || null,
+          payment_journal_entry_id: f.paymentJournalEntryId || null,
+          items: f.items || []
+        });
+      }
+    }
+    if (factureRows.length > 0) {
+      await supabaseServer.from('factures').upsert(factureRows);
+    }
+
+    // 5. Upsert ecritures
+    const ecritureRows: any[] = [];
+    for (const compId of Object.keys(state.companies || {})) {
+      const c = state.companies[compId];
+      for (const e of c.ecritures || []) {
+        ecritureRows.push({
+          id: e.id,
+          company_id: compId,
+          date: e.date ? new Date(e.date) : new Date(),
+          piece_ref: e.pieceRef || '',
+          libelle: e.libelle || '',
+          journal: e.journal || 'OD',
+          lignes: e.lignes || []
+        });
+      }
+    }
+    if (ecritureRows.length > 0) {
+      await supabaseServer.from('ecritures').upsert(ecritureRows);
+    }
+
     try {
       fs.writeFileSync(DB_FILE_PATH, JSON.stringify(state, null, 2), 'utf-8');
     } catch (_) {}
@@ -666,7 +749,18 @@ function writeFullDB(state: MultiCompanyDB) {
   // Broadcast update to all connected SSE clients
   broadcastDbUpdate(state);
 
-  // Debounce logic for massive performance boost and fewer Supabase hits
+  const isServerless = !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+  if (isServerless) {
+    // In serverless environments, execute and track the write immediately
+    const writePromise = saveStateToJson(state).catch((err) => {
+      console.error('Serverless save error:', err);
+    });
+    pendingWrites.push(writePromise);
+    return;
+  }
+
+  // Debounce logic for massive performance boost and fewer Supabase hits on long-running node servers
   lastStateToSave = state;
   if (writeTimeout) {
     clearTimeout(writeTimeout);
@@ -690,7 +784,7 @@ function writeFullDB(state: MultiCompanyDB) {
         }
       }
     }
-  }, 2500); // Wait 2.5 seconds after last change before writing to Postgres/Disk
+  }, 1500);
 }
 
 // Ensure database file is initialized at startup
@@ -1794,6 +1888,18 @@ app.post('/api/db/import-json', (req: any, res) => {
   } catch (error: any) {
     console.error('Erreur lors de la restauration JSON:', error);
     res.status(500).json({ error: 'Échec de la restauration de la sauvegarde : ' + error.message });
+  }
+});
+
+// Get Enterprise Info (Active Company)
+app.get('/api/enterprise', (req: any, res) => {
+  const fullDb = readFullDB();
+  const activeId = fullDb.activeCompanyId || 'default';
+  const activeComp = fullDb.companies[activeId] || fullDb.companies['default'];
+  if (activeComp) {
+    res.json(activeComp.enterprise || DEFAULT_ENTERPRISE);
+  } else {
+    res.json(DEFAULT_ENTERPRISE);
   }
 });
 
@@ -2974,6 +3080,36 @@ app.post('/api/audit/:id/restore', authenticateToken, authorizeRole(['ADMIN']), 
   res.json({ success: true, message: successMsg });
 });
 
+// Attach users to a company
+app.post('/api/companies/:id/users', authenticateToken, (req: any, res: any) => {
+  const fullDb = readFullDB();
+  const { id } = req.params;
+  const { authorizedUsers } = req.body;
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+
+  if (!id || !fullDb.companies[id]) {
+    return res.status(404).json({ error: 'Société non trouvée.' });
+  }
+
+  const company = fullDb.companies[id];
+
+  // Only super admin, owner, or an authorized ADMIN can modify users
+  const isAuthorizedAdmin = req.user?.role === 'ADMIN' && (company.authorizedUsers && company.authorizedUsers.includes(userId));
+  if (!isSuperAdmin && company.ownerId !== userId && !isAuthorizedAdmin) {
+    return res.status(403).json({ error: 'Accès refusé.' });
+  }
+
+  if (!Array.isArray(authorizedUsers)) {
+    return res.status(400).json({ error: 'authorizedUsers doit être un tableau.' });
+  }
+
+  company.authorizedUsers = authorizedUsers;
+  writeFullDB(fullDb);
+
+  res.json({ success: true, authorizedUsers: company.authorizedUsers });
+});
+
 // 404 for unhandled API routes
 app.use('/api', (req: any, res: any) => {
   res.status(404).json({ error: `Route API non trouvée: ${req.method} ${req.originalUrl}` });
@@ -2985,17 +3121,12 @@ app.use('/api', (err: any, req: any, res: any, next: any) => {
   res.status(500).json({ error: 'Erreur interne du serveur.', details: err.message });
 });
 
-
 // Handle dev preview cookie check
 app.get('/__cookie_check.html', (req, res) => {
   res.send('<html><body><script>window.location.href = new URLSearchParams(window.location.search).get("return_url") || "/";</script></body></html>');
 });
 
 // Serve frontend assets
-
-
-
-
 async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
@@ -3047,34 +3178,5 @@ async function startServer() {
 if (!process.env.NETLIFY && !process.env.VERCEL) {
   startServer();
 }
+
 export default app;
-
-// Attach users to a company
-app.post('/api/companies/:id/users', authenticateToken, (req: any, res: any) => {
-  const fullDb = readFullDB();
-  const { id } = req.params;
-  const { authorizedUsers } = req.body;
-  const userId = req.user?.id;
-  const isSuperAdmin = isSuperAdminUser(req.user);
-
-  if (!id || !fullDb.companies[id]) {
-    return res.status(404).json({ error: 'Société non trouvée.' });
-  }
-
-  const company = fullDb.companies[id];
-
-  // Only super admin, owner, or an authorized ADMIN can modify users
-  const isAuthorizedAdmin = req.user?.role === 'ADMIN' && (company.authorizedUsers && company.authorizedUsers.includes(userId));
-  if (!isSuperAdmin && company.ownerId !== userId && !isAuthorizedAdmin) {
-    return res.status(403).json({ error: 'Accès refusé.' });
-  }
-
-  if (!Array.isArray(authorizedUsers)) {
-    return res.status(400).json({ error: 'authorizedUsers doit être un tableau.' });
-  }
-
-  company.authorizedUsers = authorizedUsers;
-  writeFullDB(fullDb);
-
-  res.json({ success: true, authorizedUsers: company.authorizedUsers });
-});

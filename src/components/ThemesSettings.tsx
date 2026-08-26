@@ -1,17 +1,19 @@
 import React, { useState, useRef } from 'react';
 import { EnterpriseInfo } from '../types';
+import { DEFAULT_ENTERPRISE } from '../defaultData';
 import { Palette, Upload, Image as ImageIcon, Trash2, CheckCircle2, ShieldAlert } from 'lucide-react';
 
 interface ThemesSettingsProps {
-  enterprise: EnterpriseInfo;
+  enterprise?: EnterpriseInfo;
   onUpdateEnterprise: (info: EnterpriseInfo) => Promise<boolean>;
 }
 
 export default function ThemesSettings({ enterprise, onUpdateEnterprise }: ThemesSettingsProps) {
-  const [logo, setLogo] = useState<string | undefined>(enterprise.logo);
-  const [logoScaleLogin, setLogoScaleLogin] = useState<number>(enterprise.logoScaleLogin || 100);
-  const [logoScaleSidebar, setLogoScaleSidebar] = useState<number>(enterprise.logoScaleSidebar || 100);
-  const [themeColor, setThemeColor] = useState<string>(enterprise.themeColor || 'GREEN');
+  const ent = enterprise || DEFAULT_ENTERPRISE;
+  const [logo, setLogo] = useState<string | undefined>(ent.logo);
+  const [logoScaleLogin, setLogoScaleLogin] = useState<number>(ent.logoScaleLogin || 100);
+  const [logoScaleSidebar, setLogoScaleSidebar] = useState<number>(ent.logoScaleSidebar || 100);
+  const [themeColor, setThemeColor] = useState<string>(ent.themeColor || 'GREEN');
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);

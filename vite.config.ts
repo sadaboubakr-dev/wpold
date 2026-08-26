@@ -69,13 +69,16 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+      dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled', '@mui/material'],
     },
     optimizeDeps: {
       include: [
         'react',
         'react-dom',
+        'react/jsx-runtime',
         '@emotion/react',
         '@emotion/cache',
+        '@emotion/styled',
         '@mui/material',
         '@mui/icons-material',
         'lucide-react',
@@ -95,14 +98,11 @@ export default defineConfig(() => {
               if (id.includes('xlsx') || id.includes('jspdf')) {
                 return 'vendor-export';
               }
-              if (id.includes('@mui') || id.includes('@emotion')) {
-                return 'vendor-mui';
-              }
               if (id.includes('lucide-react')) {
                 return 'vendor-icons';
               }
-              if (id.includes('react') || id.includes('react-dom')) {
-                return 'vendor-react';
+              if (id.includes('react') || id.includes('react-dom') || id.includes('@mui') || id.includes('@emotion')) {
+                return 'vendor-react-ui';
               }
             }
           }

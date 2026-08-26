@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Facture, Ecriture, Compte, EnterpriseInfo, DeclarationG50 } from '../types';
 import { FileText, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, ArrowRight, CheckCircle, AlertCircle, FileSpreadsheet, Calendar, Award, Fingerprint, X, Check, Building2, Hash, Receipt, ChevronDown, Filter, Sparkles } from 'lucide-react';
+import { Alert, AlertTitle, Button, IconButton, Chip, Box, Stack } from '@mui/material';
 import { useI18n } from '../i18n';
 import { useAuth } from '../contexts/AuthContext';
 import { parseJsonSafe } from '../utils/apiUtils';
@@ -230,48 +231,106 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
 
   return (
     <div className="space-y-6">
-      {/* G50 Deadline Notification - Automatically hidden when G50 is declared */}
+      {/* G50 Deadline Notification - Restyled to Material UI (MUI) Alert */}
       {showG50Alert && (
-        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-fade-in">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-100 dark:bg-amber-500/20 rounded-lg text-amber-600 dark:text-amber-400 shrink-0">
-              <AlertCircle className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-amber-900 dark:text-amber-300 font-black text-xs">Déclaration G50 - Échéance Proche</h4>
-                <span className="text-[9px] bg-amber-100 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-full font-black uppercase">
-                  Période {targetPeriodToDeclare || activityMonths[0] || prevMonthStr}
-                </span>
-              </div>
-              <p className="text-amber-800 dark:text-amber-200/90 text-[11px] mt-0.5">
-                {daysUntilDeadline === 0 
-                  ? "Aujourd'hui est le dernier jour pour déposer et payer votre déclaration G50 !" 
-                  : daysUntilDeadline > 0
-                  ? `Il vous reste ${daysUntilDeadline} jour${daysUntilDeadline > 1 ? 's' : ''} pour déposer votre déclaration G50 (date limite le 20 du mois).`
-                  : "La date limite de déclaration G50 pour cette période est échue. Veuillez régulariser."}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 self-end sm:self-center">
-            <button 
-              onClick={() => onSetTab('G50')}
-              className="p-2 bg-amber-500 hover:bg-amber-400 text-white dark:text-zinc-950 rounded-lg transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center hover:shadow-amber-500/20"
-              title="Déclarer le G50"
-              aria-label="Déclarer le G50"
-            >
-              <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-            </button>
-            <button
-              onClick={() => setIsAlertDismissed(true)}
-              className="p-2 text-amber-700 dark:text-amber-200/80 hover:text-amber-900 dark:hover:text-white rounded-lg hover:bg-amber-200 dark:hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center justify-center"
-              title="Fermer la notification"
-              aria-label="Fermer la notification"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+        <Alert
+          id="dashboard-g50-deadline-alert"
+          severity="warning"
+          variant="filled"
+          onClose={() => setIsAlertDismissed(true)}
+          action={
+            <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 1, mr: 0.5 }}>
+              <Button
+                id="btn-declare-g50-mui"
+                color="inherit"
+                size="small"
+                variant="contained"
+                onClick={() => onSetTab('G50')}
+                endIcon={<ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />}
+                sx={{
+                  bgcolor: 'rgba(0, 0, 0, 0.18)',
+                  color: '#ffffff',
+                  fontWeight: 800,
+                  fontSize: '0.75rem',
+                  textTransform: 'none',
+                  borderRadius: '8px',
+                  boxShadow: 'none',
+                  px: 1.75,
+                  py: 0.5,
+                  '&:hover': {
+                    bgcolor: 'rgba(0, 0, 0, 0.28)',
+                    boxShadow: 'none',
+                  }
+                }}
+              >
+                Déclarer G50
+              </Button>
+              <IconButton
+                id="btn-dismiss-g50-alert"
+                size="small"
+                aria-label="close"
+                color="inherit"
+                onClick={() => setIsAlertDismissed(true)}
+                sx={{
+                  opacity: 0.8,
+                  '&:hover': { opacity: 1, bgcolor: 'rgba(0, 0, 0, 0.12)' }
+                }}
+              >
+                <X className="w-4 h-4" />
+              </IconButton>
+            </Box>
+          }
+          sx={{
+            borderRadius: '14px',
+            alignItems: 'center',
+            boxShadow: '0 4px 14px rgba(245, 158, 11, 0.25)',
+            fontSize: '0.8125rem',
+            py: 1,
+            px: 2,
+            bgcolor: '#d97706',
+            color: '#ffffff',
+            '& .MuiAlert-icon': {
+              fontSize: '1.25rem',
+              mr: 1.5,
+              color: '#ffffff'
+            },
+            '& .MuiAlert-message': {
+              width: '100%',
+              pr: 2
+            },
+            '& .MuiAlert-action': {
+              pt: 0,
+              alignSelf: 'center'
+            }
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.25 }}>
+            <AlertTitle sx={{ fontWeight: 800, fontSize: '0.85rem', mb: 0, lineHeight: 1.2, color: '#ffffff' }}>
+              Déclaration G50 - Échéance Proche
+            </AlertTitle>
+            <Chip
+              label={`Période ${targetPeriodToDeclare || activityMonths[0] || prevMonthStr}`}
+              size="small"
+              sx={{
+                height: '20px',
+                fontSize: '0.6875rem',
+                fontWeight: 800,
+                bgcolor: 'rgba(255, 255, 255, 0.22)',
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.35)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em'
+              }}
+            />
+          </Box>
+          <Box sx={{ fontSize: '0.75rem', opacity: 0.95, lineHeight: 1.4 }}>
+            {daysUntilDeadline === 0 
+              ? "Aujourd'hui est le dernier jour pour déposer et payer votre déclaration G50 !" 
+              : daysUntilDeadline > 0
+              ? `Il vous reste ${daysUntilDeadline} jour${daysUntilDeadline > 1 ? 's' : ''} pour déposer votre déclaration G50 (date limite le 20 du mois).`
+              : "La date limite de déclaration G50 pour cette période est échue. Veuillez régulariser."}
+          </Box>
+        </Alert>
       )}
 
       {/* Welcome Banner - Custom Green Gradient matching Navigation */}
