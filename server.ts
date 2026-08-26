@@ -80,7 +80,8 @@ import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURE
 import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './src/types';
 
 const isRunningFromDist = (typeof __filename !== 'undefined' && (__filename.endsWith('server.cjs') || __filename.endsWith('server.js'))) || (typeof __dirname !== 'undefined' && path.basename(__dirname) === 'dist');
-const isProduction = process.env.NODE_ENV === 'production' || isRunningFromDist;
+const isServerlessEnv = !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);
+const isProduction = process.env.NODE_ENV === 'production' || isRunningFromDist || isServerlessEnv;
 if (isProduction) {
   process.env.NODE_ENV = 'production';
 }
@@ -3273,8 +3274,19 @@ async function startServer() {
   });
 }
 
-if (!process.env.NETLIFY && !process.env.VERCEL) {
-  startServer();
+export function startServerIfStandalone() {
+  const isServerless = !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);
+  if (!isServerless) {
+    startServer();
+  }
+}
+
+// Only auto-start if not running under a serverless function
+if (!process.env.VERCEL && !process.env.NETLIFY && !process.env.AWS_LAMBDA_FUNCTION_NAME && !process.env.NOW_REGION) {
+  startServerIfStandalone();
 }
 
 export default app;
+
+
+

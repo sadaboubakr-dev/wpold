@@ -1,6 +1,9 @@
+// Set serverless environment flags before server loads
+process.env.VERCEL = process.env.VERCEL || '1';
+process.env.NODE_ENV = 'production';
+
 import app from '../server';
 
-// Standard Vercel Serverless Function Handler
 export default async function handler(req: any, res: any) {
   return new Promise<void>((resolve, reject) => {
     res.on('finish', () => resolve());
