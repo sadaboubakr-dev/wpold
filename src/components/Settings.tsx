@@ -783,24 +783,24 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* PostgreSQL Direct Pool Card (Primary Default Architecture) */}
+          {/* Prisma ORM & PostgreSQL Direct Engine (Primary Default Architecture) */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  PostgreSQL Direct Pool (Moteur Principal)
+                  Prisma ORM Client (Moteur par Défaut)
                 </h4>
                 {dbStatus ? (
-                  dbStatus?.postgres?.connected ? (
+                  (dbStatus?.prisma?.connected ?? dbStatus?.postgres?.connected) ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      Connecté ({dbStatus.postgres.pingMs}ms)
+                      Prisma Actif ({dbStatus?.prisma?.pingMs ?? dbStatus?.postgres?.pingMs}ms)
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-danger/10 text-danger border border-danger/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-danger" />
-                      Erreur de connexion
+                      Erreur ORM
                     </span>
                   )
                 ) : (
@@ -810,47 +810,47 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 )}
               </div>
 
-              {dbStatus?.postgres?.error && (
+              {(dbStatus?.prisma?.error || dbStatus?.postgres?.error) && (
                 <div className="p-3 bg-danger/5 border border-danger/10 rounded-xl text-[11px] text-danger/90 font-mono leading-relaxed whitespace-pre-wrap break-all">
-                  <strong>Erreur Postgres :</strong> {dbStatus.postgres.error}
+                  <strong>Erreur Prisma :</strong> {dbStatus?.prisma?.error || dbStatus?.postgres?.error}
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-2 text-[11px]">
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
-                    <span className="text-zinc-500 font-medium block text-[10px]">Architecture par Défaut</span>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Architecture Frontend & Backend</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      POSTGRESQL_DIRECT_POOL (TCP/SSL)
+                      PRISMA_ORM_V7 (PostgreSQL Pool)
                     </span>
                   </div>
                   <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">
-                    Défaut Actif
+                    Par Défaut
                   </span>
                 </div>
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
-                    <span className="text-zinc-500 font-medium block text-[10px]">Hôte de Connexion</span>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Cible / Pilote Prisma</span>
                     <span className="text-zinc-300 font-bold font-mono text-[11px]">{dbStatus?.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:5432'}</span>
                   </div>
                   <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
-                    Pool max: {dbStatus?.postgres?.poolMax || 15}
+                    @prisma/adapter-pg
                   </span>
                 </div>
               </div>
 
-              {dbStatus?.postgres?.connected && (
+              {(dbStatus?.prisma?.connected ?? dbStatus?.postgres?.connected) && (
                 <div className="space-y-2 pt-1">
                   <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
-                    Enregistrements dans PostgreSQL
+                    Modèles et Schémas Prisma (PostgreSQL)
                   </span>
                   <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                    {Object.entries(dbStatus.postgres?.tableCounts || {}).map(([table, count]: any) => (
+                    {Object.entries(dbStatus?.prisma?.tableCounts || dbStatus?.postgres?.tableCounts || {}).map(([table, count]: any) => (
                       <div key={table} className="flex items-center justify-between p-2 bg-zinc-950/30 rounded-lg border border-zinc-900/30">
                         <span className="text-zinc-500 font-semibold">{table}</span>
                         <span className={`font-black ${count >= 0 ? 'text-zinc-300' : 'text-danger'}`}>
-                          {count >= 0 ? `${count} lignes` : 'Non créée'}
+                          {count >= 0 ? `${count} modèles` : 'Non créée'}
                         </span>
                       </div>
                     ))}
