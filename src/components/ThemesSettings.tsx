@@ -200,19 +200,12 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
               <div className="flex items-center justify-start gap-4 w-full max-w-[240px] bg-white dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
                 <div style={{
                   position: 'relative',
-                  width: '48px',
-                  height: '48px',
-                  background: '#ffffff',
-                  color: 'var(--color-primary)',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(255, 255, 255, 0.25)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 4px 14px color-mix(in srgb, var(--color-primary) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
                   flexShrink: 0
                 }}>
-                  <img src={logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${(logoScaleSidebar / 100) * 2.5}rem`, height: `${(logoScaleSidebar / 100) * 2.5}rem` }} />
+                  <img src={logo || "/logo.svg"} alt="Logo" className="object-contain" style={{ width: `${(logoScaleSidebar / 100) * 2.5}rem`, height: `${(logoScaleSidebar / 100) * 2.5}rem`, maxHeight: '44px' }} />
                 </div>
                 <div>
                   <div className="font-black text-sm uppercase tracking-widest text-zinc-900 dark:text-white">

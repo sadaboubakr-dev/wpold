@@ -154,9 +154,7 @@ const getMuiTheme = (mode: 'light' | 'dark', direction: Direction = 'ltr', theme
       borderRadius: 14,
     },
     typography: {
-      fontFamily: direction === 'rtl' 
-        ? '"Cairo", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-        : '"Poppins", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      fontFamily: '"Cairo", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       allVariants: {
         color: mode === 'dark' ? '#fafafa' : '#0f172a',
       },
@@ -1298,30 +1296,16 @@ export default function App() {
               justifyContent: 'center',
               flexShrink: 0
             }}>
-              <Box sx={{
-                position: 'absolute',
-                inset: -2,
-                background: 'linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary) 50%, var(--color-primary-300) 100%)',
-                borderRadius: 2.5,
-                filter: 'blur(6px)',
-                opacity: 0.5,
-                pointerEvents: 'none'
-              }} />
-              <Box sx={{
-                position: 'relative',
-                width: 48,
-                height: 48,
-                background: '#ffffff',
-                color: "var(--color-primary)",
-                borderRadius: 3,
-                border: '1px solid rgba(255, 255, 255, 0.25)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 14px color-mix(in srgb, var(--color-primary) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
-              }}>
-                <img src={db?.enterprise?.logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`, height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem` }} />
-              </Box>
+              <img 
+                src={db?.enterprise?.logo || "/logo.svg"} 
+                alt="Logo" 
+                className="object-contain" 
+                style={{ 
+                  width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`, 
+                  height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`,
+                  maxHeight: '44px'
+                }} 
+              />
             </Box>
             <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em', color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
               Compta Algérie
@@ -1735,30 +1719,16 @@ export default function App() {
                   justifyContent: 'center',
                   flexShrink: 0
                 }}>
-                  <Box sx={{
-                    position: 'absolute',
-                    inset: -1.5,
-                    background: 'linear-gradient(135deg, var(--color-primary-400) 0%, var(--color-primary) 50%, var(--color-primary-300) 100%)',
-                    borderRadius: 2,
-                    filter: 'blur(4px)',
-                    opacity: 0.5,
-                    pointerEvents: 'none'
-                  }} />
-                  <Box sx={{
-                    position: 'relative',
-                    width: 40,
-                    height: 40,
-                    background: '#ffffff',
-                    color: "var(--color-primary)",
-                    borderRadius: 2.5,
-                    border: '1px solid rgba(255, 255, 255, 0.25)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 4px 12px color-mix(in srgb, var(--color-primary) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
-                  }}>
-                    <img src={db?.enterprise?.logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-sm" style={{ width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem`, height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem` }} />
-                  </Box>
+                  <img 
+                    src={db?.enterprise?.logo || "/logo.svg"} 
+                    alt="Logo" 
+                    className="object-contain" 
+                    style={{ 
+                      width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem`, 
+                      height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem`,
+                      maxHeight: '36px'
+                    }} 
+                  />
                 </Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Compta Algérie

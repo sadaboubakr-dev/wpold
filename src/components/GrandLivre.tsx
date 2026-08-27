@@ -162,7 +162,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-black dark:text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-black dark:text-black tracking-tight flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-primary" />
             Grand Livre & Balance
           </h1>

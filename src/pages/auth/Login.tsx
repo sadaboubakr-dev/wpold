@@ -337,7 +337,7 @@ export function Login() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-primary dark:focus:border-primary-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-primary/15 dark:focus:ring-primary-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20 active:border-emerald-500 active:ring-4 active:ring-emerald-500/20 focus:outline-none active:outline-none transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
                   placeholder="admin@compta-algerie.dz"
                 />
               </div>
@@ -358,7 +358,7 @@ export function Login() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-11 block w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#121214]/80 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:border-primary dark:focus:border-primary-400 focus:bg-white dark:focus:bg-[#121214] focus:ring-4 focus:ring-primary/15 dark:focus:ring-primary-500/20 transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
+                  className="pl-11 block w-full rounded-2xl border border-slate-200 bg-white text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20 active:border-emerald-500 active:ring-4 active:ring-emerald-500/20 focus:outline-none active:outline-none transition-all duration-200 p-3.5 text-sm outline-none shadow-sm"
                   placeholder="••••••••"
                 />
               </div>

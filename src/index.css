@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --app-font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --app-font-sans: "Cairo", ui-sans-serif, system-ui, sans-serif;
   --background: #f8fafc;
   --bg-gradient: radial-gradient(ellipse 90% 70% at 12% 15%, rgba(16, 185, 129, 0.25) 0%, rgba(52, 211, 153, 0.12) 30%, rgba(5, 150, 105, 0.04) 55%, transparent 75%),
                  radial-gradient(ellipse 85% 65% at 90% 15%, rgba(6, 78, 59, 0.18) 0%, rgba(4, 120, 87, 0.08) 40%, transparent 70%),

@@ -1,30 +1,67 @@
 import React, { useState } from 'react';
 import {
-  ShieldAlert,
-  Plus,
-  Edit2,
-  Trash2,
-  CheckCircle2,
-  XCircle,
-  TrendingUp,
-  DollarSign,
-  Building2,
-  Users,
-  CreditCard,
-  Settings,
-  Sparkles,
-  Save,
-  RotateCcw,
-  Calendar,
-  AlertTriangle,
-  Award,
-  Layers,
-  X,
-  Check,
-  Search,
-  Filter
-} from 'lucide-react';
-import { SubscriptionPlan, SaaSPlatformSettings, UserSubscription, CompanyListItem } from '../types';
+  Box,
+  Typography,
+  Button,
+  IconButton,
+  Card,
+  CardContent,
+  Paper,
+  Tabs,
+  Tab,
+  TextField,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  Chip,
+  Avatar,
+  Tooltip,
+  Alert,
+  CircularProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Fade,
+  Divider,
+  Switch,
+  FormControlLabel,
+  Checkbox,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TableContainer,
+  InputAdornment,
+  useTheme
+} from '@mui/material';
+
+import {
+  AdminPanelSettings as ShieldIcon,
+  Add as AddIcon,
+  EditOutlined as EditIcon,
+  DeleteOutlined as DeleteIcon,
+  SaveOutlined as SaveIcon,
+  TrendingUp as TrendingUpIcon,
+  AttachMoney as DollarIcon,
+  Business as BusinessIcon,
+  People as UsersIcon,
+  CreditCard as CreditCardIcon,
+  Settings as SettingsIcon,
+  WarningAmberRounded as WarningIcon,
+  Close as CloseIcon,
+  Search as SearchIcon,
+  Layers as LayersIcon,
+  Star as StarIcon,
+  ReceiptLongOutlined as InvoicesIcon,
+  GroupOutlined as GroupIcon,
+  Check as SingleCheckIcon
+} from '@mui/icons-material';
+
+import { SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from '../types';
 import { useI18n } from '../i18n';
 import { parseJsonSafe } from '../utils/apiUtils';
 
@@ -36,6 +73,16 @@ interface SuperAdminSaaSProps {
   onUpdateUserSubscription?: (userId: string, updatedSub: UserSubscription) => void;
 }
 
+// Avatar color helper
+const getAvatarColor = (str: string = '') => {
+  const colors = ['#00964b', '#2563eb', '#7c3aed', '#d97706', '#0891b2', '#e11d48', '#4f46e5'];
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+};
+
 export default function SuperAdminSaaS({
   saasSettings,
   usersList = [],
@@ -43,7 +90,8 @@ export default function SuperAdminSaaS({
   onSaveSettings,
   onUpdateUserSubscription
 }: SuperAdminSaaSProps) {
-  const { t, lang } = useI18n();
+  const { lang } = useI18n();
+  const theme = useTheme();
   const [tabIndex, setTabIndex] = useState<number>(0);
 
   // Local state for SaaS Settings
@@ -67,6 +115,13 @@ export default function SuperAdminSaaS({
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
   const [isCreatingNewPlan, setIsCreatingNewPlan] = useState(false);
   const [newFeatureText, setNewFeatureText] = useState('');
+
+  // Delete plan confirmation state
+  const [confirmDeletePlan, setConfirmDeletePlan] = useState<{ isOpen: boolean; planId: string; planName: string }>({
+    isOpen: false,
+    planId: '',
+    planName: ''
+  });
 
   // Modal State for Company Subscription Editing
   const [selectedCompanySub, setSelectedCompanySub] = useState<{
@@ -119,7 +174,7 @@ export default function SuperAdminSaaS({
     } catch (err: any) {
       setSaveStatus({
         type: 'error',
-        message: err.message || 'Erreur lors de l\'enregistrement des paramètres SaaS.'
+        message: err.message || "Erreur lors de l'enregistrement des paramètres SaaS."
       });
     } finally {
       setIsSaving(false);
@@ -175,12 +230,11 @@ export default function SuperAdminSaaS({
   };
 
   const handleDeletePlan = (planId: string) => {
-    if (window.confirm('Voulez-vous vraiment supprimer ce forfait ?')) {
-      const updatedPlans = settings.plans.filter(p => p.id !== planId);
-      const updatedSettings = { ...settings, plans: updatedPlans };
-      setSettings(updatedSettings);
-      handleSaveAllSettings(updatedSettings);
-    }
+    const updatedPlans = settings.plans.filter(p => p.id !== planId);
+    const updatedSettings = { ...settings, plans: updatedPlans };
+    setSettings(updatedSettings);
+    handleSaveAllSettings(updatedSettings);
+    setConfirmDeletePlan({ isOpen: false, planId: '', planName: '' });
   };
 
   const handleAddFeatureToPlan = () => {
@@ -238,10 +292,39 @@ export default function SuperAdminSaaS({
       setSelectedCompanySub(null);
       setSaveStatus({
         type: 'success',
-        message: `Souscription mise à jour pour la société ${selectedCompanySub.user.name} !`
+        message: `Souscription mise à jour pour ${selectedCompanySub.user.name || selectedCompanySub.user.email} !`
       });
     } catch (err: any) {
       setSaveStatus({ type: 'error', message: err.message || 'Erreur lors de la mise à jour.' });
+    }
+  };
+
+  const handleActivateSubscriptionDirect = async (comp: any, sub: UserSubscription) => {
+    const updated: UserSubscription = {
+      ...sub,
+      status: 'ACTIVE',
+      startDate: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + (sub.billingCycle === 'YEARLY' ? 365 : 30) * 86400000).toISOString()
+    };
+    try {
+      const token = localStorage.getItem('token');
+      await fetch(`/api/saas/subscriptions/${comp.id}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(updated)
+      });
+      if (onUpdateUserSubscription) {
+        onUpdateUserSubscription(comp.id, updated);
+      }
+      setSaveStatus({
+        type: 'success',
+        message: `Abonnement activé pour ${comp.name || comp.email} !`
+      });
+    } catch (err: any) {
+      setSaveStatus({ type: 'error', message: err.message || "Erreur lors de l'activation." });
     }
   };
 
@@ -259,670 +342,1235 @@ export default function SuperAdminSaaS({
   );
 
   return (
-    <div className="p-3 sm:p-4 md:p-8 max-w-7xl mx-auto space-y-6 md:space-y-8 animate-fade-in">
+    <Box sx={{ p: { xs: 2, sm: 3, md: 4 }, maxWidth: 1280, mx: 'auto' }}>
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-white dark:bg-zinc-800/80 shadow-[0_8px_16px_-6px_color-mix(in_srgb,var(--color-primary)_20%,transparent)] border border-primary-100 dark:border-primary-900/30 text-primary-600 dark:text-primary-400">
-            <ShieldAlert className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-primary-900 dark:text-primary-500 tracking-tight">
-              {lang === 'ar' ? 'لوحة تحكم المسؤول الأكبر (Super Admin)' : 'Super Admin : Gestion de la Plateforme SaaS'}
-            </h1>
-            <p className="text-sm font-medium text-primary-700/70 dark:text-primary-400/70 mt-1">
-              {lang === 'ar'
-                ? 'تعديل خطط الأسعار، الحصص (Quotas)، المشتركين، وإعدادات المنصة بالكامل.'
-                : 'Pilotez votre modèle SaaS : modifiez les tarifs, quotas de factures & sociétés, gérez les abonnés et suivez les revenus.'}
-            </p>
-          </div>
-        </div>
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          alignItems: { xs: 'stretch', sm: 'center' },
+          justifyContent: 'space-between',
+          gap: 2,
+          mb: 3
+        }}
+      >
+        <Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Avatar
+              sx={{
+                bgcolor: 'primary.light',
+                color: 'primary.main',
+                width: { xs: 38, sm: 44 },
+                height: { xs: 38, sm: 44 },
+                boxShadow: '0 4px 12px rgba(0, 150, 75, 0.15)'
+              }}
+            >
+              <ShieldIcon sx={{ fontSize: { xs: 22, sm: 26 } }} />
+            </Avatar>
+            <Box>
+              <Typography
+                variant="h5"
+                sx={{
+                  fontWeight: 800,
+                  color: 'text.primary',
+                  letterSpacing: '-0.02em',
+                  fontSize: { xs: '1.2rem', sm: '1.5rem' }
+                }}
+              >
+                {lang === 'ar' ? 'لوحة تحكم المسؤول الأكبر (Super Admin)' : 'Super Admin SaaS'}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ color: 'text.secondary', fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}
+              >
+                {lang === 'ar'
+                  ? 'تعديل خطط الأسعار، الحصص (Quotas)، المشتركين، وإعدادات المنصة بالكامل.'
+                  : 'Tarifs, quotas de factures, abonnements et configuration de la plateforme'}
+              </Typography>
+            </Box>
+          </Box>
+        </Box>
 
-        <button
+        <Button
+          variant="contained"
+          color="primary"
+          startIcon={isSaving ? <CircularProgress size={18} color="inherit" /> : <SaveIcon />}
           onClick={() => handleSaveAllSettings(settings)}
           disabled={isSaving}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-sm transition-all shadow-sm disabled:opacity-50"
+          sx={{
+            borderRadius: 2.5,
+            px: 3,
+            py: 1.2,
+            minHeight: 44,
+            width: { xs: '100%', sm: 'auto' },
+            fontWeight: 700,
+            textTransform: 'none',
+            boxShadow: '0 4px 12px rgba(0, 150, 75, 0.25)'
+          }}
         >
-          <Save className="w-4 h-4" />
-          <span>{isSaving ? 'Enregistrement...' : 'Enregistrer les Modifications'}</span>
-        </button>
-      </div>
+          {isSaving ? 'Enregistrement...' : 'Enregistrer les Modifications'}
+        </Button>
+      </Box>
 
       {/* Alert Status */}
       {saveStatus.message && (
-        <div
-          className={`p-4 rounded-xl text-xs font-bold ${
-            saveStatus.type === 'error'
-              ? 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300'
-              : 'bg-primary-50 text-primary-800 dark:bg-primary-950 dark:text-primary-300'
-          }`}
-        >
-          {saveStatus.message}
-        </div>
+        <Fade in={Boolean(saveStatus.message)}>
+          <Alert
+            severity={saveStatus.type === 'error' ? 'error' : 'success'}
+            onClose={() => setSaveStatus({ type: '', message: '' })}
+            sx={{ mb: 3, borderRadius: 2.5 }}
+          >
+            {saveStatus.message}
+          </Alert>
+        </Fade>
       )}
 
-      {/* Tab Navigation */}
-      <div className="flex p-1.5 rounded-2xl bg-white dark:bg-zinc-800/80 shadow-sm border border-zinc-200 dark:border-zinc-700/50 space-x-1 overflow-x-auto w-fit">
-        <button
-          onClick={() => setTabIndex(0)}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
-            tabIndex === 0
-              ? 'bg-primary-600 text-white shadow-xs'
-              : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
-          }`}
+      {/* Navigation Tabs */}
+      <Paper
+        elevation={0}
+        sx={{
+          border: '1px solid',
+          borderColor: 'divider',
+          borderRadius: 3,
+          mb: 3,
+          p: 0.5,
+          bgcolor: 'background.paper',
+          width: { xs: '100%', sm: 'fit-content' }
+        }}
+      >
+        <Tabs
+          value={tabIndex}
+          onChange={(_, val) => setTabIndex(val)}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
+          textColor="primary"
+          indicatorColor="primary"
+          sx={{
+            minHeight: 44,
+            width: '100%',
+            '& .MuiTabs-flexContainer': {
+              width: '100%',
+              display: 'flex'
+            },
+            '& .MuiTab-root': {
+              minHeight: 44,
+              flex: { xs: 1, sm: 'initial' },
+              py: 1,
+              px: { xs: 1.5, sm: 2.5 },
+              borderRadius: 2,
+              fontWeight: 700,
+              textTransform: 'none',
+              fontSize: { xs: '0.8rem', sm: '0.875rem' },
+              transition: 'all 0.2s',
+              '&.Mui-selected': {
+                bgcolor: 'primary.main',
+                color: '#ffffff !important'
+              }
+            },
+            '& .MuiTabs-indicator': {
+              display: 'none'
+            }
+          }}
         >
-          <CreditCard className="w-4 h-4" />
-          <span>1. Forfaits & Tarifs (Plans)</span>
-        </button>
-        <button
-          onClick={() => setTabIndex(1)}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
-            tabIndex === 1
-              ? 'bg-primary-600 text-white shadow-xs'
-              : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          <span>2. Dossiers & Clients ({usersList.length})</span>
-        </button>
-        <button
-          onClick={() => setTabIndex(2)}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
-            tabIndex === 2
-              ? 'bg-primary-600 text-white shadow-xs'
-              : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
-          }`}
-        >
-          <TrendingUp className="w-4 h-4" />
-          <span>3. Métriques & Revenus SaaS</span>
-        </button>
-        <button
-          onClick={() => setTabIndex(3)}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-extrabold transition-all whitespace-nowrap ${
-            tabIndex === 3
-              ? 'bg-primary-600 text-white shadow-xs'
-              : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-700/50 hover:text-zinc-900 dark:hover:text-zinc-300'
-          }`}
-        >
-          <Settings className="w-4 h-4" />
-          <span>4. Paramètres Plateforme</span>
-        </button>
-      </div>
+          <Tab icon={<CreditCardIcon fontSize="small" />} iconPosition="start" label="1. Forfaits & Tarifs" />
+          <Tab icon={<BusinessIcon fontSize="small" />} iconPosition="start" label={`2. Dossiers & Clients (${usersList.length})`} />
+          <Tab icon={<TrendingUpIcon fontSize="small" />} iconPosition="start" label="3. Métriques & Revenus" />
+          <Tab icon={<SettingsIcon fontSize="small" />} iconPosition="start" label="4. Paramètres Plateforme" />
+        </Tabs>
+      </Paper>
 
       {/* TAB 0: PLANS MANAGEMENT */}
       {tabIndex === 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-black tracking-wide uppercase text-[#686A6C] dark:text-[#686A6C]">
-              Plans de Tarification Actifs ({settings.plans.length})
-            </h2>
-            <button
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              justifyContent: 'space-between',
+              alignItems: { xs: 'stretch', sm: 'center' },
+              gap: 2
+            }}
+          >
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary', display: 'flex', alignItems: 'center', gap: 1 }}>
+                <LayersIcon sx={{ color: 'primary.main', fontSize: 22 }} />
+                Plans de Tarification Actifs ({settings.plans.length})
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Créez ou modifiez les forfaits commerciaux et leurs quotas associés
+              </Typography>
+            </Box>
+
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<AddIcon />}
               onClick={handleOpenCreatePlan}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white hover:bg-primary-700 text-xs font-bold transition-all shadow-sm"
+              sx={{
+                borderRadius: 2.5,
+                px: 2.5,
+                py: 1,
+                minHeight: 42,
+                width: { xs: '100%', sm: 'auto' },
+                fontWeight: 700,
+                textTransform: 'none'
+              }}
             >
-              <Plus className="w-4 h-4" />
-              <span>Nouveau Forfait</span>
-            </button>
-          </div>
+              Nouveau Forfait
+            </Button>
+          </Box>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {/* Grid of Plans */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' },
+              gap: 2.5
+            }}
+          >
             {settings.plans.map(plan => (
-              <div
+              <Card
                 key={plan.id}
-                className="ambient-card flex flex-col justify-between p-6 md:p-8 rounded-[2rem] reflection-shine space-y-4"
+                elevation={0}
+                sx={{
+                  border: '1px solid',
+                  borderColor: plan.isPopular ? 'primary.main' : 'divider',
+                  borderRadius: 3,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  bgcolor: 'background.paper',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  transition: 'all 0.2s',
+                  '&:hover': {
+                    borderColor: 'primary.main',
+                    boxShadow: '0 6px 20px rgba(0,0,0,0.06)'
+                  }
+                }}
               >
-                <div>
-                  <div className="flex items-start justify-between mb-1">
-                    <div>
-                      <h3 className="text-base font-extrabold text-[#686A6C] dark:text-[#686A6C]">
-                        {plan.name}
-                      </h3>
-                      {plan.nameAr && (
-                        <span className="text-xs text-zinc-400 font-semibold">{plan.nameAr}</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {plan.isPopular && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300">
-                          Recommandé
-                        </span>
-                      )}
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          plan.isActive ? 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-red-100 text-red-800'
-                        }`}
-                      >
-                        {plan.isActive ? 'Actif' : 'Masqué'}
-                      </span>
-                    </div>
-                  </div>
+                {plan.isPopular && (
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      top: 0,
+                      right: 0,
+                      bgcolor: 'primary.main',
+                      color: '#ffffff',
+                      px: 1.5,
+                      py: 0.25,
+                      fontSize: '0.65rem',
+                      fontWeight: 800,
+                      borderBottomLeftRadius: 8,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.5
+                    }}
+                  >
+                    <StarIcon sx={{ fontSize: 12 }} />
+                    RECOMMANDÉ
+                  </Box>
+                )}
 
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 min-h-[32px] mb-3">
-                    {plan.description}
-                  </p>
+                <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
+                  {/* Plan Title & Status */}
+                  <Box sx={{ mb: 1.5, pr: plan.isPopular ? 10 : 0 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', fontSize: '1.1rem' }}>
+                      {plan.name}
+                    </Typography>
+                    {plan.nameAr && (
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block' }}>
+                        {plan.nameAr}
+                      </Typography>
+                    )}
+                  </Box>
+
+                  <Box sx={{ display: 'flex', gap: 0.75, mb: 2 }}>
+                    <Chip
+                      label={plan.isActive ? 'Actif' : 'Masqué'}
+                      size="small"
+                      color={plan.isActive ? 'success' : 'default'}
+                      variant="outlined"
+                      sx={{ height: 22, fontSize: '0.675rem', fontWeight: 800, borderRadius: 1.5 }}
+                    />
+                    {plan.badge && (
+                      <Chip
+                        label={plan.badge}
+                        size="small"
+                        color="primary"
+                        sx={{ height: 22, fontSize: '0.675rem', fontWeight: 800, borderRadius: 1.5 }}
+                      />
+                    )}
+                  </Box>
+
+                  <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem', minHeight: 36, mb: 2.5 }}>
+                    {plan.description || 'Aucune description spécifiée.'}
+                  </Typography>
 
                   {/* Pricing Box */}
-                  <div className="p-3 rounded-2xl bg-primary-50/50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-800/30 space-y-2.5 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-zinc-500">Tarif Mensuel :</span>
-                      <span className="font-extrabold text-[#686A6C] dark:text-[#686A6C]">
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      p: 2,
+                      borderRadius: 2.5,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0, 150, 75, 0.03)',
+                      mb: 2.5
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                        Tarif Mensuel :
+                      </Typography>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'primary.main' }}>
                         {plan.priceMonthly.toLocaleString('fr-FR')} {plan.currency}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-zinc-500">Tarif Annuel :</span>
-                      <span className="font-extrabold text-[#686A6C] dark:text-[#686A6C]">
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                        Tarif Annuel :
+                      </Typography>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary' }}>
                         {plan.priceYearly.toLocaleString('fr-FR')} {plan.currency}
-                      </span>
-                    </div>
-                  </div>
+                      </Typography>
+                    </Box>
+                  </Paper>
 
                   {/* Quotas */}
-                  <div className="mt-3 space-y-1.5 text-xs text-zinc-400">
-                    <div className="flex justify-between">
-                      <span>Sociétés max :</span>
-                      <span className="font-bold text-zinc-900 dark:text-white">
-                        {plan.maxCompanies === -1 ? 'Illimité (∞)' : plan.maxCompanies}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Factures / mois :</span>
-                      <span className="font-bold text-zinc-900 dark:text-white">
-                        {plan.maxFacturesPerMonth === -1 ? 'Illimité (∞)' : plan.maxFacturesPerMonth}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Collaborateurs :</span>
-                      <span className="font-bold text-zinc-900 dark:text-white">
-                        {plan.maxUsers === -1 ? 'Illimité (∞)' : plan.maxUsers}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                  <Box sx={{ mb: 2, pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 800, textTransform: 'uppercase', color: 'text.secondary', display: 'block', mb: 1, letterSpacing: '0.04em' }}>
+                      Quotas inclus :
+                    </Typography>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, fontSize: '0.8rem' }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', color: 'text.secondary' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          <BusinessIcon sx={{ fontSize: 15 }} />
+                          <span>Sociétés max :</span>
+                        </Box>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                          {plan.maxCompanies === -1 ? 'Illimité (∞)' : plan.maxCompanies}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', color: 'text.secondary' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          <InvoicesIcon sx={{ fontSize: 15 }} />
+                          <span>Factures / mois :</span>
+                        </Box>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                          {plan.maxFacturesPerMonth === -1 ? 'Illimité (∞)' : plan.maxFacturesPerMonth}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', color: 'text.secondary' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          <GroupIcon sx={{ fontSize: 15 }} />
+                          <span>Collaborateurs :</span>
+                        </Box>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                          {plan.maxUsers === -1 ? 'Illimité (∞)' : plan.maxUsers}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Box>
 
-                <div className="pt-3 border-t border-primary-100 dark:border-primary-800/30 flex items-center gap-2">
-                  <button
+                  {/* Features badges */}
+                  {plan.features && plan.features.length > 0 && (
+                    <Box sx={{ pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
+                        {plan.features.slice(0, 3).map((feat, idx) => (
+                          <Chip
+                            key={idx}
+                            label={feat}
+                            size="small"
+                            variant="outlined"
+                            sx={{ fontSize: '0.7rem', height: 22, borderRadius: 1.5 }}
+                          />
+                        ))}
+                        {plan.features.length > 3 && (
+                          <Chip
+                            label={`+${plan.features.length - 3}`}
+                            size="small"
+                            sx={{ fontSize: '0.7rem', height: 22, borderRadius: 1.5 }}
+                          />
+                        )}
+                      </Box>
+                    </Box>
+                  )}
+                </CardContent>
+
+                {/* Card Actions */}
+                <Box
+                  sx={{
+                    p: 2,
+                    pt: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    borderTop: '1px solid',
+                    borderColor: 'divider'
+                  }}
+                >
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    size="small"
+                    startIcon={<EditIcon fontSize="small" />}
                     onClick={() => handleOpenEditPlan(plan)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-bold text-[#686A6C] dark:text-[#686A6C] hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all"
+                    sx={{
+                      flex: 1,
+                      borderRadius: 2,
+                      minHeight: 38,
+                      textTransform: 'none',
+                      fontWeight: 700,
+                      fontSize: '0.8rem'
+                    }}
                   >
-                    <Edit2 className="w-3.5 h-3.5" />
-                    <span>Modifier</span>
-                  </button>
-                  <button
-                    onClick={() => handleDeletePlan(plan.id)}
-                    disabled={settings.plans.length <= 1}
-                    className="p-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-950/30 transition-all disabled:opacity-30"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+                    Modifier
+                  </Button>
+                  <Tooltip title={settings.plans.length <= 1 ? 'Impossible de supprimer le dernier plan' : 'Supprimer le forfait'}>
+                    <span>
+                      <IconButton
+                        size="small"
+                        color="error"
+                        disabled={settings.plans.length <= 1}
+                        onClick={() => setConfirmDeletePlan({ isOpen: true, planId: plan.id, planName: plan.name })}
+                        sx={{
+                          borderRadius: 2,
+                          border: '1px solid',
+                          borderColor: 'error.light',
+                          width: 38,
+                          height: 38,
+                          bgcolor: 'rgba(211, 47, 47, 0.05)'
+                        }}
+                      >
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
+                </Box>
+              </Card>
             ))}
-          </div>
-        </div>
+          </Box>
+        </Box>
       )}
 
       {/* TAB 1: UTILISATEURS & ABONNEMENTS */}
       {tabIndex === 1 && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-black tracking-wide uppercase text-[#686A6C] dark:text-[#686A6C]">
-                Utilisateurs & Abonnements ({usersList.length})
-              </h2>
-              <p className="text-xs text-zinc-500">
-                Attribuez ou modifiez directement le forfait, les quotas ou la date d'expiration d'un utilisateur.
-              </p>
-            </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="text"
-                placeholder="Rechercher un utilisateur..."
-                value={clientSearch}
-                onChange={e => setClientSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white focus:outline-primary-600"
-              />
-            </div>
-          </div>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {/* Header & Search */}
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              alignItems: { xs: 'stretch', sm: 'center' },
+              justifyContent: 'space-between',
+              gap: 2
+            }}
+          >
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary', display: 'flex', alignItems: 'center', gap: 1 }}>
+                <BusinessIcon sx={{ color: 'primary.main', fontSize: 22 }} />
+                Dossiers & Utilisateurs ({usersList.length})
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Attribuez ou modifiez directement le forfait, les quotas ou la date d'expiration d'un utilisateur
+              </Typography>
+            </Box>
 
-          <div className="bg-white dark:bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-start text-xs text-zinc-600 dark:text-zinc-350">
-                <thead className="bg-zinc-50 dark:bg-zinc-950/40 text-[10px] font-black uppercase text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-zinc-800/60 tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3 text-start">Utilisateur</th>
-                    <th className="px-4 py-3 text-start">Email</th>
-                    <th className="px-4 py-3 text-start">Rôle</th>
-                    <th className="px-4 py-3 text-start">Forfait Actif</th>
-                    <th className="px-4 py-3 text-start">Statut</th>
-                    <th className="px-4 py-3 text-end">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-200/50 dark:divide-zinc-800/30">
+            <TextField
+              size="small"
+              placeholder="Rechercher un utilisateur..."
+              value={clientSearch}
+              onChange={e => setClientSearch(e.target.value)}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                    </InputAdornment>
+                  )
+                }
+              }}
+              sx={{
+                width: { xs: '100%', sm: 280 },
+                '& .MuiOutlinedInput-root': { borderRadius: 2.5 }
+              }}
+            />
+          </Box>
+
+          {/* Mobile View (< md): Clean Touch Cards */}
+          <Box sx={{ display: { xs: 'flex', md: 'none' }, flexDirection: 'column', gap: 2 }}>
+            {filteredCompanies.map(comp => {
+              const sub = allSubscriptions.find(s => s.userId === comp.id);
+              const plan = settings.plans.find(p => p.id === (sub?.planId || 'pro'));
+              const initial = (comp.name || comp.email || '?').charAt(0).toUpperCase();
+              const avatarBg = getAvatarColor(comp.name || comp.email);
+              const isPending = sub?.status === 'PENDING';
+
+              return (
+                <Card
+                  key={comp.id}
+                  elevation={0}
+                  sx={{
+                    border: '1px solid',
+                    borderColor: isPending ? 'warning.main' : 'divider',
+                    borderRadius: 3,
+                    bgcolor: 'background.paper',
+                    p: 2
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Avatar
+                        sx={{
+                          bgcolor: avatarBg,
+                          color: '#ffffff',
+                          fontWeight: 800,
+                          width: 40,
+                          height: 40,
+                          fontSize: '1rem',
+                          boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                        }}
+                      >
+                        {initial}
+                      </Avatar>
+                      <Box>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', fontSize: '0.95rem' }}>
+                          {comp.name || comp.email}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', wordBreak: 'break-all' }}>
+                          {comp.email}
+                        </Typography>
+                      </Box>
+                    </Box>
+
+                    <Chip
+                      label={comp.role || 'USER'}
+                      size="small"
+                      color="default"
+                      variant="outlined"
+                      sx={{ height: 22, fontSize: '0.675rem', fontWeight: 800, borderRadius: 1.5 }}
+                    />
+                  </Box>
+
+                  <Divider sx={{ my: 1.5 }} />
+
+                  {/* Plan & Status Info */}
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Box>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.7rem', textTransform: 'uppercase', fontWeight: 700 }}>
+                        Forfait Actif
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 800, color: 'text.primary' }}>
+                        {plan?.name || sub?.planName || 'Pro Cabinet'}
+                      </Typography>
+                    </Box>
+
+                    <Chip
+                      label={sub?.status || 'ACTIVE'}
+                      size="small"
+                      color={
+                        sub?.status === 'EXPIRED'
+                          ? 'error'
+                          : sub?.status === 'PENDING'
+                          ? 'warning'
+                          : 'success'
+                      }
+                      sx={{ fontWeight: 800, fontSize: '0.7rem', height: 24, borderRadius: 1.5 }}
+                    />
+                  </Box>
+
+                  {/* Action Buttons on Mobile */}
+                  <Box sx={{ display: 'flex', gap: 1, pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
+                    {isPending && (
+                      <Button
+                        variant="contained"
+                        color="success"
+                        size="small"
+                        startIcon={<SingleCheckIcon />}
+                        onClick={() => handleActivateSubscriptionDirect(comp, sub)}
+                        sx={{
+                          flex: 1,
+                          minHeight: 40,
+                          borderRadius: 2,
+                          fontWeight: 700,
+                          textTransform: 'none'
+                        }}
+                      >
+                        Activer
+                      </Button>
+                    )}
+                    <Button
+                      variant="outlined"
+                      color="primary"
+                      size="small"
+                      startIcon={<EditIcon />}
+                      onClick={() => handleOpenEditCompanySub(comp)}
+                      sx={{
+                        flex: 1,
+                        minHeight: 40,
+                        borderRadius: 2,
+                        fontWeight: 700,
+                        textTransform: 'none'
+                      }}
+                    >
+                      Gérer l'Abonnement
+                    </Button>
+                  </Box>
+                </Card>
+              );
+            })}
+
+            {filteredCompanies.length === 0 && (
+              <Paper elevation={0} sx={{ p: 4, textAlign: 'center', border: '1px solid', borderColor: 'divider', borderRadius: 3 }}>
+                <UsersIcon sx={{ fontSize: 40, color: 'text.disabled', mb: 1 }} />
+                <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                  Aucun utilisateur trouvé
+                </Typography>
+              </Paper>
+            )}
+          </Box>
+
+          {/* Desktop Table View (>= md) */}
+          <Paper
+            elevation={0}
+            sx={{
+              display: { xs: 'none', md: 'block' },
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 3,
+              overflow: 'hidden',
+              bgcolor: 'background.paper'
+            }}
+          >
+            <TableContainer>
+              <Table>
+                <TableHead sx={{ bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc' }}>
+                  <TableRow>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Utilisateur / Société</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Email</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Rôle</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Forfait Actif</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Statut</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Actions</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
                   {filteredCompanies.map(comp => {
                     const sub = allSubscriptions.find(s => s.userId === comp.id);
                     const plan = settings.plans.find(p => p.id === (sub?.planId || 'pro'));
+                    const isPending = sub?.status === 'PENDING';
 
                     return (
-                      <tr key={comp.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/20 transition-all">
-                        <td className="px-4 py-3 font-extrabold text-[#686A6C] dark:text-[#686A6C]">
-                          <div className="flex items-center gap-2">
-                            <Building2 className="w-4 h-4 text-primary-600" />
-                            <span>{comp.name || comp.email}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-zinc-500 font-mono">{comp.email || '-'}</td>
-                        <td className="px-4 py-3">
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 px-2 py-1 text-[10px] font-black uppercase text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700/50">
-                            {comp.role || 'USER'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">
-                          {plan?.name || sub?.planName || 'Pro Cabinet'}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-black uppercase border ${
-                              sub?.status === 'EXPIRED'
-                                ? 'bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800/30'
-                                : sub?.status === 'PENDING'
-                                ? 'bg-amber-100 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/30'
-                                : 'bg-primary-100 dark:bg-primary-900/20 text-primary-700 dark:text-primary-400 border-primary-200 dark:border-primary-800/30'
-                            }`}
-                          >
-                            {sub?.status || 'ACTIVE'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-end">
-                          {sub?.status === 'PENDING' && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const updated = { ...sub, status: 'ACTIVE' as const, startDate: new Date().toISOString(), expiresAt: new Date(Date.now() + (sub.billingCycle === 'YEARLY' ? 365 : 30) * 86400000).toISOString() };
-                                // Assuming we can call the modal save logic but we can't directly. 
-                                // We'll just select it and open the modal, OR we can call a new handler.
-                                // It's safer to just set selectedCompanySub with ACTIVE and then auto save, or just add a separate handler.
-                                // Actually, let's just create an inline fetch here.
-                                fetch(`/api/saas/subscriptions/${comp.id}`, {
-                                  method: 'POST',
-                                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
-                                  body: JSON.stringify(updated)
-                                }).then(res => res.json()).then(() => {
-                                  if (onUpdateUserSubscription) onUpdateUserSubscription(comp.id, updated);
-                                });
+                      <TableRow key={comp.id} hover sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
+                        <TableCell sx={{ fontWeight: 700 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                            <Avatar
+                              sx={{
+                                width: 32,
+                                height: 32,
+                                fontSize: '0.85rem',
+                                fontWeight: 800,
+                                bgcolor: getAvatarColor(comp.name || comp.email),
+                                color: '#ffffff'
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 mr-2 bg-primary-100 hover:bg-primary-200 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 text-primary-900 dark:text-primary-100 rounded-lg font-bold transition-colors"
                             >
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Activer</span>
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleOpenEditCompanySub(comp)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary-100 hover:bg-primary-200 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 text-primary-900 dark:text-primary-100 rounded-lg font-bold transition-colors"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                            <span>Gérer</span>
-                          </button>
-                        </td>
-                      </tr>
+                              {(comp.name || comp.email || '?').charAt(0).toUpperCase()}
+                            </Avatar>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {comp.name || comp.email}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell sx={{ color: 'text.secondary', fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          {comp.email || '-'}
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            label={comp.role || 'USER'}
+                            size="small"
+                            variant="outlined"
+                            sx={{ fontWeight: 800, fontSize: '0.675rem', height: 22, borderRadius: 1.5 }}
+                          />
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700, color: 'text.primary' }}>
+                          {plan?.name || sub?.planName || 'Pro Cabinet'}
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            label={sub?.status || 'ACTIVE'}
+                            size="small"
+                            color={
+                              sub?.status === 'EXPIRED'
+                                ? 'error'
+                                : sub?.status === 'PENDING'
+                                ? 'warning'
+                                : 'success'
+                            }
+                            sx={{ fontWeight: 800, fontSize: '0.7rem', height: 22, borderRadius: 1.5 }}
+                          />
+                        </TableCell>
+                        <TableCell align="right">
+                          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                            {isPending && (
+                              <Button
+                                size="small"
+                                variant="contained"
+                                color="success"
+                                startIcon={<SingleCheckIcon fontSize="small" />}
+                                onClick={() => handleActivateSubscriptionDirect(comp, sub)}
+                                sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 1.5 }}
+                              >
+                                Activer
+                              </Button>
+                            )}
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="primary"
+                              startIcon={<EditIcon fontSize="small" />}
+                              onClick={() => handleOpenEditCompanySub(comp)}
+                              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 1.5 }}
+                            >
+                              Gérer
+                            </Button>
+                          </Box>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Paper>
+        </Box>
       )}
 
       {/* TAB 2: SAAS METRICS */}
       {tabIndex === 2 && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
-              <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
-                <DollarSign className="w-4 h-4 text-primary-600" />
-                <span>Revenu Récurrent Mensuel (MRR)</span>
-              </div>
-              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {/* KPI Cards Grid */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' },
+              gap: 2.5
+            }}
+          >
+            {/* Card 1: MRR */}
+            <Card
+              elevation={0}
+              sx={{
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 3,
+                bgcolor: 'background.paper',
+                p: 2.5,
+                transition: 'all 0.2s',
+                '&:hover': { borderColor: 'primary.main' }
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                <Avatar sx={{ bgcolor: 'rgba(0, 150, 75, 0.1)', color: 'primary.main', width: 38, height: 38 }}>
+                  <DollarIcon fontSize="small" />
+                </Avatar>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase' }}>
+                  Revenu Récurrent (MRR)
+                </Typography>
+              </Box>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: 'primary.main', mb: 0.5 }}>
                 {estimatedMRR.toLocaleString('fr-FR')} {settings.currency}
-              </p>
-              <p className="text-[11px] text-zinc-400">Basé sur les abonnements actifs</p>
-            </div>
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Basé sur les abonnements mensuels actifs
+              </Typography>
+            </Card>
 
-            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
-              <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
-                <TrendingUp className="w-4 h-4 text-blue-600" />
-                <span>Revenu Annuel Estimé (ARR)</span>
-              </div>
-              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
+            {/* Card 2: ARR */}
+            <Card
+              elevation={0}
+              sx={{
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 3,
+                bgcolor: 'background.paper',
+                p: 2.5,
+                transition: 'all 0.2s',
+                '&:hover': { borderColor: 'primary.main' }
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                <Avatar sx={{ bgcolor: 'rgba(37, 99, 235, 0.1)', color: '#2563eb', width: 38, height: 38 }}>
+                  <TrendingUpIcon fontSize="small" />
+                </Avatar>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase' }}>
+                  Revenu Annuel (ARR)
+                </Typography>
+              </Box>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: 'text.primary', mb: 0.5 }}>
                 {estimatedARR.toLocaleString('fr-FR')} {settings.currency}
-              </p>
-              <p className="text-[11px] text-zinc-400">Projection annuelle (MRR × 12)</p>
-            </div>
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Projection annuelle estimée (MRR × 12)
+              </Typography>
+            </Card>
 
-            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
-              <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
-                <Building2 className="w-4 h-4 text-purple-600" />
-                <span>Sociétés Clientes</span>
-              </div>
-              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
+            {/* Card 3: Total Companies */}
+            <Card
+              elevation={0}
+              sx={{
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 3,
+                bgcolor: 'background.paper',
+                p: 2.5,
+                transition: 'all 0.2s',
+                '&:hover': { borderColor: 'primary.main' }
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                <Avatar sx={{ bgcolor: 'rgba(124, 58, 237, 0.1)', color: '#7c3aed', width: 38, height: 38 }}>
+                  <BusinessIcon fontSize="small" />
+                </Avatar>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase' }}>
+                  Sociétés & Dossiers
+                </Typography>
+              </Box>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: 'text.primary', mb: 0.5 }}>
                 {totalCompaniesCount}
-              </p>
-              <p className="text-[11px] text-zinc-400">Dossiers créés sur la plateforme</p>
-            </div>
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Comptes clients enregistrés
+              </Typography>
+            </Card>
 
-            <div className="ambient-card p-5 rounded-[2rem] reflection-shine space-y-1">
-              <div className="flex items-center gap-2 text-zinc-500 font-bold text-xs">
-                <Layers className="w-4 h-4 text-amber-600" />
-                <span>Plans Commerciaux</span>
-              </div>
-              <p className="text-2xl font-black text-primary-600 dark:text-primary-400">
+            {/* Card 4: Plans Count */}
+            <Card
+              elevation={0}
+              sx={{
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 3,
+                bgcolor: 'background.paper',
+                p: 2.5,
+                transition: 'all 0.2s',
+                '&:hover': { borderColor: 'primary.main' }
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                <Avatar sx={{ bgcolor: 'rgba(217, 119, 6, 0.1)', color: '#d97706', width: 38, height: 38 }}>
+                  <LayersIcon fontSize="small" />
+                </Avatar>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase' }}>
+                  Plans Commerciaux
+                </Typography>
+              </Box>
+              <Typography variant="h5" sx={{ fontWeight: 900, color: 'text.primary', mb: 0.5 }}>
                 {settings.plans.filter(p => p.isActive).length} / {settings.plans.length}
-              </p>
-              <p className="text-[11px] text-zinc-400">Plans actifs en vitrine</p>
-            </div>
-          </div>
-        </div>
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Plans visibles en vitrine commerciale
+              </Typography>
+            </Card>
+          </Box>
+        </Box>
       )}
 
       {/* TAB 3: PLATFORM SETTINGS */}
       {tabIndex === 3 && (
-        <div className="ambient-card p-6 md:p-8 rounded-[2rem] reflection-shine space-y-6">
-          <h2 className="text-lg font-black tracking-wide uppercase text-[#686A6C] dark:text-[#686A6C]">
-            Paramètres Commerciaux & Facturation
-          </h2>
+        <Card elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper' }}>
+          <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+              <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.main', width: 36, height: 36 }}>
+                <SettingsIcon fontSize="small" />
+              </Avatar>
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                  Paramètres Commerciaux & Facturation
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  Configurez le nom de l'application, les devises, la période d'essai et les instructions de virement
+                </Typography>
+              </Box>
+            </Box>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div className="space-y-1.5">
-              <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Nom commercial de la Plateforme :</label>
-              <input
-                type="text"
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2.5, mb: 3 }}>
+              <TextField
+                fullWidth
+                label="Nom commercial de la Plateforme"
                 value={settings.platformName}
                 onChange={e => setSettings({ ...settings, platformName: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
               />
-            </div>
 
-            <div className="space-y-1.5">
-              <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Email Support & Commercial :</label>
-              <input
+              <TextField
+                fullWidth
+                label="Email Support & Commercial"
                 type="email"
                 value={settings.supportEmail}
                 onChange={e => setSettings({ ...settings, supportEmail: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
               />
-            </div>
 
-            <div className="space-y-1.5">
-              <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Devise Principale :</label>
-              <input
-                type="text"
+              <TextField
+                fullWidth
+                label="Devise Principale"
                 value={settings.currency}
                 onChange={e => setSettings({ ...settings, currency: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
               />
-            </div>
 
-            <div className="space-y-1.5">
-              <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Durée Essai Gratuit Offert (Jours) :</label>
-              <input
+              <TextField
+                fullWidth
+                label="Durée Essai Gratuit Offert (Jours)"
                 type="number"
                 value={settings.trialDays}
                 onChange={e => setSettings({ ...settings, trialDays: parseInt(e.target.value, 10) || 14 })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
               />
-            </div>
 
-            <div className="md:col-span-2 space-y-1.5">
-              <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">
-                Instructions de Paiement & Coordonnées Bancaires (CCP / BaridiMob / Virement) :
-              </label>
-              <textarea
-                rows={4}
-                value={settings.paymentInstructions}
-                onChange={e => setSettings({ ...settings, paymentInstructions: e.target.value })}
-                className="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
-              />
-            </div>
+              <Box sx={{ gridColumn: { xs: 'span 1', md: 'span 2' } }}>
+                <TextField
+                  fullWidth
+                  multiline
+                  rows={4}
+                  label="Instructions de Paiement & Coordonnées Bancaires (CCP / BaridiMob / Virement)"
+                  value={settings.paymentInstructions}
+                  onChange={e => setSettings({ ...settings, paymentInstructions: e.target.value })}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
+                />
+              </Box>
 
-            <div className="md:col-span-2 flex items-center gap-3 pt-2">
-              <input
-                type="checkbox"
-                id="allowReg"
-                checked={settings.allowPublicRegistration}
-                onChange={e => setSettings({ ...settings, allowPublicRegistration: e.target.checked })}
-                className="w-4 h-4 accent-primary-600 rounded"
-              />
-              <label htmlFor="allowReg" className="font-bold text-[#686A6C] dark:text-[#686A6C]">
-                Autoriser les auto-inscriptions publiques de nouveaux utilisateurs sur la plateforme
-              </label>
-            </div>
-          </div>
+              <Box sx={{ gridColumn: { xs: 'span 1', md: 'span 2' }, pt: 1 }}>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: 2,
+                    borderRadius: 2.5,
+                    border: '1px solid',
+                    borderColor: settings.allowPublicRegistration ? 'primary.main' : 'divider',
+                    bgcolor: settings.allowPublicRegistration ? 'rgba(0, 150, 75, 0.04)' : 'transparent'
+                  }}
+                >
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={settings.allowPublicRegistration}
+                        onChange={e => setSettings({ ...settings, allowPublicRegistration: e.target.checked })}
+                        color="primary"
+                      />
+                    }
+                    label={
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                          Autoriser les auto-inscriptions publiques
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                          Permet aux visiteurs de créer leur propre compte et société directement depuis la page d'accueil
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                </Paper>
+              </Box>
+            </Box>
 
-          <div className="flex justify-end pt-4 border-t border-primary-100 dark:border-primary-800/30">
-            <button
-              onClick={() => handleSaveAllSettings(settings)}
-              disabled={isSaving}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs transition-all shadow-sm"
-            >
-              <Save className="w-4 h-4" />
-              <span>Sauvegarder les Paramètres</span>
-            </button>
-          </div>
-        </div>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+              <Button
+                variant="contained"
+                color="primary"
+                startIcon={isSaving ? <CircularProgress size={18} color="inherit" /> : <SaveIcon />}
+                onClick={() => handleSaveAllSettings(settings)}
+                disabled={isSaving}
+                sx={{
+                  borderRadius: 2.5,
+                  px: 3.5,
+                  py: 1.2,
+                  minHeight: 44,
+                  width: { xs: '100%', sm: 'auto' },
+                  fontWeight: 700,
+                  textTransform: 'none'
+                }}
+              >
+                {isSaving ? 'Enregistrement...' : 'Sauvegarder les Paramètres'}
+              </Button>
+            </Box>
+          </CardContent>
+        </Card>
       )}
 
-      {/* PLAN EDIT / CREATE MODAL */}
+      {/* PLAN EDIT / CREATE DIALOG */}
       {editingPlan && (
-        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
-          <div className="w-full max-w-2xl bg-white dark:bg-zinc-950 text-black dark:text-white rounded-[2rem] border border-zinc-200/80 dark:border-zinc-800/80 p-6 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 space-y-4 my-8">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#686A6C] dark:text-[#686A6C]">
-                {isCreatingNewPlan ? 'Créer un Nouveau Plan SaaS' : `Modifier le Plan : ${editingPlan.name}`}
-              </h3>
-              <button
-                onClick={() => setEditingPlan(null)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Dialog
+          open={Boolean(editingPlan)}
+          onClose={() => setEditingPlan(null)}
+          maxWidth="md"
+          fullWidth
+          slotProps={{
+            paper: {
+              sx: {
+                borderRadius: 3,
+                p: { xs: 1, sm: 2 }
+              }
+            }
+          }}
+        >
+          <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.main', width: 36, height: 36 }}>
+                <LayersIcon fontSize="small" />
+              </Avatar>
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                  {isCreatingNewPlan ? 'Créer un Nouveau Plan SaaS' : `Modifier le Plan : ${editingPlan.name}`}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  Définissez les tarifs, quotas et fonctionnalités du forfait
+                </Typography>
+              </Box>
+            </Box>
+            <IconButton size="small" onClick={() => setEditingPlan(null)}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </DialogTitle>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Nom du Plan (Français) :</label>
-                <input
-                  type="text"
-                  value={editingPlan.name}
-                  onChange={e => setEditingPlan({ ...editingPlan, name: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
-                />
-              </div>
+          <DialogContent dividers sx={{ my: 1 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, pt: 1 }}>
+              <TextField
+                required
+                fullWidth
+                label="Nom du Plan (Français)"
+                value={editingPlan.name}
+                onChange={e => setEditingPlan({ ...editingPlan, name: e.target.value })}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+              />
 
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Nom du Plan (Arabe) :</label>
-                <input
-                  type="text"
-                  value={editingPlan.nameAr || ''}
-                  onChange={e => setEditingPlan({ ...editingPlan, nameAr: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
-                />
-              </div>
+              <TextField
+                fullWidth
+                label="Nom du Plan (Arabe)"
+                value={editingPlan.nameAr || ''}
+                onChange={e => setEditingPlan({ ...editingPlan, nameAr: e.target.value })}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+              />
 
-              <div className="sm:col-span-2 space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Description courte :</label>
-                <input
-                  type="text"
+              <Box sx={{ gridColumn: { xs: 'span 1', sm: 'span 2' } }}>
+                <TextField
+                  fullWidth
+                  label="Description courte"
                   value={editingPlan.description}
                   onChange={e => setEditingPlan({ ...editingPlan, description: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
                 />
-              </div>
+              </Box>
 
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Prix Mensuel ({editingPlan.currency}) :</label>
-                <input
-                  type="number"
-                  value={editingPlan.priceMonthly}
-                  onChange={e => setEditingPlan({ ...editingPlan, priceMonthly: parseFloat(e.target.value) || 0 })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
-                />
-              </div>
+              <TextField
+                required
+                fullWidth
+                type="number"
+                label={`Prix Mensuel (${editingPlan.currency})`}
+                value={editingPlan.priceMonthly}
+                onChange={e => setEditingPlan({ ...editingPlan, priceMonthly: parseFloat(e.target.value) || 0 })}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+              />
 
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Prix Annuel ({editingPlan.currency}) :</label>
-                <input
-                  type="number"
-                  value={editingPlan.priceYearly}
-                  onChange={e => setEditingPlan({ ...editingPlan, priceYearly: parseFloat(e.target.value) || 0 })}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium"
-                />
-              </div>
+              <TextField
+                required
+                fullWidth
+                type="number"
+                label={`Prix Annuel (${editingPlan.currency})`}
+                value={editingPlan.priceYearly}
+                onChange={e => setEditingPlan({ ...editingPlan, priceYearly: parseFloat(e.target.value) || 0 })}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+              />
 
               {/* Quotas */}
-              <div className="sm:col-span-2 pt-2 border-t border-primary-100 dark:border-primary-800/30">
-                <p className="font-bold text-zinc-900 dark:text-white mb-2">Quotas Inclus (-1 = Illimité) :</p>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="text-[10px] text-[#686A6C] dark:text-[#686A6C]">Sociétés max :</label>
-                    <input
-                      type="number"
-                      value={editingPlan.maxCompanies}
-                      onChange={e => setEditingPlan({ ...editingPlan, maxCompanies: parseInt(e.target.value, 10) })}
-                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-[#686A6C] dark:text-[#686A6C]">Factures / mois :</label>
-                    <input
-                      type="number"
-                      value={editingPlan.maxFacturesPerMonth}
-                      onChange={e => setEditingPlan({ ...editingPlan, maxFacturesPerMonth: parseInt(e.target.value, 10) })}
-                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-[#686A6C] dark:text-[#686A6C]">Utilisateurs :</label>
-                    <input
-                      type="number"
-                      value={editingPlan.maxUsers}
-                      onChange={e => setEditingPlan({ ...editingPlan, maxUsers: parseInt(e.target.value, 10) })}
-                      className="w-full p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-medium text-xs"
-                    />
-                  </div>
-                </div>
-              </div>
+              <Box sx={{ gridColumn: { xs: 'span 1', sm: 'span 2' }, pt: 1 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5 }}>
+                  Quotas Inclus (-1 = Illimité) :
+                </Typography>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5 }}>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Sociétés max"
+                    value={editingPlan.maxCompanies}
+                    onChange={e => setEditingPlan({ ...editingPlan, maxCompanies: parseInt(e.target.value, 10) })}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                  />
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Factures / mois"
+                    value={editingPlan.maxFacturesPerMonth}
+                    onChange={e => setEditingPlan({ ...editingPlan, maxFacturesPerMonth: parseInt(e.target.value, 10) })}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                  />
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Collaborateurs"
+                    value={editingPlan.maxUsers}
+                    onChange={e => setEditingPlan({ ...editingPlan, maxUsers: parseInt(e.target.value, 10) })}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                  />
+                </Box>
+              </Box>
 
-              {/* Toggles */}
-              <div className="sm:col-span-2 flex flex-wrap gap-4 pt-2">
-                <label className="flex items-center gap-2 font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={editingPlan.allowBilanTCR}
-                    onChange={e => setEditingPlan({ ...editingPlan, allowBilanTCR: e.target.checked })}
-                    className="w-4 h-4 accent-primary-600 rounded"
-                  />
-                  <span>Bilan & TCR SCF</span>
-                </label>
-                <label className="flex items-center gap-2 font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={editingPlan.allowExportFEC}
-                    onChange={e => setEditingPlan({ ...editingPlan, allowExportFEC: e.target.checked })}
-                    className="w-4 h-4 accent-primary-600 rounded"
-                  />
-                  <span>Export FEC Officiel</span>
-                </label>
-                <label className="flex items-center gap-2 font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={editingPlan.isPopular}
-                    onChange={e => setEditingPlan({ ...editingPlan, isPopular: e.target.checked })}
-                    className="w-4 h-4 accent-primary-600 rounded"
-                  />
-                  <span>Badge Recommandé</span>
-                </label>
-              </div>
+              {/* Feature Toggles */}
+              <Box sx={{ gridColumn: { xs: 'span 1', sm: 'span 2' }, display: 'flex', flexWrap: 'wrap', gap: 2, pt: 1 }}>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={editingPlan.allowBilanTCR}
+                      onChange={e => setEditingPlan({ ...editingPlan, allowBilanTCR: e.target.checked })}
+                      color="primary"
+                    />
+                  }
+                  label="Bilan & TCR SCF"
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={editingPlan.allowExportFEC}
+                      onChange={e => setEditingPlan({ ...editingPlan, allowExportFEC: e.target.checked })}
+                      color="primary"
+                    />
+                  }
+                  label="Export FEC Officiel"
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={editingPlan.isPopular}
+                      onChange={e => setEditingPlan({ ...editingPlan, isPopular: e.target.checked })}
+                      color="primary"
+                    />
+                  }
+                  label="Badge Recommandé"
+                />
+              </Box>
 
               {/* Features list */}
-              <div className="sm:col-span-2 space-y-2 pt-2 border-t border-primary-100 dark:border-primary-800/30">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Points forts affichés :</label>
-                <div className="space-y-1.5 max-h-36 overflow-y-auto">
+              <Box sx={{ gridColumn: { xs: 'span 1', sm: 'span 2' }, pt: 1 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
+                  Points forts affichés :
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 1.5, maxHeight: 160, overflowY: 'auto' }}>
                   {editingPlan.features.map((feat, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2 rounded-xl bg-transparent text-zinc-900 dark:text-white">
-                      <span>{feat}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFeatureFromPlan(idx)}
-                        className="text-red-500 hover:text-red-700"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <Paper
+                      key={idx}
+                      elevation={0}
+                      sx={{
+                        p: 1,
+                        px: 1.5,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        borderRadius: 2,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc'
+                      }}
+                    >
+                      <Typography variant="body2" sx={{ fontSize: '0.85rem' }}>{feat}</Typography>
+                      <IconButton size="small" color="error" onClick={() => handleRemoveFeatureFromPlan(idx)}>
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </Paper>
                   ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
+                </Box>
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
                     placeholder="Ajouter une ligne (ex: Support 7j/7...)"
                     value={newFeatureText}
                     onChange={e => setNewFeatureText(e.target.value)}
-                    className="flex-1 p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white"
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddFeatureToPlan();
+                      }
+                    }}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant="outlined"
                     onClick={handleAddFeatureToPlan}
-                    className="px-3 py-2 rounded-xl bg-zinc-200 dark:bg-zinc-700 font-bold"
+                    sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none', px: 2.5 }}
                   >
                     Ajouter
-                  </button>
-                </div>
-              </div>
-            </div>
+                  </Button>
+                </Box>
+              </Box>
+            </Box>
+          </DialogContent>
 
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-primary-100 dark:border-primary-800/30">
-              <button
-                type="button"
-                onClick={() => setEditingPlan(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={handleSavePlanModal}
-                className="px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs transition-all shadow-sm"
-              >
-                Enregistrer le Forfait
-              </button>
-            </div>
-          </div>
-        </div>
+          <DialogActions sx={{ px: 3, pb: 2, pt: 1, gap: 1 }}>
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={() => setEditingPlan(null)}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+            >
+              Annuler
+            </Button>
+            <Button
+              variant="contained"
+              color="primary"
+              onClick={handleSavePlanModal}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 3 }}
+            >
+              Enregistrer le Forfait
+            </Button>
+          </DialogActions>
+        </Dialog>
       )}
 
       {/* COMPANY SUBSCRIPTION MODAL */}
       {selectedCompanySub && (
-        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
-          <div className="w-full max-w-md bg-white dark:bg-zinc-950 text-black dark:text-white rounded-[2rem] border border-zinc-200/80 dark:border-zinc-800/80 p-6 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#686A6C] dark:text-[#686A6C]">
-                Gérer Forfait : {selectedCompanySub.user.name}
-              </h3>
-              <button
-                onClick={() => setSelectedCompanySub(null)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-200"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Dialog
+          open={Boolean(selectedCompanySub)}
+          onClose={() => setSelectedCompanySub(null)}
+          maxWidth="sm"
+          fullWidth
+          slotProps={{
+            paper: {
+              sx: {
+                borderRadius: 3,
+                p: { xs: 1, sm: 2 }
+              }
+            }
+          }}
+        >
+          <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.main', width: 36, height: 36 }}>
+                <BusinessIcon fontSize="small" />
+              </Avatar>
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                  Gérer l'Abonnement
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  {selectedCompanySub.user.name || selectedCompanySub.user.email}
+                </Typography>
+              </Box>
+            </Box>
+            <IconButton size="small" onClick={() => setSelectedCompanySub(null)}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </DialogTitle>
 
-            <div className="space-y-3 text-xs">
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Forfait attribué :</label>
-                <select
+          <DialogContent dividers sx={{ my: 1 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 1 }}>
+              {/* Plan selection */}
+              <FormControl fullWidth>
+                <InputLabel>Forfait attribué</InputLabel>
+                <Select
                   value={selectedCompanySub.subscription.planId}
+                  label="Forfait attribué"
                   onChange={e => {
                     const selectedP = settings.plans.find(p => p.id === e.target.value);
                     setSelectedCompanySub({
@@ -934,20 +1582,22 @@ export default function SuperAdminSaaS({
                       }
                     });
                   }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
+                  sx={{ borderRadius: 2 }}
                 >
                   {settings.plans.map(p => (
-                    <option key={p.id} value={p.id}>
+                    <MenuItem key={p.id} value={p.id}>
                       {p.name} ({p.priceMonthly} {p.currency}/mois)
-                    </option>
+                    </MenuItem>
                   ))}
-                </select>
-              </div>
+                </Select>
+              </FormControl>
 
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Statut de la souscription :</label>
-                <select
+              {/* Status selection */}
+              <FormControl fullWidth>
+                <InputLabel>Statut de la souscription</InputLabel>
+                <Select
                   value={selectedCompanySub.subscription.status}
+                  label="Statut de la souscription"
                   onChange={e => {
                     setSelectedCompanySub({
                       ...selectedCompanySub,
@@ -957,20 +1607,22 @@ export default function SuperAdminSaaS({
                       }
                     });
                   }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
+                  sx={{ borderRadius: 2 }}
                 >
-                  <option value="ACTIVE">ACTIF (Payé)</option>
-                  <option value="PENDING">EN ATTENTE (Paiement Manuel)</option>
-                  <option value="TRIAL">PÉRIODE D'ESSAI</option>
-                  <option value="EXPIRED">EXPIRÉ (Accès restreint)</option>
-                  <option value="CANCELLED">RÉSILIÉ</option>
-                </select>
-              </div>
+                  <MenuItem value="ACTIVE">ACTIF (Payé)</MenuItem>
+                  <MenuItem value="PENDING">EN ATTENTE (Paiement Manuel)</MenuItem>
+                  <MenuItem value="TRIAL">PÉRIODE D'ESSAI</MenuItem>
+                  <MenuItem value="EXPIRED">EXPIRÉ (Accès restreint)</MenuItem>
+                  <MenuItem value="CANCELLED">RÉSILIÉ</MenuItem>
+                </Select>
+              </FormControl>
 
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Cycle de facturation :</label>
-                <select
+              {/* Billing Cycle */}
+              <FormControl fullWidth>
+                <InputLabel>Cycle de facturation</InputLabel>
+                <Select
                   value={selectedCompanySub.subscription.billingCycle}
+                  label="Cycle de facturation"
                   onChange={e => {
                     setSelectedCompanySub({
                       ...selectedCompanySub,
@@ -980,51 +1632,106 @@ export default function SuperAdminSaaS({
                       }
                     });
                   }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
+                  sx={{ borderRadius: 2 }}
                 >
-                  <option value="MONTHLY">Facturation Mensuelle</option>
-                  <option value="YEARLY">Facturation Annuelle</option>
-                </select>
-              </div>
+                  <MenuItem value="MONTHLY">Facturation Mensuelle</MenuItem>
+                  <MenuItem value="YEARLY">Facturation Annuelle</MenuItem>
+                </Select>
+              </FormControl>
 
-              <div className="space-y-1">
-                <label className="font-bold text-[#686A6C] dark:text-[#686A6C]">Date d'expiration / Renouvellement :</label>
-                <input
-                  type="date"
-                  value={selectedCompanySub.subscription.expiresAt ? selectedCompanySub.subscription.expiresAt.slice(0, 10) : ''}
-                  onChange={e => {
-                    setSelectedCompanySub({
-                      ...selectedCompanySub,
-                      subscription: {
-                        ...selectedCompanySub.subscription,
-                        expiresAt: new Date(e.target.value).toISOString()
-                      }
-                    });
-                  }}
-                  className="w-full p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent text-zinc-900 dark:text-white font-bold"
-                />
-              </div>
-            </div>
+              {/* Expiration date */}
+              <TextField
+                fullWidth
+                type="date"
+                label="Date d'expiration / Renouvellement"
+                slotProps={{
+                  inputLabel: { shrink: true }
+                }}
+                value={
+                  selectedCompanySub.subscription.expiresAt
+                    ? selectedCompanySub.subscription.expiresAt.slice(0, 10)
+                    : ''
+                }
+                onChange={e => {
+                  setSelectedCompanySub({
+                    ...selectedCompanySub,
+                    subscription: {
+                      ...selectedCompanySub.subscription,
+                      expiresAt: new Date(e.target.value).toISOString()
+                    }
+                  });
+                }}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+              />
+            </Box>
+          </DialogContent>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-primary-100 dark:border-primary-800/30">
-              <button
-                type="button"
-                onClick={() => setSelectedCompanySub(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveCompanySubModal}
-                className="px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs transition-all shadow-sm"
-              >
-                Appliquer à cette Société
-              </button>
-            </div>
-          </div>
-        </div>
+          <DialogActions sx={{ px: 3, pb: 2, pt: 1, gap: 1 }}>
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={() => setSelectedCompanySub(null)}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+            >
+              Annuler
+            </Button>
+            <Button
+              variant="contained"
+              color="primary"
+              onClick={handleSaveCompanySubModal}
+              sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 2.5 }}
+            >
+              Appliquer à cette Société
+            </Button>
+          </DialogActions>
+        </Dialog>
       )}
-    </div>
+
+      {/* PLAN DELETE CONFIRMATION DIALOG */}
+      <Dialog
+        open={confirmDeletePlan.isOpen}
+        onClose={() => setConfirmDeletePlan({ isOpen: false, planId: '', planName: '' })}
+        slotProps={{
+          paper: {
+            sx: {
+              borderRadius: 3,
+              p: 1,
+              maxWidth: 440,
+              width: '100%'
+            }
+          }
+        }}
+      >
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pb: 1, fontWeight: 800 }}>
+          <Avatar sx={{ bgcolor: 'error.light', color: 'error.main', width: 36, height: 36 }}>
+            <WarningIcon fontSize="small" />
+          </Avatar>
+          Supprimer le forfait
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
+            Êtes-vous sûr de vouloir supprimer le forfait "{confirmDeletePlan.planName}" ? Cette action est irréversible.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2, pt: 1, gap: 1 }}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            onClick={() => setConfirmDeletePlan({ isOpen: false, planId: '', planName: '' })}
+            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+          >
+            Annuler
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={() => handleDeletePlan(confirmDeletePlan.planId)}
+            sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, px: 2.5 }}
+          >
+            Confirmer la suppression
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   );
 }
