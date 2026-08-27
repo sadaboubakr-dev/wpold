@@ -27,54 +27,6 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection caught:', reason);
 });
 
-// Safe global wrappers for robust handling of rate limit (Rate exceeded) text responses on server-side
-if (typeof global !== 'undefined' && typeof global.fetch === 'function') {
-  const originalFetch = global.fetch;
-  global.fetch = async function (input: any, init?: any) {
-    const response = await originalFetch(input, init);
-    const contentType = response.headers.get('content-type');
-    if (!contentType || !contentType.includes('application/json') || response.status >= 400) {
-      const cloned = response.clone();
-      try {
-        const text = await cloned.text();
-        if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests") || text.includes("rate_limit"))) {
-          const mockBody = JSON.stringify({
-            success: false,
-            error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
-          });
-          return new Response(mockBody, {
-            status: response.status >= 400 ? response.status : 429,
-            statusText: response.statusText || "Too Many Requests",
-            headers: {
-              'Content-Type': 'application/json'
-            }
-          });
-        }
-      } catch (_) {}
-    }
-    return response;
-  };
-}
-
-if (typeof global !== 'undefined' && typeof global.Response !== 'undefined' && typeof global.Response.prototype.json === 'function') {
-  const originalJson = global.Response.prototype.json;
-  global.Response.prototype.json = async function () {
-    const cloned = this.clone();
-    try {
-      return await originalJson.call(this);
-    } catch (err: any) {
-        console.error("DB Error:", err);
-      const text = await cloned.text();
-      if (text && (text.includes("Rate exceeded") || text.includes("exceeded") || text.includes("Limit") || text.includes("Too Many Requests") || text.includes("rate_limit"))) {
-        return {
-          success: false,
-          error: "Limite de requêtes dépassée (Rate exceeded). Veuillez patienter quelques instants."
-        };
-      }
-      throw err;
-    }
-  };
-}
 
 import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS, DEFAULT_SUBSCRIPTION } from './src/defaultData';
 import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './src/types';
