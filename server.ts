@@ -92,6 +92,22 @@ app.use(compression());
 app.use(express.json({ limit: '50mb' }));
 app.use(cookieParser());
 
+let dbInitPromise: Promise<any> | null = null;
+app.use(async (req: any, res: any, next: any) => {
+  // Ensure DB is initialized in serverless environments before serving API requests
+  if (!cachedDb && req.url.startsWith('/api') && !req.url.startsWith('/api/health')) {
+    if (!dbInitPromise) {
+      dbInitPromise = initializeDBFromJson();
+    }
+    try {
+      await dbInitPromise;
+    } catch (e) {
+      console.error('Failed to await db init', e);
+    }
+  }
+  next();
+});
+
 // Vercel serverless path normalizer
 app.use((req: any, res: any, next: any) => {
   if (req.url && !req.url.startsWith('/api') && !req.url.startsWith('/assets') && !req.url.startsWith('/favicon') && !req.url.startsWith('/@')) {

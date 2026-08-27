@@ -1,7 +1,12 @@
-import app from '../server';
+let app: any;
 
-export default function handler(req: any, res: any) {
+export default async function handler(req: any, res: any) {
   try {
+    if (!app) {
+      // Use dynamic import to be fully compatible with ES Modules on Vercel Node 18/20
+      const serverModule = await import('../server.js').catch(() => import('../server'));
+      app = serverModule.default || serverModule;
+    }
     return app(req, res);
   } catch (err: any) {
     console.error('Unhandled Vercel function error:', err);
