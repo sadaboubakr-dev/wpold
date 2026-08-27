@@ -376,11 +376,14 @@ function createDefaultState(): MultiCompanyDB {
 }
 
 // --- POSTGRESQL DIRECT & TRANSACTION POOL ENGINE (PRIMARY) ---
-const PG_CONNECTION_STRING = 
-  process.env.DIRECT_URL || 
-  process.env.DATABASE_URL || 
-  (process.env.SUPABASE_DB_HOST ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou')}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}` : null) || 
-  'postgres://postgres:59430844%40Sadou@db.vtebnrysnzasnsyoynqf.supabase.co:5432/postgres';
+const resolvedUrl = (process.env.DIRECT_URL && !process.env.DIRECT_URL.includes('aws-0-')) 
+  ? process.env.DIRECT_URL 
+  : (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('aws-0-'))
+    ? process.env.DATABASE_URL
+    : (process.env.SUPABASE_DB_HOST ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou')}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '6543'}/${process.env.SUPABASE_DB_NAME || 'postgres'}` : 'postgres://postgres:59430844%40Sadou@db.vtebnrysnzasnsyoynqf.supabase.co:6543/postgres');
+
+// Ensure port is set to 6543 on db host
+const PG_CONNECTION_STRING = resolvedUrl.replace(':5432/', ':6543/');
 
 export const pool = new Pool({
   connectionString: PG_CONNECTION_STRING,
@@ -1607,7 +1610,7 @@ app.get('/api/debug/db-status', async (req: any, res) => {
       connected: false,
       protocol: 'TCP / PostgreSQL Native Wire Protocol',
       ssl: true,
-      connectionTarget: PG_CONNECTION_STRING.split('@')[1] ? PG_CONNECTION_STRING.split('@')[1].split('/')[0] : 'db.vtebnrysnzasnsyoynqf.supabase.co:5432',
+      connectionTarget: PG_CONNECTION_STRING.split('@')[1] ? PG_CONNECTION_STRING.split('@')[1].split('/')[0] : 'db.vtebnrysnzasnsyoynqf.supabase.co:6543',
       poolMax: isServerlessEnv ? 3 : 15,
       pingMs: null,
       error: null,

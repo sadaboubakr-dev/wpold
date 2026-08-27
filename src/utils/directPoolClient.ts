@@ -40,7 +40,7 @@ export class DirectPoolDataClient {
       return {
         connected: data.postgres?.connected || false,
         pingMs: data.postgres?.pingMs || null,
-        connectionTarget: data.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:5432',
+        connectionTarget: data.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:6543',
         protocol: 'TCP / PostgreSQL Native Wire Protocol',
         ssl: true,
         poolMax: data.postgres?.poolMax || 15,
@@ -52,7 +52,7 @@ export class DirectPoolDataClient {
       return {
         connected: false,
         pingMs: null,
-        connectionTarget: 'db.vtebnrysnzasnsyoynqf.supabase.co:5432',
+        connectionTarget: 'db.vtebnrysnzasnsyoynqf.supabase.co:6543',
         protocol: 'TCP / PostgreSQL Native Wire Protocol',
         ssl: true,
         poolMax: 15,

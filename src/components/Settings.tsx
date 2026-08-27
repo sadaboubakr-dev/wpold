@@ -789,7 +789,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  Direct TCP/SSL Connection Pool (PostgreSQL 5432)
+                  Direct TCP/SSL Connection Pool (PostgreSQL 6543)
                 </h4>
                 {dbStatus ? (
                   dbStatus?.postgres?.connected ? (
@@ -822,7 +822,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                     <span className="text-zinc-500 font-medium block text-[10px]">Architecture Frontend & Backend</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      DIRECT_TCP_SSL_POOL (Port 5432)
+                      DIRECT_TCP_SSL_POOL (Port 6543)
                     </span>
                   </div>
                   <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">
@@ -832,7 +832,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
                     <span className="text-zinc-500 font-medium block text-[10px]">Hôte & Protocole</span>
-                    <span className="text-zinc-300 font-bold font-mono text-[11px]">{dbStatus?.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:5432'}</span>
+                    <span className="text-zinc-300 font-bold font-mono text-[11px]">{dbStatus?.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:6543'}</span>
                   </div>
                   <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                     SSL Chiffré / Pool: {dbStatus?.postgres?.poolMax || 15}

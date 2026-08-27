@@ -1,6 +1,30 @@
 {
   "users": [
     {
+      "id": "user_1786989644159",
+      "name": "new",
+      "email": "new@accounting.local",
+      "passwordHash": "$2b$10$SHFqdM2vCblYCYFIOle3teMRs/hbSuXrVSs/J1Ca8X.JAwilgHcIO",
+      "role": "ADMIN",
+      "createdAt": "2026-08-25T22:47:33.746Z"
+    },
+    {
+      "id": "user_1787093879024",
+      "name": "assia",
+      "email": "assia@accounting.local",
+      "passwordHash": "$2b$10$5/S1FmM1TjwzPGDaRowCzenFGBCZ15AdxALMn9jQz313y90wbawKq",
+      "role": "ACCOUNTANT",
+      "createdAt": "2026-08-25T22:47:33.746Z"
+    },
+    {
+      "id": "user-1786981583751",
+      "name": "sadou@gmail.com",
+      "email": "comp@accounting.local",
+      "passwordHash": "$2b$10$UM.TL9Y1LHW3vY8/peCt/Oln01k.cpjRY/sIABkblrjCjdvKhM5hu",
+      "role": "SUPER_ADMIN",
+      "createdAt": "2026-08-25T22:47:33.746Z"
+    },
+    {
       "id": "0a8861c1-34df-460d-ba8c-a43140c349d3",
       "name": "Sadou Aboubakr",
       "email": "sadaboubakr@gmail.com",
@@ -30,30 +54,6 @@
       "email": "sana@accounting.local",
       "passwordHash": "$2b$10$531Fn7SDxDAi.aQ9UgziEetphx9haD3MAoT8tWe6ALyLKr8KSiiUW",
       "role": "ADMIN",
-      "createdAt": "2026-08-25T22:47:33.746Z"
-    },
-    {
-      "id": "user_1786989644159",
-      "name": "new",
-      "email": "new@accounting.local",
-      "passwordHash": "$2b$10$SHFqdM2vCblYCYFIOle3teMRs/hbSuXrVSs/J1Ca8X.JAwilgHcIO",
-      "role": "ADMIN",
-      "createdAt": "2026-08-25T22:47:33.746Z"
-    },
-    {
-      "id": "user_1787093879024",
-      "name": "assia",
-      "email": "assia@accounting.local",
-      "passwordHash": "$2b$10$5/S1FmM1TjwzPGDaRowCzenFGBCZ15AdxALMn9jQz313y90wbawKq",
-      "role": "ACCOUNTANT",
-      "createdAt": "2026-08-25T22:47:33.746Z"
-    },
-    {
-      "id": "user-1786981583751",
-      "name": "sadou@gmail.com",
-      "email": "comp@accounting.local",
-      "passwordHash": "$2b$10$UM.TL9Y1LHW3vY8/peCt/Oln01k.cpjRY/sIABkblrjCjdvKhM5hu",
-      "role": "SUPER_ADMIN",
       "createdAt": "2026-08-25T22:47:33.746Z"
     }
   ],
