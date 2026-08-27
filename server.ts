@@ -18,8 +18,6 @@ import { createServerClient } from '@supabase/ssr';
 import cookieParser from 'cookie-parser';
 import pg from 'pg';
 const { Pool } = pg;
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -401,10 +399,6 @@ export const pool = new Pool({
 pool.on('error', (err) => {
   console.error('Unexpected error on idle PostgreSQL client:', err.message || err);
 });
-
-// --- PRISMA ORM CLIENT (PRIMARY ENGINE) ---
-export const prismaAdapter = new PrismaPg(pool);
-export const prisma = new PrismaClient({ adapter: prismaAdapter });
 
 async function ensurePostgresSchema(client: any) {
   await client.query(`
