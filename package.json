@@ -65,7 +65,8 @@
     "@types/pg": "^8.20.0",
     "@types/react-dom": "^19.2.3",
     "@types/stylis": "^4.2.7",
-    "prisma": "^7.9.1"
+    "prisma": "^7.9.1",
+    "sharp": "^0.35.4"
   },
   "main": "dist/server.cjs",
   "engines": {
