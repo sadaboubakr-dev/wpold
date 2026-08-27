@@ -901,6 +901,74 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
           </div>
         </div>
+
+        {/* Admin REST API Client (Supabase) Card */}
+        <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4 mt-6">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                <CloudLightning className="w-4 h-4 text-emerald-400" />
+                Admin REST API Client (Supabase)
+              </h4>
+              {dbStatus ? (
+                dbStatus?.supabaseApi?.connected ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Connecté ({dbStatus.supabaseApi.pingMs}ms)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-danger/10 text-danger border border-danger/20">
+                    <span className="w-1.5 h-1.5 rounded-full bg-danger" />
+                    Erreur de connexion
+                  </span>
+                )
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-zinc-800 text-zinc-500 border border-zinc-700">
+                  En attente...
+                </span>
+              )}
+            </div>
+
+            {dbStatus?.supabaseApi?.error && (
+              <div className="p-3 bg-danger/5 border border-danger/10 rounded-xl text-[11px] text-danger/90 font-mono leading-relaxed whitespace-pre-wrap break-all">
+                <strong>Erreur API :</strong> {dbStatus.supabaseApi.error}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+              <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
+                <div>
+                  <span className="text-zinc-500 font-medium block text-[10px]">URL API</span>
+                  <span className="text-zinc-300 font-bold font-mono text-[11px] truncate max-w-[200px]">{dbStatus?.supabaseApi?.url || 'N/A'}</span>
+                </div>
+              </div>
+              <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
+                <div>
+                  <span className="text-zinc-500 font-medium block text-[10px]">Mode d'Authentification</span>
+                  <span className="text-emerald-400 font-bold font-mono text-[10px]">{dbStatus?.supabaseApi?.authMode || 'N/A'}</span>
+                </div>
+              </div>
+            </div>
+
+            {dbStatus?.supabaseApi?.connected && (
+              <div className="space-y-2 pt-1">
+                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
+                  Synchronisation REST API Client
+                </span>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px] font-mono">
+                  {Object.entries(dbStatus.supabaseApi?.tableCounts || {}).map(([table, count]: any) => (
+                    <div key={table} className="flex items-center justify-between p-2 bg-zinc-950/30 rounded-lg border border-zinc-900/30">
+                      <span className="text-zinc-500 font-semibold">{table}</span>
+                      <span className={`font-black ${count >= 0 ? 'text-zinc-300' : 'text-danger'}`}>
+                        {count >= 0 ? `${count} lig.` : 'Erreur'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* API Debug Logs & Telemetry Section */}
