@@ -1602,18 +1602,11 @@ app.delete('/api/debug/logs', (req: any, res: any) => {
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
-    primaryEngine: 'PRISMA_ORM_V7',
-    prisma: {
-      connected: false,
-      adapter: '@prisma/adapter-pg',
-      connectionTarget: PG_CONNECTION_STRING.split('@')[1] ? PG_CONNECTION_STRING.split('@')[1].split('/')[0] : 'db.vtebnrysnzasnsyoynqf.supabase.co:5432',
-      poolMax: isServerlessEnv ? 3 : 15,
-      pingMs: null,
-      error: null,
-      tableCounts: {}
-    },
+    primaryEngine: 'POSTGRESQL_DIRECT_TCP_SSL_POOL',
     postgres: {
       connected: false,
+      protocol: 'TCP / PostgreSQL Native Wire Protocol',
+      ssl: true,
       connectionTarget: PG_CONNECTION_STRING.split('@')[1] ? PG_CONNECTION_STRING.split('@')[1].split('/')[0] : 'db.vtebnrysnzasnsyoynqf.supabase.co:5432',
       poolMax: isServerlessEnv ? 3 : 15,
       pingMs: null,
@@ -1643,35 +1636,7 @@ app.get('/api/debug/db-status', async (req: any, res) => {
 
   const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
 
-  // 1. Check Prisma ORM connection & model counts
-  const startPrismaTime = Date.now();
-  try {
-    const [userCount, companyCount, compteCount, factureCount, ecritureCount, auditCount, settingsCount] = await Promise.all([
-      prisma.user.count(),
-      prisma.company.count(),
-      prisma.compte.count(),
-      prisma.facture.count(),
-      prisma.ecriture.count(),
-      prisma.auditLog.count(),
-      prisma.globalSettings.count()
-    ]);
-    status.prisma.tableCounts = {
-      users: userCount,
-      companies: companyCount,
-      comptes: compteCount,
-      factures: factureCount,
-      ecritures: ecritureCount,
-      audit_logs: auditCount,
-      global_settings: settingsCount
-    };
-    status.prisma.connected = true;
-    status.prisma.pingMs = Date.now() - startPrismaTime;
-  } catch (prismaErr: any) {
-    status.prisma.connected = false;
-    status.prisma.error = prismaErr.message || 'Prisma ORM query failed';
-  }
-
-  // 2. Check Postgres direct connection
+  // 1. Check Postgres direct connection
   let client = null;
   const startPgTime = Date.now();
   try {
