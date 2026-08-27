@@ -1644,7 +1644,7 @@ app.delete('/api/admin/sys-records', (req: any, res: any) => {
   res.json({ success: true, message: 'Logs de débogage API réinitialisés.' });
 });
 
-app.get('/api/admin/db-health', async (req: any, res) => {
+const dbHealthHandler = async (req: any, res: any) => {
   const status: any = {
     timestamp: new Date().toISOString(),
     primaryEngine: 'POSTGRESQL_DIRECT_TCP_SSL_POOL',
@@ -1720,7 +1720,7 @@ app.get('/api/admin/db-health', async (req: any, res) => {
         status.supabaseApi.tableCounts[table] = -1;
       }
     }
-    const allFailed = Object.values(status.supabaseApi.tableCounts).every(v => v === -1);
+    const allFailed = Object.values(status.supabaseApi.tableCounts).every((v: any) => v === -1);
     if (allFailed) {
       status.supabaseApi.connected = false;
       status.supabaseApi.error = "Supabase Admin REST API Client error: unable to reach endpoint.";
@@ -1733,7 +1733,15 @@ app.get('/api/admin/db-health', async (req: any, res) => {
   }
 
   res.json(status);
-});
+};
+
+app.get('/api/admin/db-health', dbHealthHandler);
+app.get('/api/debug/db-status', dbHealthHandler);
+app.get('/api/db-status', dbHealthHandler);
+app.get('/api/debug/status', dbHealthHandler);
+app.get('/admin/db-health', dbHealthHandler);
+app.get('/debug/db-status', dbHealthHandler);
+app.get('/db-status', dbHealthHandler);
 
 // Force sync to Supabase via Server-Side Admin REST API Client (Push current state)
 app.post('/api/supabase/sync-push', async (req: any, res: any) => {
@@ -2286,6 +2294,9 @@ app.use('/api', (req: any, res: any, next: any) => {
     req.path === '/download-zip' ||
     req.path === '/health' ||
     req.path === '/debug/db-status' ||
+    req.path === '/debug/status' ||
+    req.path === '/db-status' ||
+    req.path === '/admin/db-health' ||
     req.path === '/cache/clear' ||
     req.path === '/clear-cache' ||
     req.path === '/saas/settings' ||
