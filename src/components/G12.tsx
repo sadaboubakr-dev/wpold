@@ -230,7 +230,7 @@ export default function G12({ factures, enterprise }: G12Props) {
         {/* Parameters card */}
         <div className="lg:col-span-1 space-y-4">
           <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-sm space-y-4">
-            <h3 className="font-black text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-wider">Taux Légaux IFU</h3>
+            <h3 className="font-black text-[#007A3D] dark:text-[#007A3D] text-xs uppercase tracking-wider">Taux Légaux IFU</h3>
             
             <div>
               <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Production & Ventes (%)</label>
@@ -348,7 +348,7 @@ export default function G12({ factures, enterprise }: G12Props) {
           <div className="p-5 border-2 border-dashed border-zinc-700 rounded-2xl bg-zinc-950/40 flex flex-col sm:flex-row justify-between items-center gap-4">
             <div>
               <div className="text-[10px] font-bold text-zinc-500 uppercase">Information dépôt</div>
-              <h3 className="text-sm font-bold text-[#686A6C] dark:text-[#686A6C] mt-0.5">DEPOT DE LA DECLARATION DEFINITIVE G12</h3>
+              <h3 className="text-sm font-bold text-[#007A3D] dark:text-[#007A3D] mt-0.5">DEPOT DE LA DECLARATION DEFINITIVE G12</h3>
               <p className="text-xs text-zinc-400 mt-1">Doit être souscrite au plus tard le 30 juin de chaque exercice.</p>
             </div>
             <button

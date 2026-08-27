@@ -252,7 +252,7 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
             <div className="bg-primary/5 p-5 rounded-2xl border border-primary/20 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-5">
               <div>
                 <span className="text-[10px] uppercase font-black text-primary tracking-wider">Fiche de Compte Actuelle</span>
-                <h3 className="text-lg font-black text-[#686A6C] dark:text-[#686A6C] mt-1.5 flex items-center gap-2">
+                <h3 className="text-lg font-black text-[#007A3D] dark:text-[#007A3D] mt-1.5 flex items-center gap-2">
                   <span className="font-mono bg-primary text-white px-2.5 py-0.5 rounded-lg text-sm font-black tracking-tight">{selectedAccountObj.numero}</span>
                   {selectedAccountObj.libelle}
                 </h3>

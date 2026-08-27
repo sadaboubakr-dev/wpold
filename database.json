@@ -1,6 +1,30 @@
 {
   "users": [
     {
+      "id": "admin",
+      "name": "Admin User",
+      "email": "admin@accounting.local",
+      "passwordHash": "$2b$10$t.37X6NhiWaZCzsuzf7qm.1s2s9k4Vfyg9LWsZs5rCm6jS1ZQ4M1G",
+      "role": "ADMIN",
+      "createdAt": "2026-08-25T22:47:33.746Z"
+    },
+    {
+      "id": "user_1786983760331",
+      "name": "sadou.seddik",
+      "email": "sadou.seddik@gmail.com",
+      "passwordHash": "$2b$10$JGmK2/hD0udG9257VN26n.n3CCeRfIiqC8QTJ8rjE93TlRQtJh7KO",
+      "role": "ACCOUNTANT",
+      "createdAt": "2026-08-25T22:47:33.746Z"
+    },
+    {
+      "id": "user_1787166991204",
+      "name": "sana",
+      "email": "sana@accounting.local",
+      "passwordHash": "$2b$10$531Fn7SDxDAi.aQ9UgziEetphx9haD3MAoT8tWe6ALyLKr8KSiiUW",
+      "role": "ADMIN",
+      "createdAt": "2026-08-25T22:47:33.746Z"
+    },
+    {
       "id": "user_1786989644159",
       "name": "new",
       "email": "new@accounting.local",
@@ -30,30 +54,6 @@
       "email": "sadaboubakr@gmail.com",
       "passwordHash": "$2b$10$Mm/nbXGA9QSe2sjmo.P.Me0owlqgN7FnXBToDGBfh6O9s2zEjACHW",
       "role": "SUPER_ADMIN",
-      "createdAt": "2026-08-25T22:47:33.746Z"
-    },
-    {
-      "id": "admin",
-      "name": "Admin User",
-      "email": "admin@accounting.local",
-      "passwordHash": "$2b$10$t.37X6NhiWaZCzsuzf7qm.1s2s9k4Vfyg9LWsZs5rCm6jS1ZQ4M1G",
-      "role": "ADMIN",
-      "createdAt": "2026-08-25T22:47:33.746Z"
-    },
-    {
-      "id": "user_1786983760331",
-      "name": "sadou.seddik",
-      "email": "sadou.seddik@gmail.com",
-      "passwordHash": "$2b$10$JGmK2/hD0udG9257VN26n.n3CCeRfIiqC8QTJ8rjE93TlRQtJh7KO",
-      "role": "ACCOUNTANT",
-      "createdAt": "2026-08-25T22:47:33.746Z"
-    },
-    {
-      "id": "user_1787166991204",
-      "name": "sana",
-      "email": "sana@accounting.local",
-      "passwordHash": "$2b$10$531Fn7SDxDAi.aQ9UgziEetphx9haD3MAoT8tWe6ALyLKr8KSiiUW",
-      "role": "ADMIN",
       "createdAt": "2026-08-25T22:47:33.746Z"
     }
   ],

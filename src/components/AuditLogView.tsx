@@ -137,7 +137,7 @@ export default function AuditLogView() {
       {confirmDialog.isOpen && (
         <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 max-w-sm w-full shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10">
-            <h3 className="text-lg font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] mb-2">Confirmation</h3>
+            <h3 className="text-lg font-black text-[#007A3D] dark:text-[#007A3D] mb-2">Confirmation</h3>
             <p className="text-zinc-400 text-sm mb-6 leading-relaxed">
               {confirmDialog.message}
             </p>

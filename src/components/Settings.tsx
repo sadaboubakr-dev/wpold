@@ -97,7 +97,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
     
     // 1. Test Server/Postgres connection
     try {
-      const res = await fetch('/api/debug/db-status', {
+      const res = await fetch('/api/admin/db-health', {
         headers: { Accept: 'application/json' }
       });
       const data = await parseJsonSafe<any>(res);
@@ -424,7 +424,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
       <form onSubmit={handleSubmit} className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden">
         <div className="p-6 space-y-6">
-          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] pb-2 border-b border-zinc-800/60">
+          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D] pb-2 border-b border-zinc-800/60">
             Fiche Juridique & Identification Fiscale (Algérie)
           </h3>
 
@@ -569,7 +569,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
           </div>
 
-          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] pt-4 pb-2 border-b border-zinc-800/60">
+          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D] pt-4 pb-2 border-b border-zinc-800/60">
             Régime Fiscal de l'Exercice
           </h3>
 
@@ -616,7 +616,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           <div className="pt-4 border-t border-zinc-800/60 space-y-3">
             <div className="flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-primary" />
-              <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+              <h3 className="text-[10px] font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
                 Gestion des Inscriptions Publiques (Sign-up)
               </h3>
             </div>
@@ -696,7 +696,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         <div className="flex items-center justify-between pb-2 border-b border-zinc-800/60">
           <div className="flex items-center gap-2.5">
             <CloudLightning className="w-5 h-5 text-amber-500 animate-pulse" />
-            <h3 className="text-xs font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+            <h3 className="text-xs font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
               Diagnostics de Connexions des Bases de Données
             </h3>
           </div>
@@ -789,7 +789,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  Direct TCP/SSL Connection Pool (PostgreSQL 6543)
+                  Direct TCP/SSL Connection Pool (PostgreSQL 5432)
                 </h4>
                 {dbStatus ? (
                   dbStatus?.postgres?.connected ? (
@@ -822,7 +822,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                     <span className="text-zinc-500 font-medium block text-[10px]">Architecture Frontend & Backend</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      DIRECT_TCP_SSL_POOL (Port 6543)
+                      DIRECT_TCP_SSL_POOL (Port 5432)
                     </span>
                   </div>
                   <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">
@@ -832,7 +832,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
                     <span className="text-zinc-500 font-medium block text-[10px]">Hôte & Protocole</span>
-                    <span className="text-zinc-300 font-bold font-mono text-[11px]">{dbStatus?.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:6543'}</span>
+                    <span className="text-zinc-300 font-bold font-mono text-[11px]">{dbStatus?.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:5432'}</span>
                   </div>
                   <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                     SSL Chiffré / Pool: {dbStatus?.postgres?.poolMax || 15}
@@ -978,7 +978,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
         <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
           <Database className="w-5 h-5 text-primary" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+          <h3 className="text-xs font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
             Sauvegarde & Restauration de la Base de Données
           </h3>
         </div>
@@ -1047,7 +1047,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
         <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-800/60">
           <CloudLightning className="w-5 h-5 text-primary" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+          <h3 className="text-xs font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
             Migration vers Supabase / PostgreSQL (SCF Algérien)
           </h3>
         </div>
@@ -1153,7 +1153,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

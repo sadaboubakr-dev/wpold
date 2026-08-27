@@ -337,7 +337,7 @@ export default function Tiers({ factures, comptes }: TiersProps) {
                   {selectedTier.nom.charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-[#686A6C] dark:text-[#686A6C]">
+                  <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D]">
                     {selectedTier.nom}
                   </h3>
                   <div className="flex items-center gap-1.5 mt-1">

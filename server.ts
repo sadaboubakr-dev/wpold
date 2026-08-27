@@ -171,7 +171,7 @@ app.use((req: any, res: any, next: any) => {
         const durationMs = Date.now() - startTime;
         const cleanUrl = req.originalUrl || req.url || '';
         // Filter out high-frequency pollers from polluting the log list unless error
-        if (!cleanUrl.includes('/api/debug/logs') && !cleanUrl.includes('/api/health') && !cleanUrl.includes('/health')) {
+        if (!cleanUrl.includes('/api/admin/sys-records') && !cleanUrl.includes('/api/health') && !cleanUrl.includes('/health')) {
           const authHeader = req.headers ? req.headers['authorization'] : undefined;
           const userHint = req.user?.email || req.user?.name || (authHeader ? 'Bearer Token' : 'Public / Anonyme');
           const clientIp = (req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || (req.socket && req.socket.remoteAddress) || '127.0.0.1';
@@ -395,14 +395,41 @@ function createDefaultState(): MultiCompanyDB {
 }
 
 // --- POSTGRESQL DIRECT & TRANSACTION POOL ENGINE (PRIMARY) ---
-const resolvedUrl = (process.env.DIRECT_URL && !process.env.DIRECT_URL.includes('aws-0-')) 
-  ? process.env.DIRECT_URL 
-  : (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('aws-0-'))
-    ? process.env.DATABASE_URL
-    : (process.env.SUPABASE_DB_HOST ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou')}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '6543'}/${process.env.SUPABASE_DB_NAME || 'postgres'}` : 'postgres://postgres:59430844%40Sadou@db.vtebnrysnzasnsyoynqf.supabase.co:6543/postgres');
+const rawResolvedUrl = process.env.DIRECT_URL 
+  || process.env.DATABASE_URL 
+  || process.env.POSTGRES_URL
+  || (process.env.SUPABASE_DB_HOST 
+      ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou')}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}`
+      : 'postgres://postgres:59430844%40Sadou@db.vtebnrysnzasnsyoynqf.supabase.co:5432/postgres');
 
-// Ensure port is set to 6543 on db host
-const PG_CONNECTION_STRING = resolvedUrl.replace(':5432/', ':6543/');
+function sanitizePostgresConnectionString(uri: string): string {
+  try {
+    let clean = uri.trim();
+    // 1. If connecting to direct host db.*.supabase.co, username must be 'postgres' (not 'postgres.<project_ref>')
+    if (clean.includes('db.') && clean.includes('.supabase.co')) {
+      clean = clean.replace(/postgres:\/\/postgres\.[^:@]+:/, 'postgres://postgres:');
+      clean = clean.replace(/postgresql:\/\/postgres\.[^:@]+:/, 'postgresql://postgres:');
+    }
+    // 2. If connecting to pooler host *.pooler.supabase.com, username must have project ref (e.g. postgres.vtebnrysnzasnsyoynqf)
+    if (clean.includes('.pooler.supabase.com')) {
+      const match = clean.match(/postgres:\/\/postgres(:|%40)/) || clean.match(/postgresql:\/\/postgres(:|%40)/);
+      if (match) {
+        clean = clean.replace(/postgres:\/\/postgres:/, 'postgres://postgres.vtebnrysnzasnsyoynqf:');
+        clean = clean.replace(/postgresql:\/\/postgres:/, 'postgresql://postgres.vtebnrysnzasnsyoynqf:');
+      }
+    }
+    // 3. Strip sslmode query parameter so node-postgres pg-connection-string doesn't force strict verify-full mode
+    clean = clean.replace(/[?&]sslmode=[^&]+/g, '');
+    clean = clean.replace(/[?&]uselibpqcompat=[^&]+/g, '');
+    clean = clean.replace(/\?&/, '?').replace(/[?&]$/, '');
+
+    return clean;
+  } catch (_) {
+    return uri;
+  }
+}
+
+const PG_CONNECTION_STRING = sanitizePostgresConnectionString(rawResolvedUrl);
 
 export const pool = new Pool({
   connectionString: PG_CONNECTION_STRING,
@@ -1594,7 +1621,7 @@ app.get('/api/health', (req: any, res) => {
   res.json({ status: 'ok' });
 });
 
-app.get('/api/debug/logs', (req: any, res: any) => {
+app.get('/api/admin/sys-records', (req: any, res: any) => {
   res.json({
     success: true,
     total: apiDebugLogs.length,
@@ -1612,12 +1639,12 @@ app.get('/api/debug/logs', (req: any, res: any) => {
   });
 });
 
-app.delete('/api/debug/logs', (req: any, res: any) => {
+app.delete('/api/admin/sys-records', (req: any, res: any) => {
   apiDebugLogs.length = 0;
   res.json({ success: true, message: 'Logs de débogage API réinitialisés.' });
 });
 
-app.get('/api/debug/db-status', async (req: any, res) => {
+app.get('/api/admin/db-health', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
     primaryEngine: 'POSTGRESQL_DIRECT_TCP_SSL_POOL',
@@ -1625,7 +1652,7 @@ app.get('/api/debug/db-status', async (req: any, res) => {
       connected: false,
       protocol: 'TCP / PostgreSQL Native Wire Protocol',
       ssl: true,
-      connectionTarget: PG_CONNECTION_STRING.split('@')[1] ? PG_CONNECTION_STRING.split('@')[1].split('/')[0] : 'db.vtebnrysnzasnsyoynqf.supabase.co:6543',
+      connectionTarget: PG_CONNECTION_STRING.split('@')[1] ? PG_CONNECTION_STRING.split('@')[1].split('/')[0].split('?')[0] : 'PostgreSQL Database',
       poolMax: isServerlessEnv ? 3 : 15,
       pingMs: null,
       error: null,

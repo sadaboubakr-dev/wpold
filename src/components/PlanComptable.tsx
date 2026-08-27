@@ -218,7 +218,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
       {isFormOpen && (
         <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 p-6 rounded-2xl shadow-xl animate-scale-in">
           <div className="flex justify-between items-center mb-5 pb-3 border-b border-zinc-800/60">
-            <h3 className="font-black text-sm uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+            <h3 className="font-black text-sm uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
               {editingCompte ? `Modifier le Compte: ${editingCompte.numero}` : 'Ajouter un Nouveau Compte SCF'}
             </h3>
             <button
@@ -296,7 +296,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
         {/* Classes quick list */}
         <div className="lg:col-span-1 space-y-2">
           <div className="bg-zinc-900/40 backdrop-blur-md p-4.5 rounded-2xl border border-zinc-800/80 shadow-md">
-            <h3 className="font-black text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-wider mb-3.5">Synthèse par Classe</h3>
+            <h3 className="font-black text-[#007A3D] dark:text-[#007A3D] text-xs uppercase tracking-wider mb-3.5">Synthèse par Classe</h3>
             <div className="space-y-1.5">
               {classes.map((cls) => {
                 const count = comptes.filter(c => c.classe === cls.num).length;
@@ -387,7 +387,7 @@ export default function PlanComptable({ comptes, onAddOrUpdateCompte, onDeleteCo
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

@@ -300,7 +300,7 @@ export default function Companies({
         /* Create Company Form */
         <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden max-w-3xl animate-scale-in">
           <div className="p-6 border-b border-zinc-800/60 bg-zinc-950/20">
-            <h3 className="font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider">Création d'une Nouvelle Structure</h3>
+            <h3 className="font-black text-[#007A3D] dark:text-[#007A3D] text-sm uppercase tracking-wider">Création d'une Nouvelle Structure</h3>
             <p className="text-xs text-zinc-400 mt-1.5 font-medium">Configurez les options juridiques et initialisez les comptes de base.</p>
           </div>
 
@@ -689,7 +689,7 @@ export default function Companies({
                           <Building2 className="w-5 h-5" />
                         </div>
                         <div>
-                          <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm line-clamp-1">{group.nom}</h3>
+                          <h3 className="font-extrabold text-[#007A3D] dark:text-[#007A3D] text-sm line-clamp-1">{group.nom}</h3>
                           <p className="text-[10px] text-zinc-500 font-mono tracking-tight mt-0.5">
                             Régime : {group.regime === 'REEL' ? 'Réel' : 'IFU'}
                             {group.ownerId && (
@@ -832,7 +832,7 @@ export default function Companies({
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>
@@ -872,7 +872,7 @@ export default function Companies({
             >
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-lg font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] flex items-center gap-2 mb-2">
+            <h3 className="text-lg font-black text-[#007A3D] dark:text-[#007A3D] flex items-center gap-2 mb-2">
               <Users className="w-5 h-5 text-primary" /> Attacher des utilisateurs
             </h3>
             <p className="text-xs text-zinc-400 mb-6 font-medium">
@@ -929,7 +929,7 @@ export default function Companies({
         <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
           <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6 border-b border-zinc-800/60 bg-zinc-950/20">
-              <h3 className="text-sm font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-primary" />
                 Nouvel Exercice Comptable
               </h3>

@@ -471,7 +471,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
             {/* ACTIF (Assets) */}
             <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden flex flex-col">
               <div className="bg-primary/15 text-primary border-b border-zinc-800/60 px-6 py-4">
-                <h3 className="font-black text-sm uppercase tracking-wider">BILAN DE L'EXERCICE - ACTIF (Emplois)</h3>
+                <h3 className="font-black text-sm uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">BILAN DE L'EXERCICE - ACTIF (Emplois)</h3>
               </div>
               
               <table className="w-full text-start text-xs text-zinc-350 flex-1">
@@ -534,7 +534,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
             {/* PASSIF (Equity & Liabilities) */}
             <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-md overflow-hidden flex flex-col">
               <div className="bg-primary/15 text-primary border-b border-zinc-800/60 px-6 py-4">
-                <h3 className="font-black text-sm uppercase tracking-wider">BILAN DE L'EXERCICE - PASSIF (Ressources)</h3>
+                <h3 className="font-black text-sm uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">BILAN DE L'EXERCICE - PASSIF (Ressources)</h3>
               </div>
               
               <table className="w-full text-start text-xs text-zinc-350 flex-1">

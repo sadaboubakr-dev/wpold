@@ -494,7 +494,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         <div className="lg:col-span-2 space-y-6">
           <div className="ambient-card rounded-2xl overflow-hidden">
             <div className="px-6 py-4.5 border-b border-zinc-800/80 flex justify-between items-center bg-zinc-900/60 backdrop-blur-md">
-              <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider flex items-center gap-2">
+              <h3 className="font-extrabold text-[#007A3D] dark:text-[#007A3D] text-sm uppercase tracking-wider flex items-center gap-2">
                 <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_color-mix(in srgb, var(--color-primary) 50%, transparent)]" />
                 Factures à comptabiliser ({draftInvoices.length})
               </h3>
@@ -536,7 +536,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
 
           {/* Quick Stats on standard counts */}
           <div className="ambient-card rounded-2xl p-6 space-y-5">
-            <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-sm uppercase tracking-wider flex items-center gap-2">
+            <h3 className="font-extrabold text-[#007A3D] dark:text-[#007A3D] text-sm uppercase tracking-wider flex items-center gap-2">
               <span className="w-1.5 h-3 bg-primary rounded-xs shadow-[0_0_8px_color-mix(in srgb, var(--color-primary) 50%, transparent)]" />
               Répartition des Écritures par Journal
             </h3>
@@ -558,7 +558,7 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
         {/* Right Column - User Guide & Setup checklist */}
         <div className="space-y-6">
           <div className="ambient-card p-6 rounded-2xl space-y-5">
-            <h3 className="font-extrabold text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-widest flex items-center gap-2 pb-1 border-b border-zinc-800/80">
+            <h3 className="font-extrabold text-[#007A3D] dark:text-[#007A3D] text-xs uppercase tracking-widest flex items-center gap-2 pb-1 border-b border-zinc-800/80">
               Guide de Démarrage Rapide
             </h3>
             

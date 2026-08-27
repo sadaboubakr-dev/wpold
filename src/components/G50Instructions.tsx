@@ -329,7 +329,7 @@ export default function G50Instructions() {
           </div>
 
           <div className="space-y-4">
-            <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
+            <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
               Règles de remplissage de la grille TAP
             </h3>
 
@@ -461,7 +461,7 @@ export default function G50Instructions() {
       {activeTab === 'recap' && (
         <div className="space-y-6 print:block">
           <div className="space-y-3">
-            <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
+            <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
               Mappage du Tableau Récapitulatif (Page 9 du Formulaire)
             </h3>
             <p className="text-xs text-zinc-400 leading-relaxed print:text-zinc-850">

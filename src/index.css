@@ -162,8 +162,12 @@
 
 /* Base Headings & Text Color Defaults */
 @layer base {
-  h1, h2, h3, h4, h5, h6 {
+  h1, h2, h4, h5, h6 {
     color: inherit;
+  }
+
+  h3 {
+    color: #007A3D !important;
   }
 
   ::selection {
@@ -664,6 +668,13 @@ body {
 }
 .pdf-export-mode * {
   color: #000000 !important;
+}
+
+/* All H3 titles across the app styled in dark green */
+h3,
+.text-h3,
+[variant="h3"] {
+  color: #007A3D !important;
 }
 
 /* User overrides */

@@ -31,7 +31,7 @@ export class PrismaDataClient {
    */
   public async getStatus(): Promise<PrismaDatabaseStatus> {
     try {
-      const response = await fetch('/api/debug/db-status');
+      const response = await fetch('/api/admin/db-health');
       if (!response.ok) {
         throw new Error(`HTTP error ${response.status}`);
       }

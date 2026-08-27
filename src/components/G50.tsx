@@ -1072,7 +1072,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 2</span>
-              <h3 className="text-xs font-black uppercase text-[#686A6C] dark:text-[#686A6C] tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-zinc-900 print:text-[7.5px]">
                 TRAITEMENTS ET SALAIRES & SOLDE DE LIQUIDATION IRG / PROFESSIONNEL
               </h3>
             </div>
@@ -1159,7 +1159,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 3</span>
-              <h3 className="text-xs font-black uppercase text-[#686A6C] dark:text-[#686A6C] tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-zinc-900 print:text-[7.5px]">
                 IMPOT SUR LES BENEFICES DES SOCIETES (IBS)
               </h3>
             </div>
@@ -1220,7 +1220,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 4</span>
-              <h3 className="text-xs font-black uppercase text-[#686A6C] dark:text-[#686A6C] tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-zinc-900 print:text-[7.5px]">
                 TAXE LOCALE DE SOLIDARITE (TLS)
               </h3>
             </div>
@@ -1255,7 +1255,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 5</span>
-              <h3 className="text-xs font-black uppercase text-[#686A6C] dark:text-[#686A6C] tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-zinc-900 print:text-[7.5px]">
                 DROITS ET TAXES INDIRECTS & DROIT DE TIMBRE
               </h3>
             </div>
@@ -1323,7 +1323,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 6</span>
-              <h3 className="text-xs font-black uppercase text-[#686A6C] dark:text-[#686A6C] tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-zinc-900 print:text-[7.5px]">
                 AUTRES TAXES ET CONTRIBUTIONS (Y COMPRIS TAP ET APPRENTISSAGE)
               </h3>
             </div>
@@ -1365,7 +1365,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 7</span>
-              <h3 className="text-xs font-black uppercase text-[#686A6C] dark:text-[#686A6C] tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-zinc-900 print:text-[7.5px]">
                 TAXE SUR LE CHIFFRE D’AFFAIRES (TVA COLLECTÉE)
               </h3>
             </div>
@@ -1419,7 +1419,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-800 print:border-[#164e8c]">
               <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 8</span>
-              <h3 className="text-xs font-black uppercase text-[#686A6C] dark:text-[#686A6C] tracking-wider print:text-zinc-900 print:text-[7.5px]">
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-zinc-900 print:text-[7.5px]">
                 TAXE SUR LE CHIFFRE D’AFFAIRES (DÉDUCTIONS & SOLDE TVA)
               </h3>
             </div>
@@ -1860,7 +1860,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
               <div className="w-12 h-12 rounded-2xl bg-zinc-800/80 border border-zinc-700 flex items-center justify-center mx-auto text-zinc-500">
                 <FileText className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-bold text-[#686A6C] dark:text-[#686A6C]">Aucune déclaration G50 enregistrée</h3>
+              <h3 className="text-sm font-bold text-[#007A3D] dark:text-[#007A3D]">Aucune déclaration G50 enregistrée</h3>
               <p className="text-xs text-zinc-500 max-w-md mx-auto">
                 Effectuez un calcul dans le formulaire puis cliquez sur "Déclarer G50" pour archiver votre première déclaration.
               </p>
@@ -1991,7 +1991,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
             {/* Parameters */}
             <div className="lg:col-span-1 space-y-4 print:hidden">
               <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-md space-y-4">
-                <h3 className="font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-wider">Ajustements Déclaration</h3>
+                <h3 className="font-black text-[#007A3D] dark:text-[#007A3D] text-xs uppercase tracking-wider">Ajustements Déclaration</h3>
                 
                 <div className="space-y-3.5 pt-2">
                   <div>
@@ -2092,7 +2092,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
               {/* Section 1: TAP */}
               <div className="space-y-2 print:space-y-0">
-                <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
+                <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
                   1. Taxe sur l'Activité Professionnelle (TAP)
                 </h3>
                 <div className="overflow-x-auto border border-zinc-800/80 rounded-2xl print:border-[#164e8c]">
@@ -2119,7 +2119,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
 
               {/* Section 2: TVA */}
               <div className="space-y-2 print:space-y-0">
-                <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
+                <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
                   2. Taxe sur la Valeur Ajoutée (TVA)
                 </h3>
                 <div className="overflow-x-auto border border-zinc-800/80 rounded-2xl print:border-[#164e8c]">
@@ -2200,7 +2200,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
               {/* Section 3: Wages IRG & Summary */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 print:grid-cols-2 print:gap-6">
                 <div className="space-y-2 print:space-y-0">
-                  <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
+                  <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
                     3. Impôts sur les Salaires (IRG)
                   </h3>
                   <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-800/80 flex justify-between items-center text-xs font-mono print:bg-zinc-50 print:border-[#164e8c] print:text-black print:text-[7.5px]">
@@ -2210,7 +2210,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 </div>
 
                 <div className="space-y-2 print:space-y-0">
-                  <h3 className="text-xs font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
+                  <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-[#164e8c]">
                     Récapitulatif des Droits Dus
                   </h3>
                   <div className="p-4 bg-primary/5 rounded-2xl border border-primary/20 space-y-2 text-xs font-mono print:bg-zinc-50 print:border-[#164e8c] print:text-black print:text-[7.5px]">
@@ -2251,7 +2251,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
             <div className="p-6 border-b border-zinc-800/60 bg-zinc-950/20 flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <CheckSquare className="w-5 h-5 text-primary" />
-                <h3 className="text-sm font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">Audit de Conformité Fiscale (Algérie)</h3>
+                <h3 className="text-sm font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">Audit de Conformité Fiscale (Algérie)</h3>
               </div>
               <button
                 onClick={() => setShowComplianceModal(false)}
@@ -2342,7 +2342,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 ) : (
                   <AlertTriangle className="w-5 h-5 text-primary-400 animate-pulse" />
                 )}
-                <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C]">
+                <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D]">
                   {existingDeclarationForSelectedMonth ? 'Mise à jour de Déclaration' : 'Confirmation de Déclaration'}
                 </h3>
               </div>
@@ -2452,7 +2452,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                   <Edit2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C]">Éditer la Déclaration G50</h3>
+                  <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D]">Éditer la Déclaration G50</h3>
                   <p className="text-xs text-zinc-400 font-medium">
                     Période fiscale : <span className="text-amber-400 font-bold font-mono">{editForm.month}</span>
                   </p>
@@ -2658,7 +2658,7 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
                 <Trash2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C]">Supprimer la Déclaration</h3>
+                <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D]">Supprimer la Déclaration</h3>
                 <p className="text-xs text-zinc-400">Cette action est irréversible.</p>
               </div>
             </div>

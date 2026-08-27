@@ -99,7 +99,7 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
       )}
 
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6">
-        <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] pb-2 border-b border-zinc-800/60">
+        <h3 className="text-[10px] font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D] pb-2 border-b border-zinc-800/60">
           Logo de l'application
         </h3>
         
@@ -158,7 +158,7 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
 
       {logo && (
         <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-lg overflow-hidden p-6 space-y-6 animate-fade-in">
-          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] pb-2 border-b border-zinc-800/60 flex items-center gap-2">
+          <h3 className="text-[10px] font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D] pb-2 border-b border-zinc-800/60 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
             Démonstration en direct (Live Preview)
           </h3>
@@ -238,7 +238,7 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
 
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 overflow-hidden mb-6">
         <div className="px-6 py-4 border-b border-zinc-800/60 bg-zinc-950/30">
-          <h3 className="font-bold text-sm text-zinc-100 flex items-center gap-2">
+          <h3 className="font-bold text-sm text-[#007A3D] dark:text-[#007A3D] flex items-center gap-2">
             <Palette className="w-4 h-4 text-primary" />
             Couleur Principale du Thème
           </h3>

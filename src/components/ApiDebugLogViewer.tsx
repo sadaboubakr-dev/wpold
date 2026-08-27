@@ -66,7 +66,7 @@ export default function ApiDebugLogViewer() {
   const fetchDebugLogs = useCallback(async (showLoading = true) => {
     if (showLoading) setIsLoading(true);
     try {
-      const res = await fetch('/api/debug/logs');
+      const res = await fetch('/api/admin/sys-records');
       const data = await parseJsonSafe<ApiDebugData>(res);
       if (res.ok && data) {
         setDebugData(data);
@@ -80,7 +80,7 @@ export default function ApiDebugLogViewer() {
 
   const handleClearLogs = async () => {
     try {
-      const res = await fetch('/api/debug/logs', { method: 'DELETE' });
+      const res = await fetch('/api/admin/sys-records', { method: 'DELETE' });
       if (res.ok) {
         setDebugData(prev => prev ? { ...prev, total: 0, logs: [] } : null);
       }
@@ -207,7 +207,7 @@ export default function ApiDebugLogViewer() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-xs font-black uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
                 Journal & Débogage des Requêtes API (API Debug Log)
               </h3>
               <span className="text-[9px] font-mono bg-primary/10 text-primary px-2 py-0.5 rounded-full border border-primary/20 font-bold">

@@ -489,7 +489,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
       {isFormOpen && (
         <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 overflow-hidden">
           <div className="bg-zinc-950 px-6 py-4.5 flex justify-between items-center text-white border-b border-zinc-800/60">
-            <h3 className="font-black text-sm uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+            <h3 className="font-black text-sm uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
               {selectedFacture ? `Modifier : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'} N° ${selectedFacture.numero}` : `Nouveau Document : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'}`}
             </h3>
             <button onClick={() => { setIsFormOpen(false); setSelectedFacture(null); }} className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-850 transition-colors cursor-pointer">
@@ -1160,7 +1160,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
           <div className="flex flex-col sm:flex-row justify-between border-b border-zinc-800/60 pb-5">
             <div>
               <div className="text-[10px] font-black text-primary uppercase tracking-widest mb-1.5">Facture de {selectedFacture.type === 'VENTE' ? 'Vente' : 'Achat'}</div>
-              <h3 className="text-xl font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] font-mono">{selectedFacture.numero}</h3>
+              <h3 className="text-xl font-black text-[#007A3D] dark:text-[#007A3D] font-mono">{selectedFacture.numero}</h3>
               <p className="text-xs text-zinc-500 font-bold mt-1">Date d'émission : {selectedFacture.date}</p>
             </div>
             <div className="mt-4 sm:mt-0 text-start sm:text-end text-xs space-y-2">
@@ -1328,7 +1328,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
       {/* Invoices List (Mobile Cards & Desktop Table) */}
       <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl overflow-hidden">
         <div className="px-6 py-4.5 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-900/20">
-          <h3 className="font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] text-xs uppercase tracking-widest flex items-center gap-2">
+          <h3 className="font-black text-[#007A3D] dark:text-[#007A3D] text-xs uppercase tracking-widest flex items-center gap-2">
             Registre des Factures de {activeTab === 'VENTE' ? 'Vente' : 'Achat'} ({filteredFactures.length})
           </h3>
         </div>
@@ -1365,7 +1365,13 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                 <div className="flex justify-between items-center bg-zinc-950/60 p-3 rounded-xl border border-zinc-850">
                   <div>
                     <span className="text-zinc-500 text-[10px] uppercase font-bold block">Total TTC</span>
-                    <span className="font-mono font-black text-primary-400 text-sm">{(facture.totalTTC || 0)?.toLocaleString()} DA</span>
+                    <span className={`font-mono font-black text-sm ${
+                      facture.type === 'VENTE' 
+                        ? 'text-emerald-500 dark:text-emerald-400' 
+                        : 'text-orange-500 dark:text-orange-400'
+                    }`}>
+                      {(facture.totalTTC || 0)?.toLocaleString()} DA
+                    </span>
                   </div>
                   <span className="inline-flex items-center rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[10px] font-black text-zinc-300 font-mono uppercase">
                     {facture.paymentMethod}
@@ -1437,7 +1443,13 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                     <td className="px-6 py-4 text-zinc-400 font-medium">{facture.date}</td>
                     <td className="px-6 py-4 font-extrabold text-zinc-200">{facture.tiersNom}</td>
                     <td className="px-6 py-4 text-end font-mono text-zinc-300">{(facture.totalHT || 0)?.toLocaleString()} DA</td>
-                    <td className="px-6 py-4 text-end font-mono font-black text-white">{(facture.totalTTC || 0)?.toLocaleString()} DA</td>
+                    <td className={`px-6 py-4 text-end font-mono font-black ${
+                      facture.type === 'VENTE' 
+                        ? 'text-emerald-500 dark:text-emerald-400' 
+                        : 'text-orange-500 dark:text-orange-400'
+                    }`}>
+                      {(facture.totalTTC || 0)?.toLocaleString()} DA
+                    </td>
                     <td className="px-6 py-4 text-center">
                       <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-850 border border-zinc-800 px-2.5 py-1 text-[10px] font-black text-zinc-300 font-mono uppercase tracking-wide">
                         {facture.paymentMethod}
@@ -1526,7 +1538,7 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
                   <AlertCircle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>

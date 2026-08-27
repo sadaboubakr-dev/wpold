@@ -222,7 +222,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
       {isFormOpen && (
         <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 overflow-hidden animate-scale-in">
           <div className="bg-zinc-950 px-6 py-4.5 flex justify-between items-center text-white border-b border-zinc-800/60">
-            <h3 className="font-black text-sm uppercase tracking-wider text-[#686A6C] dark:text-[#686A6C] flex items-center gap-2">
+            <h3 className="font-black text-sm uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D] flex items-center gap-2">
               <Calculator className="w-5 h-5 text-primary" />
               {editingEcriture ? 'Modification de l\'Écriture Comptable' : 'Saisie d\'une Nouvelle Écriture Comptable'}
             </h3>
@@ -556,7 +556,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
                   <AlertTriangle className="w-6 h-6 animate-pulse" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-black text-zinc-900 dark:text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">{confirmState.title}</h3>
+                  <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">{confirmState.title}</h3>
                   <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
                 </div>
               </div>
