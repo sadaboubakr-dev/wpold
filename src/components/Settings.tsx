@@ -783,19 +783,19 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Supabase Server-Side Admin REST Client Card */}
+          {/* PostgreSQL Direct Pool Card (Primary Default Architecture) */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Database className="w-4 h-4 text-emerald-400" />
-                  Supabase Admin REST API (Serveur)
+                  PostgreSQL Direct Pool (Moteur Principal)
                 </h4>
                 {dbStatus ? (
-                  dbStatus?.supabaseApi?.connected ? (
+                  dbStatus?.postgres?.connected ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      Connecté ({dbStatus.supabaseApi.pingMs}ms)
+                      Connecté ({dbStatus.postgres.pingMs}ms)
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-danger/10 text-danger border border-danger/20">
@@ -810,38 +810,43 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 )}
               </div>
 
-              {dbStatus?.supabaseApi?.error && (
+              {dbStatus?.postgres?.error && (
                 <div className="p-3 bg-danger/5 border border-danger/10 rounded-xl text-[11px] text-danger/90 font-mono leading-relaxed whitespace-pre-wrap break-all">
-                  <strong>Erreur de connexion :</strong> {dbStatus.supabaseApi.error}
+                  <strong>Erreur Postgres :</strong> {dbStatus.postgres.error}
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-2 text-[11px]">
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
                   <div>
-                    <span className="text-zinc-500 font-medium block text-[10px]">Architecture Sélectionnée</span>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Architecture par Défaut</span>
                     <span className="text-emerald-400 font-bold font-mono text-[11px] flex items-center gap-1">
                       <CloudLightning className="w-3 h-3 text-emerald-400" />
-                      SUPABASE_ADMIN_REST_API (HTTPS)
+                      POSTGRESQL_DIRECT_POOL (TCP/SSL)
                     </span>
                   </div>
                   <span className="text-[9px] font-mono bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 border border-emerald-500/20">
-                    Actif
+                    Défaut Actif
                   </span>
                 </div>
-                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
-                  <span className="text-zinc-500 font-medium block">URL du Projet Supabase</span>
-                  <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">{dbStatus?.supabaseApi?.url || 'https://vtebnrysnzasnsyoynqf.supabase.co'}</span>
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
+                  <div>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Hôte de Connexion</span>
+                    <span className="text-zinc-300 font-bold font-mono text-[11px]">{dbStatus?.postgres?.connectionTarget || 'db.vtebnrysnzasnsyoynqf.supabase.co:5432'}</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded border border-zinc-800">
+                    Pool max: {dbStatus?.postgres?.poolMax || 15}
+                  </span>
                 </div>
               </div>
 
-              {dbStatus?.supabaseApi?.connected && (
+              {dbStatus?.postgres?.connected && (
                 <div className="space-y-2 pt-1">
                   <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
-                    Statistiques des tables Supabase
+                    Enregistrements dans PostgreSQL
                   </span>
                   <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                    {Object.entries(dbStatus.supabaseApi?.tableCounts || {}).map(([table, count]: any) => (
+                    {Object.entries(dbStatus.postgres?.tableCounts || {}).map(([table, count]: any) => (
                       <div key={table} className="flex items-center justify-between p-2 bg-zinc-950/30 rounded-lg border border-zinc-900/30">
                         <span className="text-zinc-500 font-semibold">{table}</span>
                         <span className={`font-black ${count >= 0 ? 'text-zinc-300' : 'text-danger'}`}>
@@ -855,24 +860,24 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
             </div>
           </div>
 
-          {/* Supabase Client-Side JS Card */}
+          {/* Supabase Server-Side Admin REST Client Card (Secondary / Sync) */}
           <div className="p-5 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Database className="w-4 h-4 text-blue-500" />
-                  Supabase Client JS (Frontend SDK)
+                  <Database className="w-4 h-4 text-blue-400" />
+                  Supabase REST & Client SDK
                 </h4>
-                {supabaseClientStatus ? (
-                  supabaseClientStatus.connected ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                      Opérationnel ({supabaseClientStatus.pingMs}ms)
+                {dbStatus ? (
+                  dbStatus?.supabaseApi?.connected ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                      Opérationnel ({dbStatus.supabaseApi.pingMs}ms)
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase bg-danger/10 text-danger border border-danger/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-danger" />
-                      Erreur d'accès
+                      Erreur REST
                     </span>
                   )
                 ) : (
@@ -882,29 +887,29 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 )}
               </div>
 
-              {supabaseClientStatus?.error && (
-                <div className="p-3 bg-blue-500/5 border border-blue-500/10 rounded-xl text-[11px] text-blue-300/90 font-mono leading-relaxed whitespace-pre-wrap break-all">
-                  <strong>Message API / Code :</strong> {supabaseClientStatus.error}
-                </div>
-              )}
-
               <div className="grid grid-cols-1 gap-2 text-[11px]">
                 <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60">
-                  <span className="text-zinc-500 font-medium block">URL de l'API REST</span>
-                  <span className="text-zinc-300 font-bold font-mono break-all select-all">{supabaseClientStatus?.url || 'Chargement...'}</span>
+                  <span className="text-zinc-500 font-medium block">URL de l'API REST Supabase</span>
+                  <span className="text-zinc-300 font-bold font-mono break-all text-[10px]">{dbStatus?.supabaseApi?.url || 'https://vtebnrysnzasnsyoynqf.supabase.co'}</span>
+                </div>
+                <div className="bg-zinc-950/60 p-2.5 rounded-xl border border-zinc-900/60 flex items-center justify-between">
+                  <div>
+                    <span className="text-zinc-500 font-medium block text-[10px]">Mode d'authentification</span>
+                    <span className="text-blue-400 font-bold font-mono text-[10px]">{dbStatus?.supabaseApi?.authMode || 'SERVICE_ROLE'}</span>
+                  </div>
+                  <span className="text-[9px] font-mono bg-blue-500/10 px-2 py-0.5 rounded text-blue-400 border border-blue-500/20">
+                    Actif
+                  </span>
                 </div>
               </div>
 
               <div className="p-3.5 bg-zinc-950/30 rounded-xl border border-zinc-900/30 text-[11px] text-zinc-400 font-medium space-y-2">
                 <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider block">
-                  SDK & Intégration
+                  Rôle de l'API Supabase
                 </span>
                 <p className="text-zinc-500 leading-relaxed font-medium">
-                  Le client Supabase communique directement avec la base via le protocole REST PostgREST haute performance.
+                  Utilisée pour la synchronisation multi-région, l'authentification Google OAuth/Supabase Auth, et la gestion du stockage d'objets (logos, pièces jointes).
                 </p>
-                <div className="bg-zinc-950/80 p-2 rounded-lg font-mono text-[10px] text-blue-400 border border-zinc-900 overflow-x-auto whitespace-nowrap">
-                  import &#123; supabase &#125; from '../utils/supabaseClient';
-                </div>
               </div>
             </div>
           </div>

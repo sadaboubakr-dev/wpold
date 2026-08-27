@@ -16,6 +16,8 @@ import multer from 'multer';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import cookieParser from 'cookie-parser';
+import pg from 'pg';
+const { Pool } = pg;
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -371,6 +373,562 @@ function createDefaultState(): MultiCompanyDB {
   };
 }
 
+// --- POSTGRESQL DIRECT & TRANSACTION POOL ENGINE (PRIMARY) ---
+const PG_CONNECTION_STRING = 
+  process.env.DIRECT_URL || 
+  process.env.DATABASE_URL || 
+  (process.env.SUPABASE_DB_HOST ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '59430844@Sadou')}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}` : null) || 
+  'postgres://postgres:59430844%40Sadou@db.vtebnrysnzasnsyoynqf.supabase.co:5432/postgres';
+
+export const pool = new Pool({
+  connectionString: PG_CONNECTION_STRING,
+  ssl: {
+    rejectUnauthorized: false
+  },
+  // Adaptive pool sizing: serverless functions need smaller pools, persistent servers can hold more
+  max: isServerlessEnv ? 3 : 15,
+  min: isServerlessEnv ? 0 : 2,
+  idleTimeoutMillis: isServerlessEnv ? 10000 : 30000,
+  connectionTimeoutMillis: 8000,
+  allowExitOnIdle: isServerlessEnv
+});
+
+pool.on('error', (err) => {
+  console.error('Unexpected error on idle PostgreSQL client:', err.message || err);
+});
+
+async function ensurePostgresSchema(client: any) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS global_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'VIEWER',
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS companies (
+      id TEXT PRIMARY KEY,
+      nom TEXT NOT NULL,
+      adresse TEXT,
+      wilaya TEXT,
+      daira TEXT,
+      commune TEXT,
+      codes_activite TEXT,
+      nif TEXT,
+      nis TEXT,
+      rc TEXT,
+      ai TEXT,
+      exercice TEXT,
+      regime TEXT,
+      ifu_rate NUMERIC,
+      allow_signup BOOLEAN DEFAULT TRUE,
+      google_auth_enabled BOOLEAN DEFAULT FALSE,
+      google_auth_auto_create BOOLEAN DEFAULT FALSE,
+      google_auth_default_role TEXT DEFAULT 'VIEWER',
+      logo TEXT,
+      logo_scale_login NUMERIC DEFAULT 1,
+      logo_scale_sidebar NUMERIC DEFAULT 1,
+      theme_color TEXT DEFAULT 'GREEN',
+      declarations_g50 JSONB DEFAULT '[]'::jsonb,
+      declarations_g12 JSONB DEFAULT '[]'::jsonb
+    );
+
+    CREATE TABLE IF NOT EXISTS comptes (
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      numero TEXT NOT NULL,
+      libelle TEXT NOT NULL,
+      classe INTEGER NOT NULL,
+      PRIMARY KEY (company_id, numero)
+    );
+
+    CREATE TABLE IF NOT EXISTS factures (
+      id TEXT PRIMARY KEY,
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      numero TEXT NOT NULL,
+      type TEXT NOT NULL,
+      date DATE,
+      tiers_nom TEXT,
+      tiers_nif TEXT,
+      tiers_nis TEXT,
+      tiers_rc TEXT,
+      tiers_ai TEXT,
+      payment_method TEXT,
+      timbre NUMERIC DEFAULT 0,
+      total_ht NUMERIC DEFAULT 0,
+      total_tva NUMERIC DEFAULT 0,
+      total_ttc NUMERIC DEFAULT 0,
+      is_accounted BOOLEAN DEFAULT TRUE,
+      journal_entry_id TEXT,
+      payment_journal_entry_id TEXT,
+      items JSONB DEFAULT '[]'::jsonb
+    );
+
+    CREATE TABLE IF NOT EXISTS ecritures (
+      id TEXT PRIMARY KEY,
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      date DATE,
+      piece_ref TEXT,
+      libelle TEXT,
+      journal TEXT,
+      lignes JSONB DEFAULT '[]'::jsonb
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id TEXT PRIMARY KEY,
+      timestamp TIMESTAMPTZ DEFAULT NOW(),
+      user_id TEXT,
+      user_name TEXT,
+      company_id TEXT,
+      action TEXT,
+      entity_type TEXT,
+      entity_id TEXT,
+      details TEXT,
+      previous_state JSONB,
+      new_state JSONB
+    );
+  `);
+}
+
+async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
+  let client: any = null;
+  try {
+    console.log('Attempting to initialize database state via Postgres Pool...');
+    client = await pool.connect();
+
+    const { rows: tableCheck } = await client.query(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_schema = 'public' AND table_name = 'users'
+      );
+    `);
+    
+    if (!tableCheck[0] || !tableCheck[0].exists) {
+      console.log('Postgres public tables missing, creating schema...');
+      await ensurePostgresSchema(client);
+      return null;
+    }
+
+    const { rows: users } = await client.query('SELECT id, name, email, password_hash, role, created_at FROM users');
+    if (users.length === 0) {
+      console.log('No users found in Postgres, skipping init.');
+      return null;
+    }
+
+    const state: MultiCompanyDB = {
+      users: [],
+      roles: [...DEFAULT_ROLES],
+      saasSettings: DEFAULT_SAAS_SETTINGS,
+      subscriptions: {},
+      companies: {},
+      activeCompanyId: 'default',
+      auditLogs: []
+    };
+
+    state.users = users.map((u: any) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      passwordHash: u.password_hash,
+      role: u.role,
+      createdAt: u.created_at ? new Date(u.created_at).toISOString() : new Date().toISOString()
+    }));
+
+    const { rows: settings } = await client.query('SELECT key, value FROM global_settings');
+    for (const row of settings) {
+      if (row.key === 'activeCompanyId' && row.value) {
+        state.activeCompanyId = row.value;
+      } else if (row.key === 'saasSettings' && row.value) {
+        try { state.saasSettings = JSON.parse(row.value); } catch (_) {}
+      } else if (row.key === 'roles' && row.value) {
+        try { state.roles = JSON.parse(row.value); } catch (_) {}
+      } else if (row.key === 'subscriptions' && row.value) {
+        try { state.subscriptions = JSON.parse(row.value); } catch (_) {}
+      }
+    }
+    
+    try {
+      const { rows: auditLogs } = await client.query('SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 100');
+      state.auditLogs = auditLogs.map((a: any) => ({
+        id: a.id,
+        timestamp: a.timestamp ? new Date(a.timestamp).toISOString() : new Date().toISOString(),
+        userId: a.user_id,
+        userName: a.user_name,
+        companyId: a.company_id,
+        action: a.action,
+        entityType: a.entity_type,
+        entityId: a.entity_id,
+        details: a.details,
+        previousState: a.previous_state,
+        newState: a.new_state
+      }));
+    } catch (_) {}
+
+    const { rows: companies } = await client.query('SELECT * FROM companies');
+    for (const c of companies) {
+      state.companies[c.id] = {
+        id: c.id,
+        enterprise: {
+          nom: c.nom || '',
+          adresse: c.adresse || '',
+          wilaya: c.wilaya || '',
+          daira: c.daira || '',
+          commune: c.commune || '',
+          codesActivite: c.codes_activite || '',
+          nif: c.nif || '',
+          nis: c.nis || '',
+          rc: c.rc || '',
+          ai: c.ai || '',
+          exercice: c.exercice || '2026',
+          regime: c.regime || 'reel',
+          ifuRate: Number(c.ifu_rate) || 5,
+          allowSignUp: c.allow_signup ?? true,
+          googleAuthEnabled: c.google_auth_enabled ?? false,
+          googleAuthAutoCreate: c.google_auth_auto_create ?? false,
+          googleAuthDefaultRole: c.google_auth_default_role || 'VIEWER',
+          logo: c.logo || '',
+          logoScaleLogin: Number(c.logo_scale_login) || 1,
+          logoScaleSidebar: Number(c.logo_scale_sidebar) || 1,
+          themeColor: c.theme_color || 'GREEN'
+        },
+        declarationsG50: c.declarations_g50 || [],
+        declarationsG12: c.declarations_g12 || [],
+        comptes: [],
+        ecritures: [],
+        factures: []
+      };
+    }
+
+    const { rows: comptes } = await client.query('SELECT company_id, numero, libelle, classe FROM comptes');
+    for (const c of comptes) {
+      if (state.companies[c.company_id]) {
+        state.companies[c.company_id].comptes.push({
+          numero: c.numero,
+          libelle: c.libelle,
+          classe: Number(c.classe)
+        });
+      }
+    }
+
+    const { rows: factures } = await client.query('SELECT * FROM factures');
+    for (const f of factures) {
+      if (state.companies[f.company_id]) {
+        state.companies[f.company_id].factures.push({
+          id: f.id,
+          numero: f.numero,
+          type: f.type,
+          date: f.date ? new Date(f.date).toISOString().slice(0, 10) : '',
+          tiersNom: f.tiers_nom || '',
+          tiersNIF: f.tiers_nif || '',
+          tiersNIS: f.tiers_nis || '',
+          tiersRC: f.tiers_rc || '',
+          tiersAI: f.tiers_ai || '',
+          paymentMethod: f.payment_method || 'VIREMENT',
+          timbre: Number(f.timbre) || 0,
+          totalHT: Number(f.total_ht) || 0,
+          totalTVA: Number(f.total_tva) || 0,
+          totalTTC: Number(f.total_ttc) || 0,
+          isAccounted: f.is_accounted ?? true,
+          journalEntryId: f.journal_entry_id || null,
+          paymentJournalEntryId: f.payment_journal_entry_id || null,
+          items: f.items || []
+        });
+      }
+    }
+
+    const { rows: ecritures } = await client.query('SELECT * FROM ecritures');
+    for (const e of ecritures) {
+      if (state.companies[e.company_id]) {
+        state.companies[e.company_id].ecritures.push({
+          id: e.id,
+          date: e.date ? new Date(e.date).toISOString().slice(0, 10) : '',
+          pieceRef: e.piece_ref || '',
+          libelle: e.libelle || '',
+          journal: e.journal || 'OD',
+          lignes: e.lignes || []
+        });
+      }
+    }
+
+    console.log(`Successfully initialized database state from PostgreSQL (${state.users.length} users, ${Object.keys(state.companies).length} companies).`);
+    return state;
+  } catch (err: any) {
+    console.error('Failed to initialize from Postgres:', err.message || err);
+    return null;
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
+    }
+  }
+}
+
+async function saveStateToPostgres(state: MultiCompanyDB) {
+  let client: any = null;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+
+    // 1. Upsert global settings
+    await client.query(`
+      INSERT INTO global_settings (key, value) VALUES 
+        ('activeCompanyId', $1),
+        ('saasSettings', $2),
+        ('roles', $3),
+        ('subscriptions', $4)
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+    `, [
+      state.activeCompanyId || 'default',
+      JSON.stringify(state.saasSettings || DEFAULT_SAAS_SETTINGS),
+      JSON.stringify(state.roles || DEFAULT_ROLES),
+      JSON.stringify(state.subscriptions || {})
+    ]);
+
+    // 2. Upsert users
+    if (state.users && state.users.length > 0) {
+      for (const u of state.users) {
+        await client.query(`
+          INSERT INTO users (id, name, email, password_hash, role, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          ON CONFLICT (id) DO UPDATE SET
+            name = EXCLUDED.name,
+            email = EXCLUDED.email,
+            password_hash = EXCLUDED.password_hash,
+            role = EXCLUDED.role;
+        `, [
+          u.id,
+          u.name || '',
+          u.email || '',
+          u.passwordHash || '',
+          u.role || 'VIEWER',
+          u.createdAt ? new Date(u.createdAt) : new Date()
+        ]);
+      }
+    }
+
+    // 3. Upsert companies
+    for (const compId of Object.keys(state.companies || {})) {
+      const c = state.companies[compId];
+      const ent: any = c.enterprise || {};
+      await client.query(`
+        INSERT INTO companies (
+          id, nom, adresse, wilaya, daira, commune, codes_activite,
+          nif, nis, rc, ai, exercice, regime, ifu_rate,
+          allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role,
+          logo, logo_scale_login, logo_scale_sidebar, theme_color,
+          declarations_g50, declarations_g12
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7,
+          $8, $9, $10, $11, $12, $13, $14,
+          $15, $16, $17, $18,
+          $19, $20, $21, $22,
+          $23, $24
+        ) ON CONFLICT (id) DO UPDATE SET
+          nom = EXCLUDED.nom,
+          adresse = EXCLUDED.adresse,
+          wilaya = EXCLUDED.wilaya,
+          daira = EXCLUDED.daira,
+          commune = EXCLUDED.commune,
+          codes_activite = EXCLUDED.codes_activite,
+          nif = EXCLUDED.nif,
+          nis = EXCLUDED.nis,
+          rc = EXCLUDED.rc,
+          ai = EXCLUDED.ai,
+          exercice = EXCLUDED.exercice,
+          regime = EXCLUDED.regime,
+          ifu_rate = EXCLUDED.ifu_rate,
+          allow_signup = EXCLUDED.allow_signup,
+          google_auth_enabled = EXCLUDED.google_auth_enabled,
+          google_auth_auto_create = EXCLUDED.google_auth_auto_create,
+          google_auth_default_role = EXCLUDED.google_auth_default_role,
+          logo = EXCLUDED.logo,
+          logo_scale_login = EXCLUDED.logo_scale_login,
+          logo_scale_sidebar = EXCLUDED.logo_scale_sidebar,
+          theme_color = EXCLUDED.theme_color,
+          declarations_g50 = EXCLUDED.declarations_g50,
+          declarations_g12 = EXCLUDED.declarations_g12;
+      `, [
+        c.id,
+        ent.nom || '',
+        ent.adresse || '',
+        ent.wilaya || '',
+        ent.daira || '',
+        ent.commune || '',
+        ent.codesActivite || '',
+        ent.nif || '',
+        ent.nis || '',
+        ent.rc || '',
+        ent.ai || '',
+        ent.exercice || '2026',
+        ent.regime || 'reel',
+        ent.ifuRate || 5,
+        ent.allowSignUp ?? true,
+        ent.googleAuthEnabled ?? false,
+        ent.googleAuthAutoCreate ?? false,
+        ent.googleAuthDefaultRole || 'VIEWER',
+        ent.logo || '',
+        ent.logoScaleLogin || 1,
+        ent.logoScaleSidebar || 1,
+        ent.themeColor || 'GREEN',
+        JSON.stringify(c.declarationsG50 || []),
+        JSON.stringify(c.declarationsG12 || [])
+      ]);
+
+      // Upsert comptes for this company
+      for (const comp of (c.comptes || [])) {
+        await client.query(`
+          INSERT INTO comptes (company_id, numero, libelle, classe)
+          VALUES ($1, $2, $3, $4)
+          ON CONFLICT (company_id, numero) DO UPDATE SET
+            libelle = EXCLUDED.libelle,
+            classe = EXCLUDED.classe;
+        `, [c.id, comp.numero, comp.libelle, comp.classe]);
+      }
+
+      // Upsert factures for this company
+      for (const f of (c.factures || [])) {
+        await client.query(`
+          INSERT INTO factures (
+            id, company_id, numero, type, date,
+            tiers_nom, tiers_nif, tiers_nis, tiers_rc, tiers_ai,
+            payment_method, timbre, total_ht, total_tva, total_ttc,
+            is_accounted, journal_entry_id, payment_journal_entry_id, items
+          ) VALUES (
+            $1, $2, $3, $4, $5,
+            $6, $7, $8, $9, $10,
+            $11, $12, $13, $14, $15,
+            $16, $17, $18, $19
+          ) ON CONFLICT (id) DO UPDATE SET
+            numero = EXCLUDED.numero,
+            type = EXCLUDED.type,
+            date = EXCLUDED.date,
+            tiers_nom = EXCLUDED.tiers_nom,
+            tiers_nif = EXCLUDED.tiers_nif,
+            tiers_nis = EXCLUDED.tiers_nis,
+            tiers_rc = EXCLUDED.tiers_rc,
+            tiers_ai = EXCLUDED.tiers_ai,
+            payment_method = EXCLUDED.payment_method,
+            timbre = EXCLUDED.timbre,
+            total_ht = EXCLUDED.total_ht,
+            total_tva = EXCLUDED.total_tva,
+            total_ttc = EXCLUDED.total_ttc,
+            is_accounted = EXCLUDED.is_accounted,
+            journal_entry_id = EXCLUDED.journal_entry_id,
+            payment_journal_entry_id = EXCLUDED.payment_journal_entry_id,
+            items = EXCLUDED.items;
+        `, [
+          f.id,
+          c.id,
+          f.numero,
+          f.type,
+          f.date ? new Date(f.date) : new Date(),
+          f.tiersNom || '',
+          f.tiersNIF || '',
+          f.tiersNIS || '',
+          f.tiersRC || '',
+          f.tiersAI || '',
+          f.paymentMethod || 'VIREMENT',
+          f.timbre || 0,
+          f.totalHT || 0,
+          f.totalTVA || 0,
+          f.totalTTC || 0,
+          f.isAccounted ?? true,
+          f.journalEntryId || null,
+          f.paymentJournalEntryId || null,
+          JSON.stringify(f.items || [])
+        ]);
+      }
+
+      // Upsert ecritures for this company
+      for (const e of (c.ecritures || [])) {
+        await client.query(`
+          INSERT INTO ecritures (
+            id, company_id, date, piece_ref, libelle, journal, lignes
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+          ON CONFLICT (id) DO UPDATE SET
+            date = EXCLUDED.date,
+            piece_ref = EXCLUDED.piece_ref,
+            libelle = EXCLUDED.libelle,
+            journal = EXCLUDED.journal,
+            lignes = EXCLUDED.lignes;
+        `, [
+          e.id,
+          c.id,
+          e.date ? new Date(e.date) : new Date(),
+          e.pieceRef || '',
+          e.libelle || '',
+          e.journal || 'OD',
+          JSON.stringify(e.lignes || [])
+        ]);
+      }
+    }
+
+    // 4. Audit logs
+    if (state.auditLogs && state.auditLogs.length > 0) {
+      for (const a of state.auditLogs.slice(0, 100)) {
+        await client.query(`
+          INSERT INTO audit_logs (
+            id, timestamp, user_id, user_name, company_id,
+            action, entity_type, entity_id, details, previous_state, new_state
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          ON CONFLICT (id) DO NOTHING;
+        `, [
+          a.id,
+          a.timestamp ? new Date(a.timestamp) : new Date(),
+          a.userId || 'system',
+          a.userName || 'Système',
+          a.companyId || 'default',
+          a.action,
+          a.entityType,
+          a.entityId,
+          a.details || '',
+          a.previousState ? JSON.stringify(a.previousState) : null,
+          a.newState ? JSON.stringify(a.newState) : null
+        ]);
+      }
+    }
+
+    await client.query('COMMIT');
+    console.log('Successfully saved state directly to PostgreSQL.');
+  } catch (err: any) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    console.error('Failed to sync state to PostgreSQL:', err.message || err);
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
+    }
+    try {
+      fs.writeFileSync(DB_FILE_PATH, JSON.stringify(state, null, 2), 'utf-8');
+    } catch (_) {}
+  }
+}
+
+async function initializeDBFromPostgresWithTimeout(timeoutMs = 6000): Promise<MultiCompanyDB | null> {
+  let timer: any;
+  const timeoutPromise = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`Postgres initialization timed out after ${timeoutMs}ms.`);
+      resolve(null);
+    }, timeoutMs);
+  });
+
+  try {
+    const res = await Promise.race([initializeDBFromPostgres(), timeoutPromise]);
+    clearTimeout(timer);
+    return res;
+  } catch (err: any) {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
 // --- SUPABASE CLIENT JS (ADMIN REST / POSTGREST API) ENGINE ---
 const DEFAULT_PROJECT_REF = 'vtebnrysnzasnsyoynqf';
 const rawProjectRef = 
@@ -397,8 +955,6 @@ export const supabaseServer = createClient(supabaseServerUrl, supabaseServerKey,
     autoRefreshToken: false
   }
 });
-
-// --- SUPABASE ADMIN REST API CLIENT DATABASE ENGINE (DEFAULT) ---
 
 async function fetchAllComptesFromSupabase() {
   let allComptes: any[] = [];
@@ -692,7 +1248,17 @@ async function saveStateToSupabaseClient(state: MultiCompanyDB) {
 }
 
 async function saveStateToJson(state: MultiCompanyDB) {
-  await saveStateToSupabaseClient(state);
+  // 1. Direct PostgreSQL (Primary Engine)
+  try {
+    await saveStateToPostgres(state);
+  } catch (err: any) {
+    console.error('saveStateToPostgres failed:', err.message || err);
+  }
+
+  // 2. Secondary Sync to Supabase REST
+  try {
+    await saveStateToSupabaseClient(state);
+  } catch (_) {}
 }
 
 async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 6000): Promise<MultiCompanyDB | null> {
@@ -715,14 +1281,32 @@ async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 6000): Prom
 }
 
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
-  // 1. Primary Engine: Supabase Admin REST API Client
-  const dbFromSupabase = await initializeDBFromSupabaseClientWithTimeout(6000);
-  if (dbFromSupabase) {
-    cachedDb = dbFromSupabase;
-    return dbFromSupabase;
+  // 1. Primary Engine: Direct PostgreSQL Connection Pool
+  try {
+    const dbFromPostgres = await initializeDBFromPostgresWithTimeout(6000);
+    if (dbFromPostgres && (dbFromPostgres.users?.length > 0 || Object.keys(dbFromPostgres.companies || {}).length > 0)) {
+      cachedDb = dbFromPostgres;
+      try {
+        fs.writeFileSync(DB_FILE_PATH, JSON.stringify(dbFromPostgres, null, 2), 'utf-8');
+      } catch (_) {}
+      return dbFromPostgres;
+    }
+  } catch (err: any) {
+    console.warn('PostgreSQL initialization skipped/failed:', err.message || err);
   }
 
-  // 2. Offline / Local Backup Engine
+  // 2. Secondary Engine: Supabase Admin REST API Client
+  try {
+    const dbFromSupabase = await initializeDBFromSupabaseClientWithTimeout(5000);
+    if (dbFromSupabase && (dbFromSupabase.users?.length > 0 || Object.keys(dbFromSupabase.companies || {}).length > 0)) {
+      cachedDb = dbFromSupabase;
+      return dbFromSupabase;
+    }
+  } catch (err: any) {
+    console.warn('Supabase REST initialization skipped/failed:', err.message || err);
+  }
+
+  // 3. Offline / Local Backup Engine
   console.log('Falling back to local disk backup cache...');
   if (fs.existsSync(DB_FILE_PATH)) {
     try {
@@ -736,7 +1320,7 @@ async function initializeDBFromJson(): Promise<MultiCompanyDB> {
     } catch (_) {}
   }
 
-  console.warn("Supabase API unavailable, initializing default state.");
+  console.warn("Database servers unavailable, initializing default state.");
   const defState = createDefaultState();
   cachedDb = defState;
   return defState;
@@ -1012,32 +1596,65 @@ app.delete('/api/debug/logs', (req: any, res: any) => {
 app.get('/api/debug/db-status', async (req: any, res) => {
   const status: any = {
     timestamp: new Date().toISOString(),
-    defaultEngine: 'SUPABASE_ADMIN_REST_API',
+    primaryEngine: 'POSTGRESQL_DIRECT_POOL',
+    postgres: {
+      connected: false,
+      connectionTarget: PG_CONNECTION_STRING.split('@')[1] ? PG_CONNECTION_STRING.split('@')[1].split('/')[0] : 'db.vtebnrysnzasnsyoynqf.supabase.co:5432',
+      poolMax: isServerlessEnv ? 3 : 15,
+      pingMs: null,
+      error: null,
+      tableCounts: {}
+    },
     supabaseApi: {
       connected: false,
       url: supabaseServerUrl,
       error: null,
       pingMs: null,
       authMode: (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY) ? 'SERVICE_ROLE (Admin Full Bypass)' : (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY ? 'ANON_KEY (Public/Client Key)' : 'HARDCODED_DEFAULT_KEY'),
-      environment: {
-        isServerless: !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME),
-        platform: process.env.VERCEL ? 'Vercel Serverless' : (process.env.NETLIFY ? 'Netlify Functions' : (process.env.K_SERVICE ? 'Google Cloud Run' : 'Node.js Container / Localhost')),
-        hasSupabaseUrl: !!(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL),
-        hasServiceRoleKey: !!(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY),
-        hasAnonKey: !!(process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY),
-        hasJwtSecret: !!process.env.JWT_SECRET,
-        nodeVersion: process.version,
-        dbFilePath: DB_FILE_PATH
-      },
       tableCounts: {}
+    },
+    environment: {
+      isServerless: !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME),
+      platform: process.env.VERCEL ? 'Vercel Serverless' : (process.env.NETLIFY ? 'Netlify Functions' : (process.env.K_SERVICE ? 'Google Cloud Run' : 'Node.js Container / Localhost')),
+      hasDatabaseUrl: !!(process.env.DATABASE_URL || process.env.DIRECT_URL),
+      hasSupabaseUrl: !!(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL),
+      hasServiceRoleKey: !!(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY),
+      hasAnonKey: !!(process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY),
+      hasJwtSecret: !!process.env.JWT_SECRET,
+      nodeVersion: process.version,
+      dbFilePath: DB_FILE_PATH
     }
   };
 
+  const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
+
+  // 1. Check Postgres direct connection
+  let client = null;
+  const startPgTime = Date.now();
+  try {
+    client = await pool.connect();
+    for (const table of tables) {
+      try {
+        const { rows } = await client.query(`SELECT count(*)::int as count FROM ${table}`);
+        status.postgres.tableCounts[table] = rows[0]?.count ?? 0;
+      } catch (err: any) {
+        status.postgres.tableCounts[table] = -1;
+      }
+    }
+    status.postgres.connected = true;
+    status.postgres.pingMs = Date.now() - startPgTime;
+  } catch (pgErr: any) {
+    status.postgres.connected = false;
+    status.postgres.error = pgErr.message || 'Postgres connection failed';
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
+    }
+  }
+
+  // 2. Check Supabase REST API
   try {
     const startApiTime = Date.now();
-    const tables = ['users', 'companies', 'comptes', 'factures', 'ecritures', 'audit_logs', 'global_settings'];
-    
-    // Check tables via Supabase Admin REST API Client (Default)
     for (const table of tables) {
       try {
         const { count, error } = await supabaseServer.from(table).select('*', { count: 'exact', head: true });
@@ -1047,11 +1664,9 @@ app.get('/api/debug/db-status', async (req: any, res) => {
           status.supabaseApi.tableCounts[table] = count ?? 0;
         }
       } catch (err: any) {
-        console.error("DB Status check error:", err);
         status.supabaseApi.tableCounts[table] = -1;
       }
     }
-    
     const allFailed = Object.values(status.supabaseApi.tableCounts).every(v => v === -1);
     if (allFailed) {
       status.supabaseApi.connected = false;
