@@ -30,8 +30,8 @@ process.on('unhandledRejection', (reason) => {
 });
 
 
-import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS, DEFAULT_SUBSCRIPTION } from './src/defaultData';
-import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './src/types';
+import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS, DEFAULT_SUBSCRIPTION } from './src/defaultData.js';
+import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './src/types.js';
 
 const isRunningFromDist = (typeof __filename !== 'undefined' && (__filename.endsWith('server.cjs') || __filename.endsWith('server.js'))) || (typeof __dirname !== 'undefined' && path.basename(__dirname) === 'dist');
 const isServerlessEnv = !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);

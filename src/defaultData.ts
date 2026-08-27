@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Compte, EnterpriseInfo, Facture, Ecriture, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './types';
+import { Compte, EnterpriseInfo, Facture, Ecriture, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './types.js';
 
 export const DEFAULT_COMPTES: Compte[] = [
   // Classe 1: Capitaux (Comptes de capitaux)
