@@ -151,23 +151,28 @@ app.use((req: any, res: any, next: any) => {
     const originalEnd = res.end;
 
     res.end = function (...args: any[]) {
-      const durationMs = Date.now() - startTime;
-      const cleanUrl = req.originalUrl || req.url;
-      // Filter out high-frequency pollers from polluting the log list unless error
-      if (!cleanUrl.includes('/api/debug/logs') && !cleanUrl.includes('/api/health') && !cleanUrl.includes('/health')) {
-        const authHeader = req.headers['authorization'];
-        const userHint = req.user?.email || req.user?.name || (authHeader ? 'Bearer Token' : 'Public / Anonyme');
-        addApiDebugLog({
-          id: 'log-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
-          timestamp: new Date().toISOString(),
-          method: req.method,
-          url: cleanUrl,
-          statusCode: res.statusCode,
-          durationMs,
-          ip: req.ip || req.headers['x-forwarded-for'] || '127.0.0.1',
-          user: userHint,
-          error: res.statusCode >= 400 ? (res.statusMessage || `HTTP ${res.statusCode}`) : undefined
-        });
+      try {
+        const durationMs = Date.now() - startTime;
+        const cleanUrl = req.originalUrl || req.url || '';
+        // Filter out high-frequency pollers from polluting the log list unless error
+        if (!cleanUrl.includes('/api/debug/logs') && !cleanUrl.includes('/api/health') && !cleanUrl.includes('/health')) {
+          const authHeader = req.headers ? req.headers['authorization'] : undefined;
+          const userHint = req.user?.email || req.user?.name || (authHeader ? 'Bearer Token' : 'Public / Anonyme');
+          const clientIp = (req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || (req.socket && req.socket.remoteAddress) || '127.0.0.1';
+          addApiDebugLog({
+            id: 'log-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
+            timestamp: new Date().toISOString(),
+            method: req.method || 'GET',
+            url: cleanUrl,
+            statusCode: res.statusCode || 200,
+            durationMs,
+            ip: Array.isArray(clientIp) ? clientIp[0] : String(clientIp),
+            user: userHint,
+            error: res.statusCode >= 400 ? (res.statusMessage || `HTTP ${res.statusCode}`) : undefined
+          });
+        }
+      } catch (logErr) {
+        // Never let logging break the HTTP response
       }
       return originalEnd.apply(res, args);
     };
@@ -3800,7 +3805,8 @@ app.get('/__cookie_check.html', (req, res) => {
 // Serve frontend assets
 async function startServer() {
   if (!isProduction) {
-    const { createServer: createViteServer } = await import('vite');
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = await import(vitePkg);
     const vite = await createViteServer({
       server: { 
         middlewareMode: true,
