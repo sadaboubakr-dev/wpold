@@ -1,9 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig, PluginOption } from 'vite';
+import { defineConfig, PluginOption, UserConfig } from 'vite';
 
-export default defineConfig(async ({ command }) => {
+export default defineConfig(async ({ command }): Promise<UserConfig> => {
   const virtualPwaPlugin: PluginOption = {
     name: 'virtual-pwa-register-fallback',
     resolveId(id) {
@@ -175,6 +175,9 @@ export default defineConfig(async ({ command }) => {
               if (id.includes('lucide-react')) {
                 return 'vendor-icons';
               }
+              if (id.includes('framer-motion')) {
+                return 'vendor-motion';
+              }
               if (id.includes('react') || id.includes('react-dom') || id.includes('@mui') || id.includes('@emotion')) {
                 return 'vendor-react-ui';
               }
@@ -182,6 +185,9 @@ export default defineConfig(async ({ command }) => {
           }
         }
       }
+    },
+    esbuild: {
+      drop: command === 'build' ? ['console', 'debugger'] : [],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

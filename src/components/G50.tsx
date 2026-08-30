@@ -22,7 +22,7 @@ export interface ComplianceCheckResult {
   suggestion?: string;
 }
 
-export default function G50({ factures, ecritures, enterprise }: G50Props) {
+export default React.memo(function G50({ factures, ecritures, enterprise }: G50Props) {
   const { token } = useAuth();
   const [subTab, setSubTab] = useState<'form' | 'guide' | 'history'>('form');
   const [selectedMonth, setSelectedMonth] = useState<string>('2026-06'); // June 2026 as default corresponding to default data
@@ -2702,4 +2702,4 @@ export default function G50({ factures, ecritures, enterprise }: G50Props) {
       )}
     </div>
   );
-}
+});

@@ -55,6 +55,14 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
       const success = await onUpdateEnterprise(updatedInfo);
       
       if (success) {
+        try {
+          if (logo) {
+            localStorage.setItem('app_logo', logo);
+          } else {
+            localStorage.removeItem('app_logo');
+          }
+          localStorage.setItem('app_logo_scale_login', String(logoScaleLogin));
+        } catch (_) {}
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
       } else {

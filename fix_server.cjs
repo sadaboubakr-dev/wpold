@@ -1,23 +1,17 @@
 const fs = require('fs');
+let code = fs.readFileSync('server.ts', 'utf8');
 
-let serverStr = fs.readFileSync('server.ts', 'utf8');
+// Fix Chargily endpoint back
+code = code.replace(
+  'const { planId, billingCycle, isPaymentConfirmed } = req.body;\n    const fullDb = readFullDB();\n    const userId = req.user?.id || \'system\';\n    const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;\n    \n    if (!settings.chargilyApiKey) {',
+  'const { planId, billingCycle } = req.body;\n    const fullDb = readFullDB();\n    const userId = req.user?.id || \'system\';\n    const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;\n    \n    if (!settings.chargilyApiKey) {'
+);
 
-const targetStr = `  const { id } = req.params;
-  const { role } = req.body;
-  if (!role) return res.status(400).json({ error: 'Nouveau rôle manquant.' });
+// Fix subscribe endpoint
+code = code.replace(
+  'const { planId, billingCycle } = req.body;\n    const fullDb = readFullDB();\n    const userId = req.user?.id || \'system\';\n    const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;\n    const targetPlan = settings.plans.find(p => p.id === planId) || settings.plans[0];',
+  'const { planId, billingCycle, isPaymentConfirmed } = req.body;\n    const fullDb = readFullDB();\n    const userId = req.user?.id || \'system\';\n    const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;\n    const targetPlan = settings.plans.find(p => p.id === planId) || settings.plans[0];'
+);
 
-  const fullDb = readFullDB();`;
-
-const replaceStr = `  const { id } = req.params;
-  const { role } = req.body;
-  if (!role) return res.status(400).json({ error: 'Nouveau rôle manquant.' });
-
-  const fullDb = readFullDB();
-  
-  if (role === 'SUPER_ADMIN' && !isSuperAdminUser(req.user)) {
-    return res.status(403).json({ error: 'Seul un Super Administrateur peut assigner le rôle SUPER_ADMIN.' });
-  }`;
-
-serverStr = serverStr.replace(targetStr, replaceStr);
-fs.writeFileSync('server.ts', serverStr);
-console.log('Fixed server.ts');
+fs.writeFileSync('server.ts', code);
+console.log('Fixed server.ts successfully');

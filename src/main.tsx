@@ -22,7 +22,8 @@ registerSW({ immediate: true });
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Login } from './pages/auth/Login';
 import { LoadingScreen } from './components/LoadingScreen';
-
+import { MarketingLanding } from './components/MarketingLanding';
+import { useState } from 'react';
 
 const App = lazy(() => import('./App.tsx'));
 
@@ -80,7 +81,34 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 }
 
 function RootComponent() {
-  const { user, isLoading } = useAuth();
+  const { user, login, isLoading } = useAuth();
+  const [authView, setAuthView] = useState<'LANDING' | 'LOGIN' | 'SIGNUP'>(() => {
+    // Check if path or query specifically asks for login
+    if (typeof window !== 'undefined') {
+      const search = window.location.search;
+      const hash = window.location.hash;
+      const path = window.location.pathname;
+      if (search.includes('view=login') || hash === '#login' || path === '/login') {
+        return 'LOGIN';
+      }
+      if (search.includes('view=signup') || hash === '#signup' || path === '/signup') {
+        return 'SIGNUP';
+      }
+    }
+    return 'LANDING';
+  });
+  const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
+
+  const handleStartDemo = () => {
+    login('demo-token-12345', {
+      id: 'demo-admin',
+      name: 'Utilisateur Démo',
+      email: 'demo@accounting.local',
+      passwordHash: '',
+      role: 'ADMIN',
+      createdAt: new Date().toISOString()
+    });
+  };
   
   if (isLoading) {
     return (
@@ -89,7 +117,37 @@ function RootComponent() {
   }
   
   if (!user) {
-    return <Login />;
+    if (authView === 'LOGIN') {
+      return (
+        <Login
+          initialIsSignUp={false}
+          onBackToLanding={() => setAuthView('LANDING')}
+          onStartDemo={handleStartDemo}
+        />
+      );
+    }
+
+    if (authView === 'SIGNUP') {
+      return (
+        <Login
+          initialIsSignUp={true}
+          initialPlan={selectedPlanId}
+          onBackToLanding={() => setAuthView('LANDING')}
+          onStartDemo={handleStartDemo}
+        />
+      );
+    }
+
+    return (
+      <MarketingLanding
+        onGoToLogin={() => setAuthView('LOGIN')}
+        onGoToSignup={(planId?: string) => {
+          setSelectedPlanId(planId);
+          setAuthView('SIGNUP');
+        }}
+        onStartDemo={handleStartDemo}
+      />
+    );
   }
   
   return (

@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { DatabaseState, Compte, Facture, Ecriture, EnterpriseInfo } from './types';
-import Dashboard from './components/Dashboard';
+const Dashboard = lazy(() => import('./components/Dashboard'));
 
 // Code-split heavy tabs to drastically speed up mobile rendering & reduce RAM usage
 const PlanComptable = lazy(() => import('./components/PlanComptable'));
@@ -24,6 +24,8 @@ const Tiers = lazy(() => import('./components/Tiers'));
 const SaaSPlans = lazy(() => import('./components/SaaSPlans'));
 const SuperAdminSaaS = lazy(() => import('./components/SuperAdminSaaS'));
 const InstallPWA = lazy(() => import('./components/InstallPWA'));
+const SupportTicketsDialog = lazy(() => import('./components/SupportTicketsDialog'));
+const MarketingLanding = lazy(() => import('./components/MarketingLanding').then(module => ({ default: module.MarketingLanding })));
 import { Building2 } from 'lucide-react';
 import { useI18n } from './i18n';
 import { useAuth } from './contexts/AuthContext';
@@ -86,6 +88,7 @@ import {
   Settings as SettingsIcon,
   Group as GroupIcon,
   Menu as MenuIcon,
+  HelpOutlined as HelpIcon,
   Close as CloseIcon,
   LightMode as SunIcon,
   DarkMode as MoonIcon,
@@ -101,7 +104,10 @@ import {
   AdminPanelSettings as SuperAdminIcon,
   ExpandLess,
   ExpandMore,
-  Palette as PaletteIcon
+  Palette as PaletteIcon,
+  Language as LanguageIcon,
+  Home as HomeIcon,
+  CheckCircle as CheckCircleIcon
 } from '@mui/icons-material';
 
 const drawerWidth = 280;
@@ -639,6 +645,7 @@ export default function App() {
   const isMobile = useMediaQuery('(max-width: 899px)');
   const [activeTab, setActiveTab] = useState<string>('DASHBOARD');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [db, setDb] = useState<DatabaseState | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -667,9 +674,53 @@ export default function App() {
     setExerciceMenuAnchor(null);
   };
 
+  const [languageMenuAnchor, setLanguageMenuAnchor] = useState<null | HTMLElement>(null);
+  const isLanguageMenuOpen = Boolean(languageMenuAnchor);
+  const handleOpenLanguageMenu = (event: React.MouseEvent<HTMLElement>) => {
+    setLanguageMenuAnchor(event.currentTarget);
+  };
+  const handleCloseLanguageMenu = () => {
+    setLanguageMenuAnchor(null);
+  };
+  const handleSelectLanguage = (selectedLang: 'fr' | 'ar') => {
+    setLang(selectedLang);
+    handleCloseLanguageMenu();
+  };
+
   
   // High-performance cache for the stringified DB representation to skip redundant JSON serialization
   const dbStringCache = React.useRef<string>('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const payment = params.get('payment');
+      if (payment === 'success') {
+        const planId = params.get('planId');
+        const billingCycle = params.get('billingCycle');
+        
+        if (planId && token) {
+          // Confirm the payment
+          fetch('/api/saas/subscribe', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify({ planId, billingCycle, isPaymentConfirmed: true })
+          }).then(res => res.json()).then(data => {
+             console.log("Paiement confirmé, abonnement activé.", data);
+             // Remove query params
+             window.history.replaceState({}, document.title, window.location.pathname);
+          }).catch(console.error);
+        }
+      } else if (payment === 'failure') {
+        setError("Le paiement Chargily a échoué ou a été annulé.");
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  }, [token]);
+
 
   useEffect(() => {
     const root = document.documentElement;
@@ -692,6 +743,9 @@ export default function App() {
 
   const [syncStatus, setSyncStatus] = useState<'synced' | 'syncing' | 'error'>('synced');
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+
+  const handleGoToDashboard = React.useCallback(() => setActiveTab('DASHBOARD'), []);
+  const handleGoToSubscription = React.useCallback(() => setActiveTab('SUBSCRIPTION'), []);
 
   // Background/silent DB synchronization function with optimized O(1) string comparison cache
   const syncDB = async (silent = true) => {
@@ -1093,50 +1147,6 @@ export default function App() {
 
   const direction = lang === 'ar' ? 'rtl' : 'ltr';
 
-  if (error && !db) {
-    return (
-      <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
-        <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
-          <CssBaseline />
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: '#ffffff', p: 3 }}>
-            <Paper sx={{ p: 4, maxWidth: 400, width: '100%', textAlign: 'center', border: 1, borderColor: 'divider' }}>
-              <Box sx={{ mx: 'auto', mb: 2, width: 48, height: 48, bgcolor: 'rgba(239, 68, 68, 0.1)', color: 'error.main', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <CloseIcon />
-              </Box>
-              <Typography variant="h6" sx={{ mb: 1, fontWeight: 800 }}>
-                {t('app.error')}
-              </Typography>
-              <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
-                {error}
-              </Typography>
-              <MuiButton variant="contained" color="primary" fullWidth onClick={() => fetchDB()}>
-                {t('app.retry')}
-              </MuiButton>
-            </Paper>
-          </Box>
-        </ThemeProvider>
-      </CacheProvider>
-    );
-  }
-
-  if (isLoading || !db) {
-    return (
-      <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
-        <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
-          <CssBaseline />
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
-            <Box className="animate-pulse" sx={{ mb: 4, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <img src="/logo.svg" alt="Logo" style={{ width: '80px', height: '80px', objectFit: 'contain' }} />
-            </Box>
-            <Box sx={{ width: '200px' }}>
-              <LinearProgress sx={{ borderRadius: 2, height: 6, bgcolor: 'divider', '& .MuiLinearProgress-bar': { borderRadius: 2 } }} />
-            </Box>
-          </Box>
-        </ThemeProvider>
-      </CacheProvider>
-    );
-  }
-
   const showG50 = db?.enterprise?.regime === 'REEL';
   const showG12 = db?.enterprise?.regime === 'IFU';
   const isSuperAdmin = user?.role === 'SUPER_ADMIN' || user?.email === 'sadou.aboubakr@gmail.com' || user?.email === 'sadaboubakr@gmail.com' || user?.email === 'admin@accounting.local';
@@ -1158,34 +1168,34 @@ export default function App() {
     ...(isSuperAdmin ? [{ id: 'SAAS_SUPER_ADMIN', label: t('nav.superAdminSaaS', 'Super Admin SaaS'), icon: SuperAdminIcon }] : []),
   ];
 
-  const renderActiveComponent = () => {
+  const activeComponent = React.useMemo(() => {
     switch (activeTab) {
       case 'DASHBOARD':
-        return <Dashboard factures={db.factures} ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} onSetTab={setActiveTab} />;
+        return <Dashboard factures={db?.factures || []} ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} onSetTab={setActiveTab} />;
       case 'PLAN_COMPTABLE':
-        return <PlanComptable comptes={db.comptes} onAddOrUpdateCompte={handleAddOrUpdateCompte} onDeleteCompte={handleDeleteCompte} />;
+        return <PlanComptable comptes={db?.comptes || []} onAddOrUpdateCompte={handleAddOrUpdateCompte} onDeleteCompte={handleDeleteCompte} />;
       case 'FACTURES':
-        return <Factures factures={db.factures} comptes={db.comptes} onAddOrUpdateFacture={handleAddOrUpdateFacture} onComptabiliserFacture={handleComptabiliserFacture} onDeleteFacture={handleDeleteFacture} />;
+        return <Factures factures={db?.factures || []} comptes={db?.comptes || []} onAddOrUpdateFacture={handleAddOrUpdateFacture} onComptabiliserFacture={handleComptabiliserFacture} onDeleteFacture={handleDeleteFacture} />;
       case 'TIERS':
-        return <Tiers factures={db.factures} comptes={db.comptes} />;
+        return <Tiers factures={db?.factures || []} comptes={db?.comptes || []} />;
       case 'ECRITURES':
-        return <Ecritures ecritures={db.ecritures} comptes={db.comptes} onAddOrUpdateEcriture={handleAddOrUpdateEcriture} onDeleteEcriture={handleDeleteEcriture} />;
+        return <Ecritures ecritures={db?.ecritures || []} comptes={db?.comptes || []} onAddOrUpdateEcriture={handleAddOrUpdateEcriture} onDeleteEcriture={handleDeleteEcriture} />;
       case 'GRAND_LIVRE':
-        return <GrandLivre ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} />;
+        return <GrandLivre ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} />;
       case 'BILAN_TCR':
-        return <BilanTCR ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} />;
+        return <BilanTCR ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} />;
       case 'G50':
-        return <G50 factures={db.factures} ecritures={db.ecritures} enterprise={db.enterprise} />;
+        return <G50 factures={db?.factures || []} ecritures={db?.ecritures || []} enterprise={db?.enterprise} />;
       case 'G12':
-        return <G12 factures={db.factures} enterprise={db.enterprise} />;
+        return <G12 factures={db?.factures || []} enterprise={db?.enterprise} />;
       case 'COMPANIES':
         return (
           <Companies
-            companiesList={db.companiesList || []}
-            usersList={db.users || []}
+            companiesList={db?.companiesList || []}
+            usersList={db?.users || []}
             currentUserId={user?.id}
             currentUserRole={user?.role}
-            activeCompanyId={db.activeCompanyId || 'default'}
+            activeCompanyId={db?.activeCompanyId || 'default'}
             onSelectCompany={handleSelectCompany}
             onCreateCompany={handleCreateCompany}
             onDeleteCompany={handleDeleteCompany}
@@ -1195,11 +1205,11 @@ export default function App() {
       case 'SUBSCRIPTION':
         return (
           <SaaSPlans
-            subscription={db.activeUserSubscription}
-            saasSettings={db.saasSettings}
-            enterprise={db.enterprise}
-            companiesCount={db.companiesList?.length || 1}
-            invoicesCount={db.factures?.length || 0}
+            subscription={db?.activeUserSubscription}
+            saasSettings={db?.saasSettings}
+            enterprise={db?.enterprise}
+            companiesCount={db?.companiesList?.length || 1}
+            invoicesCount={db?.factures?.length || 0}
             usersCount={1}
             userRole={user?.role}
             onUpdateSubscription={(newSub) => {
@@ -1208,12 +1218,22 @@ export default function App() {
             onOpenSuperAdmin={() => setActiveTab('SAAS_SUPER_ADMIN')}
           />
         );
+      case 'PRESENTATION':
+        return (
+          <MarketingLanding
+            isEmbeddedInApp={true}
+            onSetTab={setActiveTab}
+            onGoToLogin={handleGoToDashboard}
+            onGoToSignup={handleGoToSubscription}
+            onStartDemo={handleGoToDashboard}
+          />
+        );
       case 'SAAS_SUPER_ADMIN':
         return (
           <SuperAdminSaaS
-            saasSettings={db.saasSettings}
-            usersList={db.users || []}
-            allSubscriptions={db.allSubscriptions || []}
+            saasSettings={db?.saasSettings}
+            usersList={db?.users || []}
+            allSubscriptions={db?.allSubscriptions || []}
             onSaveSettings={(newSettings) => {
               setDb(prev => prev ? ({ ...prev, saasSettings: newSettings }) : prev);
             }}
@@ -1232,19 +1252,19 @@ export default function App() {
           />
         );
       case 'SETTINGS':
-        return <Settings enterprise={db.enterprise} onUpdateEnterprise={handleUpdateEnterprise} onResetDB={handleResetDB} />;
+        return <Settings enterprise={db?.enterprise} onUpdateEnterprise={handleUpdateEnterprise} onResetDB={handleResetDB} />;
       case 'THEMES':
-        return <ThemesSettings enterprise={db.enterprise} onUpdateEnterprise={handleUpdateEnterprise} />;
+        return <ThemesSettings enterprise={db?.enterprise} onUpdateEnterprise={handleUpdateEnterprise} />;
       case 'AUDIT':
         return <AuditLogView />;
       case 'USERS':
         return <Users />;
       default:
-        return <Dashboard factures={db.factures} ecritures={db.ecritures} comptes={db.comptes} enterprise={db.enterprise} onSetTab={setActiveTab} />;
+        return <Dashboard factures={db?.factures || []} ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} onSetTab={setActiveTab} />;
     }
-  };
+  }, [activeTab, db, user, isMobile, handleGoToDashboard, handleGoToSubscription]);
 
-  const drawerContent = (
+  const drawerContent = React.useMemo(() => (
     <Box sx={{ 
       display: 'flex', 
       flexDirection: 'column', 
@@ -1300,37 +1320,46 @@ export default function App() {
                 src={db?.enterprise?.logo || "/logo.svg"} 
                 alt="Logo" 
                 className="object-contain" 
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (target.src !== window.location.origin + '/logo.svg' && target.src !== '/logo.svg') {
+                    target.src = '/logo.svg';
+                  }
+                }}
                 style={{ 
                   width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`, 
                   height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`,
-                  maxHeight: '44px'
+                  maxHeight: '44px',
+                  maxWidth: '44px'
                 }} 
               />
             </Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em', color: theme === 'dark' ? '#ffffff' : 'text.primary' }}>
-              Compta Algérie
-            </Typography>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, textTransform: 'uppercase', fontSize: '0.875rem', letterSpacing: '0.05em', color: theme === 'dark' ? '#ffffff' : 'text.primary', lineHeight: 1.2 }}>
+                Compta Algérie
+              </Typography>
+              {db?.enterprise?.nom && (
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '10px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' }}>
+                  {db.enterprise.nom}
+                </Typography>
+              )}
+            </Box>
           </Box>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           {!isMobile && (
             <>
               <InstallPWA />
-              <MuiButton 
-                onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')} 
+              <IconButton 
+                onClick={() => setActiveTab(activeTab === 'PRESENTATION' ? 'DASHBOARD' : 'PRESENTATION')}
                 size="small" 
-                variant="outlined" 
                 sx={{ 
-                  minWidth: 0, 
-                  px: 1.25, 
-                  py: 0.35, 
-                  borderRadius: 2, 
-                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
-                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
+                  border: 1, 
+                  borderColor: activeTab === 'PRESENTATION' ? 'primary.main' : (theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)'), 
+                  bgcolor: activeTab === 'PRESENTATION' ? 'color-mix(in srgb, var(--color-primary) 10%, transparent)' : (theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)'),
                   backdropFilter: 'blur(8px)',
-                  color: theme === 'dark' ? '#ffffff' : 'text.primary', 
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
+                  color: activeTab === 'PRESENTATION' ? 'primary.main' : (theme === 'dark' ? '#ffffff' : 'text.primary'), 
+                  borderRadius: 2,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
                   '&:hover': { 
                     borderColor: 'primary.main', 
@@ -1338,9 +1367,32 @@ export default function App() {
                     bgcolor: 'color-mix(in srgb, var(--color-primary) 8%, transparent)'
                   } 
                 }}
+                title={lang === 'ar' ? 'الصفحة الرئيسية والتقديم' : 'Page d\'accueil (Présentation)'}
               >
-                {lang === 'fr' ? 'AR' : 'FR'}
-              </MuiButton>
+                <HomeIcon fontSize="small" />
+              </IconButton>
+
+              <IconButton 
+                onClick={handleOpenLanguageMenu} 
+                size="small" 
+                sx={{ 
+                  border: 1, 
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
+                  backdropFilter: 'blur(8px)',
+                  color: theme === 'dark' ? '#ffffff' : 'text.primary', 
+                  borderRadius: 2,
+                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
+                  '&:hover': { 
+                    borderColor: 'primary.main', 
+                    color: 'primary.main',
+                    bgcolor: 'color-mix(in srgb, var(--color-primary) 8%, transparent)'
+                  } 
+                }}
+                title={lang === 'fr' ? 'Changer de langue (Français)' : 'تغيير اللغة (العربية)'}
+              >
+                <LanguageIcon fontSize="small" />
+              </IconButton>
               
               <IconButton 
                 onClick={() => setIsLogoutDialogOpen(true)} 
@@ -1380,26 +1432,44 @@ export default function App() {
             </>
           )}
           {isMobile && (
-            <MuiButton 
-              onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')} 
-              size="small" 
-              variant="outlined" 
-              sx={{ 
-                minWidth: 0, 
-                px: 1.25, 
-                py: 0.35, 
-                borderRadius: 2, 
-                borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
-                bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
-                backdropFilter: 'blur(8px)',
-                color: theme === 'dark' ? '#ffffff' : 'text.primary',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
-              }}
-            >
-              {lang === 'fr' ? 'AR' : 'FR'}
-            </MuiButton>
+            <>
+              <IconButton 
+                onClick={() => {
+                  setActiveTab(activeTab === 'PRESENTATION' ? 'DASHBOARD' : 'PRESENTATION');
+                  setIsMobileMenuOpen(false);
+                }}
+                size="small" 
+                sx={{ 
+                  border: 1, 
+                  borderColor: activeTab === 'PRESENTATION' ? 'primary.main' : (theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)'), 
+                  bgcolor: activeTab === 'PRESENTATION' ? 'color-mix(in srgb, var(--color-primary) 10%, transparent)' : (theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)'),
+                  backdropFilter: 'blur(8px)',
+                  color: activeTab === 'PRESENTATION' ? 'primary.main' : (theme === 'dark' ? '#ffffff' : 'text.primary'),
+                  borderRadius: 2,
+                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
+                }}
+                title={lang === 'ar' ? 'الصفحة الرئيسية والتقديم' : 'Page d\'accueil (Présentation)'}
+              >
+                <HomeIcon fontSize="small" />
+              </IconButton>
+
+              <IconButton 
+                onClick={handleOpenLanguageMenu} 
+                size="small" 
+                sx={{ 
+                  border: 1, 
+                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)', 
+                  bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.6)',
+                  backdropFilter: 'blur(8px)',
+                  color: theme === 'dark' ? '#ffffff' : 'text.primary',
+                  borderRadius: 2,
+                  boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
+                }}
+                title={lang === 'fr' ? 'Changer de langue (Français)' : 'تغيير اللغة (العربية)'}
+              >
+                <LanguageIcon fontSize="small" />
+              </IconButton>
+            </>
           )}
         </Box>
       </Box>
@@ -1587,6 +1657,43 @@ export default function App() {
         borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(226, 232, 240, 0.8)',
         background: theme === 'dark' ? 'rgba(255, 255, 255, 0.015)' : 'rgba(255, 255, 255, 0.4)'
       }}>
+        
+        {/* Support Tickets */}
+        <Box sx={{ mb: 1.5, display: { xs: 'flex', md: 'none' }, borderBottom: 1, borderColor: 'divider', pb: 1.5 }}>
+           <MuiButton 
+             fullWidth 
+             variant="outlined" 
+             startIcon={<HelpIcon />} 
+             onClick={() => setSupportOpen(true)}
+             sx={{ 
+               borderRadius: 2, 
+               textTransform: 'none', 
+               fontWeight: 'bold',
+               justifyContent: 'flex-start',
+               px: 2
+             }}
+           >
+             {lang === 'fr' ? 'Support & Aide' : 'الدعم والمساعدة'}
+           </MuiButton>
+        </Box>
+        <Box sx={{ mb: 1.5, display: { xs: 'none', md: 'flex' }, borderBottom: 1, borderColor: 'divider', pb: 1.5 }}>
+           <MuiButton 
+             fullWidth 
+             variant="outlined" 
+             startIcon={<HelpIcon />} 
+             onClick={() => setSupportOpen(true)}
+             sx={{ 
+               borderRadius: 2, 
+               textTransform: 'none', 
+               fontWeight: 'bold',
+               justifyContent: 'flex-start',
+               px: 2
+             }}
+           >
+             {lang === 'fr' ? 'Support & Aide' : 'الدعم والمساعدة'}
+           </MuiButton>
+        </Box>
+
         {/* Profile Section */}
         <Box 
           title={user?.email || ''}
@@ -1677,20 +1784,70 @@ export default function App() {
         </Box>
       </Box>
     </Box>
-  );
+  ), [theme, activeTab, isMobile, menuItems, user, syncStatus, lang]);
 
-  const uniqueCompaniesList = db?.companiesList ? db.companiesList.reduce<any[]>((acc, current) => {
-    const exists = acc.some(item => item.nom === current.nom);
-    if (!exists) {
-      acc.push(current);
-    }
-    return acc;
-  }, []) : [];
+  const uniqueCompaniesList = React.useMemo(() => {
+    return db?.companiesList ? db.companiesList.reduce<any[]>((acc, current) => {
+      const exists = acc.some(item => item.nom === current.nom);
+      if (!exists) {
+        acc.push(current);
+      }
+      return acc;
+    }, []) : [];
+  }, [db?.companiesList]);
 
-  const availableExercices = db?.companiesList && db?.enterprise?.nom ? db.companiesList
-    .filter(c => c.nom === db.enterprise.nom)
-    .map(c => c.exercice)
-    .sort((a, b) => b.localeCompare(a)) : [];
+  const availableExercices = React.useMemo(() => {
+    return db?.companiesList && db?.enterprise?.nom ? db.companiesList
+      .filter(c => c.nom === db.enterprise.nom)
+      .map(c => c.exercice)
+      .sort((a, b) => b.localeCompare(a)) : [];
+  }, [db?.companiesList, db?.enterprise?.nom]);
+
+  const isPresentationTab = activeTab === 'PRESENTATION';
+
+  if (error && !db) {
+    return (
+      <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
+        <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
+          <CssBaseline />
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: '#ffffff', p: 3 }}>
+            <Paper sx={{ p: 4, maxWidth: 400, width: '100%', textAlign: 'center', border: 1, borderColor: 'divider' }}>
+              <Box sx={{ mx: 'auto', mb: 2, width: 48, height: 48, bgcolor: 'rgba(239, 68, 68, 0.1)', color: 'error.main', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CloseIcon />
+              </Box>
+              <Typography variant="h6" sx={{ mb: 1, fontWeight: 800 }}>
+                {t('app.error')}
+              </Typography>
+              <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
+                {error}
+              </Typography>
+              <MuiButton variant="contained" color="primary" fullWidth onClick={() => fetchDB()}>
+                {t('app.retry')}
+              </MuiButton>
+            </Paper>
+          </Box>
+        </ThemeProvider>
+      </CacheProvider>
+    );
+  }
+
+  if (isLoading || !db) {
+    return (
+      <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
+        <ThemeProvider theme={getMuiTheme(theme, direction, db?.enterprise?.themeColor)}>
+          <CssBaseline />
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
+            <Box className="animate-pulse" sx={{ mb: 4, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <img src="/logo.svg" alt="Logo" style={{ width: '80px', height: '80px', objectFit: 'contain' }} />
+            </Box>
+            <Box sx={{ width: '200px' }}>
+              <LinearProgress sx={{ borderRadius: 2, height: 6, bgcolor: 'divider', '& .MuiLinearProgress-bar': { borderRadius: 2 } }} />
+            </Box>
+          </Box>
+        </ThemeProvider>
+      </CacheProvider>
+    );
+  }
 
   return (
     <CacheProvider value={direction === 'rtl' ? cacheRtl : cacheLtr}>
@@ -1708,7 +1865,7 @@ export default function App() {
           </div>
 
         {/* Mobile Header / AppBar */}
-        {isMobile && (
+        {isMobile && !isPresentationTab && (
           <MuiAppBar position="fixed" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: theme === 'dark' ? 'rgba(18, 18, 20, 0.85)' : 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(16px)', boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.2)', zIndex: 1200 }}>
             <Toolbar sx={{ justifyContent: 'space-between' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -1723,16 +1880,30 @@ export default function App() {
                     src={db?.enterprise?.logo || "/logo.svg"} 
                     alt="Logo" 
                     className="object-contain" 
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (target.src !== window.location.origin + '/logo.svg' && target.src !== '/logo.svg') {
+                        target.src = '/logo.svg';
+                      }
+                    }}
                     style={{ 
-                      width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem`, 
-                      height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2}rem`,
-                      maxHeight: '36px'
+                      width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.25}rem`, 
+                      height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.25}rem`,
+                      maxHeight: '38px',
+                      maxWidth: '38px'
                     }} 
                   />
                 </Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Compta Algérie
-                </Typography>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1.2 }}>
+                    Compta Algérie
+                  </Typography>
+                  {db?.enterprise?.nom && (
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '10px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '120px' }}>
+                      {db.enterprise.nom}
+                    </Typography>
+                  )}
+                </Box>
               </Box>
 
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -1755,7 +1926,15 @@ export default function App() {
                   <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : syncStatus === 'error' ? '#ef4444' : 'inherit' }} />
                 </IconButton>
                 <InstallPWA />
-                
+                <IconButton 
+                  onClick={() => setSupportOpen(true)} 
+                  color="inherit" 
+                  size="small" 
+                  sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}
+                  title={lang === 'fr' ? 'Support & Assistance' : 'الدعم الفني'}
+                >
+                  <HelpIcon fontSize="small" />
+                </IconButton>
                 <IconButton onClick={() => setIsLogoutDialogOpen(true)} color="error" size="small" sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}>
                   <LogoutIcon fontSize="small" />
                 </IconButton>
@@ -1768,57 +1947,59 @@ export default function App() {
         )}
 
         {/* Sidebar Container */}
-        <Box component="nav" sx={{ width: { md: isSidebarOpen ? drawerWidth : 0 }, shrink: { md: 0 }, transition: 'width 0.2s ease-in-out', zIndex: 1100 }}>
-          {isMobile ? (
-            <MuiDrawer
-              variant="temporary"
-              open={isMobileMenuOpen}
-              onClose={() => setIsMobileMenuOpen(false)}
-              ModalProps={{ keepMounted: true }}
-              sx={{
-                '& .MuiDrawer-paper': { 
-                  boxSizing: 'border-box', 
-                  width: drawerWidth, 
-                  borderRight: 1, 
-                  borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.85)',
-                  bgcolor: 'transparent',
-                  backgroundImage: 'none',
-                  boxShadow: '0 20px 40px rgba(0, 0, 0, 0.5)'
-                },
-              }}
-            >
-              {drawerContent}
-            </MuiDrawer>
-          ) : (
-            <MuiDrawer
-              variant="permanent"
-              sx={{
-                display: { xs: 'none', md: isSidebarOpen ? 'block' : 'none' },
-                '& .MuiDrawer-paper': { 
-                  boxSizing: 'border-box', 
-                  width: drawerWidth, 
-                  borderRight: 0,
-                  bgcolor: 'transparent',
-                  backgroundImage: 'none',
-                },
-              }}
-              open={isSidebarOpen}
-            >
-              {drawerContent}
-            </MuiDrawer>
-          )}
-        </Box>
+        {!isPresentationTab && (
+          <Box component="nav" sx={{ width: { md: isSidebarOpen ? drawerWidth : 0 }, shrink: { md: 0 }, transition: 'width 0.2s ease-in-out', zIndex: 1100 }}>
+            {isMobile ? (
+              <MuiDrawer
+                variant="temporary"
+                open={isMobileMenuOpen}
+                onClose={() => setIsMobileMenuOpen(false)}
+                ModalProps={{ keepMounted: true }}
+                sx={{
+                  '& .MuiDrawer-paper': { 
+                    boxSizing: 'border-box', 
+                    width: drawerWidth, 
+                    borderRight: 1, 
+                    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.85)',
+                    bgcolor: 'transparent',
+                    backgroundImage: 'none',
+                    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.5)'
+                  },
+                }}
+              >
+                {drawerContent}
+              </MuiDrawer>
+            ) : (
+              <MuiDrawer
+                variant="permanent"
+                sx={{
+                  display: { xs: 'none', md: isSidebarOpen ? 'block' : 'none' },
+                  '& .MuiDrawer-paper': { 
+                    boxSizing: 'border-box', 
+                    width: drawerWidth, 
+                    borderRight: 0,
+                    bgcolor: 'transparent',
+                    backgroundImage: 'none',
+                  },
+                }}
+                open={isSidebarOpen}
+              >
+                {drawerContent}
+              </MuiDrawer>
+            )}
+          </Box>
+        )}
 
         {/* Main Content Pane */}
         <Box
           component="main"
           sx={{
             flexGrow: 1,
-            p: { xs: 1.5, sm: 2, md: 3 },
-            width: { md: isSidebarOpen ? `calc(100% - ${drawerWidth}px)` : '100%' },
+            p: isPresentationTab ? 0 : { xs: 1.5, sm: 2, md: 3 },
+            width: isPresentationTab ? '100%' : { md: isSidebarOpen ? `calc(100% - ${drawerWidth}px)` : '100%' },
             maxWidth: '100%',
             minWidth: 0,
-            mt: { xs: '56px', sm: '64px', md: 0 },
+            mt: isPresentationTab ? 0 : { xs: '56px', sm: '64px', md: 0 },
             display: 'flex',
             flexDirection: 'column',
             overflowX: 'hidden',
@@ -1828,7 +2009,7 @@ export default function App() {
           }}
         >
           {/* Top Info Bar (Desktop & Tablet) - Classique & Simple */}
-          {!isMobile ? (
+          {!isPresentationTab && (!isMobile ? (
             <Box sx={{ 
               display: 'flex', 
               justifyContent: 'space-between', 
@@ -1943,7 +2124,30 @@ export default function App() {
               </Box>
 
               {/* User Profile & Sync Button */}
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <MuiButton
+                  variant="outlined"
+                  size="small"
+                  startIcon={<HelpIcon sx={{ fontSize: 16 }} />}
+                  onClick={() => setSupportOpen(true)}
+                  sx={{
+                    borderRadius: 2,
+                    textTransform: 'none',
+                    fontWeight: 700,
+                    fontSize: '12px',
+                    borderColor: 'divider',
+                    color: 'text.secondary',
+                    px: 1.5,
+                    py: 0.5,
+                    '&:hover': {
+                      borderColor: 'primary.main',
+                      color: 'primary.main',
+                      bgcolor: 'action.hover'
+                    }
+                  }}
+                >
+                  {lang === 'fr' ? 'Support' : 'المساعدة'}
+                </MuiButton>
                 <Box 
                   title={user?.email || ''}
                   sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pl: 2, borderLeft: 1, borderColor: 'divider' }}>
@@ -1991,6 +2195,32 @@ export default function App() {
               borderColor: 'divider'
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+                <Box sx={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  bgcolor: 'background.default',
+                  border: 1,
+                  borderColor: 'divider',
+                  p: 0.25,
+                  flexShrink: 0,
+                  overflow: 'hidden'
+                }}>
+                  <img 
+                    src={db?.enterprise?.logo || "/logo.svg"} 
+                    alt="Logo" 
+                    className="object-contain w-full h-full"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (target.src !== window.location.origin + '/logo.svg' && target.src !== '/logo.svg') {
+                        target.src = '/logo.svg';
+                      }
+                    }}
+                  />
+                </Box>
                 <AlgerianFlagIcon />
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px' }}>
@@ -2024,7 +2254,7 @@ export default function App() {
                 {t('app.switchFolder')}
               </MuiButton>
             </Box>
-          )}
+          ))}
 
           {/* Render Active Component */}
           <Box className="animate-fade-in" sx={{ position: 'relative', width: '100%', minWidth: 0 }}>
@@ -2037,7 +2267,7 @@ export default function App() {
                 </Box>
               }
             >
-              {renderActiveComponent()}
+              {activeComponent}
             </Suspense>
           </Box>
         </Box>
@@ -2208,6 +2438,97 @@ export default function App() {
         })}
       </Menu>
 
+      {/* Global Language Selector Dropdown Menu */}
+      <Menu
+        anchorEl={languageMenuAnchor}
+        open={isLanguageMenuOpen}
+        onClose={handleCloseLanguageMenu}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1.5,
+              minWidth: 220,
+              borderRadius: 3.5,
+              border: '1px solid',
+              borderColor: 'divider',
+              boxShadow: '0 12px 36px rgba(0,0,0,0.18)',
+              p: 1,
+              bgcolor: 'background.paper',
+              backgroundImage: 'none'
+            }
+          }
+        }}
+        transformOrigin={{ horizontal: 'left', vertical: 'top' }}
+        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
+      >
+        <Box sx={{ px: 2, py: 1, borderBottom: '1px solid', borderColor: 'divider', mb: 1 }}>
+          <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '9.5px' }}>
+            {lang === 'ar' ? 'اختر لغة الواجهة' : 'Sélectionner la langue'}
+          </Typography>
+        </Box>
+
+        <MenuItem
+          onClick={() => handleSelectLanguage('fr')}
+          selected={lang === 'fr'}
+          sx={{
+            borderRadius: 2,
+            py: 1.25,
+            px: 1.5,
+            mb: 0.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            bgcolor: lang === 'fr' ? 'color-mix(in srgb, var(--color-primary) 8%, transparent)' : 'transparent',
+            '&:hover': {
+              bgcolor: lang === 'fr' ? 'color-mix(in srgb, var(--color-primary) 12%, transparent)' : 'action.hover'
+            }
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Typography sx={{ fontSize: '20px', lineHeight: 1 }}>🇫🇷</Typography>
+            <Box>
+              <Typography variant="body2" sx={{ fontWeight: lang === 'fr' ? 800 : 600, fontSize: '13px', color: lang === 'fr' ? 'primary.main' : 'text.primary' }}>
+                Français
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '10px', display: 'block' }}>
+                Français (SCF Algérie)
+              </Typography>
+            </Box>
+          </Box>
+          {lang === 'fr' && <CheckCircleIcon sx={{ fontSize: 18, color: 'primary.main' }} />}
+        </MenuItem>
+
+        <MenuItem
+          onClick={() => handleSelectLanguage('ar')}
+          selected={lang === 'ar'}
+          sx={{
+            borderRadius: 2,
+            py: 1.25,
+            px: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            bgcolor: lang === 'ar' ? 'color-mix(in srgb, var(--color-primary) 8%, transparent)' : 'transparent',
+            '&:hover': {
+              bgcolor: lang === 'ar' ? 'color-mix(in srgb, var(--color-primary) 12%, transparent)' : 'action.hover'
+            }
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Typography sx={{ fontSize: '20px', lineHeight: 1 }}>🇩🇿</Typography>
+            <Box>
+              <Typography variant="body2" sx={{ fontWeight: lang === 'ar' ? 800 : 600, fontSize: '13px', color: lang === 'ar' ? 'primary.main' : 'text.primary' }}>
+                العربية
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '10px', display: 'block' }}>
+                اللغة العربية (الجزائر)
+              </Typography>
+            </Box>
+          </Box>
+          {lang === 'ar' && <CheckCircleIcon sx={{ fontSize: 18, color: 'primary.main' }} />}
+        </MenuItem>
+      </Menu>
+
       {/* Dialogue de déconnexion */}
       <Dialog
         open={isLogoutDialogOpen}
@@ -2256,6 +2577,13 @@ export default function App() {
           </MuiButton>
         </DialogActions>
       </Dialog>
+      {/* Support Tickets Dialog */}
+      <SupportTicketsDialog
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        token={token}
+      />
+
     </ThemeProvider>
     </CacheProvider>
   );

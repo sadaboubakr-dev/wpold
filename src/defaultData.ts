@@ -414,7 +414,10 @@ export const DEFAULT_SAAS_SETTINGS: SaaSPlatformSettings = {
   plans: DEFAULT_SAAS_PLANS,
   stripeEnabled: false,
   baridiMobEnabled: true,
-  bankTransferEnabled: true
+  bankTransferEnabled: true,
+  chargilyEnabled: true,
+  chargilyApiKey: '',
+  autoActivateEpayment: true
 };
 
 export const DEFAULT_SUBSCRIPTION: UserSubscription = {
@@ -429,5 +432,32 @@ export const DEFAULT_SUBSCRIPTION: UserSubscription = {
   monthlyFacturesCount: 4,
   paymentMethod: 'BARIDIMOB',
   lastPaymentDate: '2026-01-01T00:00:00.000Z'
+};
+
+export const DEFAULT_CLOUDFLARE_CONFIG = {
+  enabled: true,
+  zoneId: 'dz_scf_cloudflare_zone_09827361',
+  apiToken: 'cf_sec_89f02938472910394857201948572019',
+  accountEmail: 'contact@compta-algerie.dz',
+  accountId: 'cf_acc_algeria_scf_enterprise_01',
+  domain: 'compta-algerie.dz',
+  cdnEnabled: true,
+  sslMode: 'strict' as const,
+  underAttackMode: false,
+  turnstileEnabled: true,
+  turnstileSiteKey: '0x4AAAAAAAx_demo_turnstile_sitekey_algeria',
+  turnstileSecretKey: '0x4AAAAAAAx_demo_turnstile_secret_scf',
+  r2StorageEnabled: true,
+  r2BucketName: 'scf-compta-backups',
+  r2AccessKeyId: 'r2_key_dz_scf_storage_user',
+  r2SecretAccessKey: 'r2_sec_99384829102938475620192837465019',
+  r2PublicDomain: 'https://cdn.compta-algerie.dz',
+  speedOptimizationEnabled: true,
+  securityWafEnabled: true,
+  geoRestrictionMode: 'OFF' as const,
+  analyticsEnabled: true,
+  devModeEnabled: false,
+  lastPurgedAt: new Date().toISOString(),
+  lastTestedAt: new Date().toISOString()
 };
 

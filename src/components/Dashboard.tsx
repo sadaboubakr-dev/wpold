@@ -19,7 +19,7 @@ interface DashboardProps {
   onSetTab: (tab: string) => void;
 }
 
-export default function Dashboard({ factures, ecritures, comptes, enterprise, onSetTab }: DashboardProps) {
+export default React.memo(function Dashboard({ factures, ecritures, comptes, enterprise, onSetTab }: DashboardProps) {
   const { t } = useI18n();
   const { token } = useAuth();
   const [declarations, setDeclarations] = useState<DeclarationG50[]>([]);
@@ -660,4 +660,4 @@ export default function Dashboard({ factures, ecritures, comptes, enterprise, on
       </div>
     </div>
   );
-}
+});

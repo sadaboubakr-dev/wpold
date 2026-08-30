@@ -53,7 +53,8 @@ import {
   CalendarTodayOutlined as CalendarIcon,
   WarningAmberRounded as WarningIcon,
   Close as CloseIcon,
-  CheckCircleOutlined as CheckIcon
+  CheckCircleOutlined as CheckIcon,
+  PhoneOutlined as PhoneIcon
 } from '@mui/icons-material';
 
 // Helper to generate consistent avatar background colors
@@ -79,6 +80,7 @@ export default function Users() {
   // Form states
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('ACCOUNTANT');
 
@@ -152,7 +154,7 @@ export default function Users() {
           'Accept': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ name, email, password, role })
+        body: JSON.stringify({ name, email, phone: phone.trim() || undefined, password, role })
       });
       const data = await parseJsonSafe<any>(res);
       if (res.ok && data && data.success) {
@@ -160,6 +162,7 @@ export default function Users() {
         setIsCreating(false);
         setName(''); 
         setEmail(''); 
+        setPhone('');
         setPassword(''); 
         setRole('ACCOUNTANT');
         setFeedback({ type: 'success', message: 'Utilisateur créé avec succès !' });
@@ -407,6 +410,26 @@ export default function Users() {
                         sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
                       />
 
+                      {/* Phone */}
+                      <TextField
+                        type="tel"
+                        fullWidth
+                        label="Numéro de téléphone (+213)"
+                        placeholder="0550 12 34 56"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        slotProps={{
+                          input: {
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <PhoneIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
+                              </InputAdornment>
+                            ),
+                          }
+                        }}
+                        sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
+                      />
+
                       {/* Password */}
                       <TextField
                         required
@@ -569,6 +592,12 @@ export default function Users() {
                           <EmailIcon sx={{ fontSize: 13 }} />
                           {u.email}
                         </Typography>
+                        {u.phone && (
+                          <Typography variant="caption" sx={{ color: 'emerald.600', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, fontWeight: 600 }}>
+                            <PhoneIcon sx={{ fontSize: 13, color: 'success.main' }} />
+                            {u.phone}
+                          </Typography>
+                        )}
                       </Box>
                     </Box>
 
@@ -742,6 +771,12 @@ export default function Users() {
                                 <EmailIcon sx={{ fontSize: 13 }} />
                                 {u.email}
                               </Typography>
+                              {u.phone && (
+                                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25, fontWeight: 500 }}>
+                                  <PhoneIcon sx={{ fontSize: 13, color: 'success.main' }} />
+                                  {u.phone}
+                                </Typography>
+                              )}
                             </Box>
                           </Box>
                         </TableCell>

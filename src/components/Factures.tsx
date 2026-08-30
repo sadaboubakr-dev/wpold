@@ -16,7 +16,7 @@ interface FacturesProps {
   onDeleteFacture: (id: string) => Promise<boolean>;
 }
 
-export default function Factures({ factures, comptes, onAddOrUpdateFacture, onComptabiliserFacture, onDeleteFacture }: FacturesProps) {
+export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFacture, onComptabiliserFacture, onDeleteFacture }: FacturesProps) {
   const [activeTab, setActiveTab] = useState<'VENTE' | 'ACHAT'>('VENTE');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedFacture, setSelectedFacture] = useState<Facture | null>(null);
@@ -1567,4 +1567,4 @@ export default function Factures({ factures, comptes, onAddOrUpdateFacture, onCo
       )}
     </div>
   );
-}
+});

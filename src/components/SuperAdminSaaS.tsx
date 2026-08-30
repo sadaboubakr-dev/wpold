@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -36,7 +36,10 @@ import {
   TableBody,
   TableContainer,
   InputAdornment,
-  useTheme
+  useTheme,
+  List,
+  ListItem,
+  ListItemButton,
 } from '@mui/material';
 
 import {
@@ -58,12 +61,29 @@ import {
   Star as StarIcon,
   ReceiptLongOutlined as InvoicesIcon,
   GroupOutlined as GroupIcon,
-  Check as SingleCheckIcon
+  Check as SingleCheckIcon,
+  HelpOutlined as HelpIcon,
+  Send as SendIcon,
+  AttachFile as AttachFileIcon,
+  PictureAsPdf as PdfIcon,
+  Download as DownloadIcon,
+  ZoomIn as ZoomInIcon,
+  ArrowBack as ArrowBackIcon,
+  Quickreply as QuickreplyIcon,
+  CheckCircleOutlined as CheckCircleIcon,
+  Schedule as ScheduleIcon,
+  Refresh as RefreshIcon,
+  Fullscreen as FullscreenIcon,
+  FullscreenExit as FullscreenExitIcon,
+  ViewSidebar as ViewSidebarIcon,
+  CloudQueue as CloudIcon
 } from '@mui/icons-material';
+import { useMediaQuery } from '@mui/material';
 
 import { SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from '../types';
 import { useI18n } from '../i18n';
 import { parseJsonSafe } from '../utils/apiUtils';
+import CloudflareServiceManager from './CloudflareServiceManager';
 
 interface SuperAdminSaaSProps {
   saasSettings?: SaaSPlatformSettings;
@@ -93,6 +113,187 @@ export default function SuperAdminSaaS({
   const { lang } = useI18n();
   const theme = useTheme();
   const [tabIndex, setTabIndex] = useState<number>(0);
+
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [loadingTickets, setLoadingTickets] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  const [ticketFilter, setTicketFilter] = useState<'ALL' | 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'>('ALL');
+  const [ticketSearch, setTicketSearch] = useState('');
+  const [replyMessage, setReplyMessage] = useState('');
+  const [replyAttachments, setReplyAttachments] = useState<any[]>([]);
+  const [sendingReply, setSendingReply] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hideTicketList, setHideTicketList] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{ src: string; name: string } | null>(null);
+  const adminFileInputRef = React.useRef<HTMLInputElement>(null);
+  const messagesEndRef = React.useRef<HTMLDivElement>(null);
+  
+  const CANNED_RESPONSES = [
+    "Bonjour, votre demande a bien été prise en compte. Notre équipe technique est en train de l'analyser.",
+    "Le problème a été résolu avec succès. Pouvez-vous actualiser votre page et vérifier ?",
+    "Pourriez-vous nous fournir une capture d'écran ou la référence du document concerné svp ?",
+    "Votre abonnement et vos accès ont été configurés avec succès."
+  ];
+
+  useEffect(() => {
+    fetchTickets();
+  }, []);
+
+  useEffect(() => {
+    if (tabIndex === 4) {
+      fetchTickets();
+    }
+  }, [tabIndex]);
+
+  useEffect(() => {
+    if (selectedTicket && messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [selectedTicket?.messages?.length, selectedTicket?.id]);
+
+  const fetchTickets = async () => {
+    setLoadingTickets(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/tickets?admin=true', {
+        headers: { 'Authorization': 'Bearer ' + (token || '') }
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        const fetched = data.tickets || [];
+        setTickets(fetched);
+        if (selectedTicket) {
+          const updated = fetched.find((t: any) => t.id === selectedTicket.id);
+          if (updated) setSelectedTicket(updated);
+        }
+      }
+    } catch(e) { 
+      console.error('SuperAdmin fetchTickets error:', e); 
+    } finally {
+      setLoadingTickets(false);
+    }
+  };
+
+  const handleAdminFilesSelected = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const maxBytes = 2.5 * 1024 * 1024;
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.size > maxBytes) {
+        alert(`Le fichier "${file.name}" dépasse 2.5 Mo (${(file.size / (1024 * 1024)).toFixed(2)} Mo).`);
+        continue;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        if (!dataUrl) return;
+        setReplyAttachments(prev => [
+          ...prev,
+          {
+            name: file.name,
+            type: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/png'),
+            size: file.size,
+            dataUrl
+          }
+        ]);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  
+  const handleReplyTicket = async () => {
+    if ((!replyMessage.trim() && replyAttachments.length === 0) || !selectedTicket || sendingReply) return;
+    setSendingReply(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/tickets/' + selectedTicket.id + '/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + (token || '')
+        },
+        body: JSON.stringify({ 
+          message: replyMessage,
+          attachments: replyAttachments
+        })
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        setReplyMessage('');
+        setReplyAttachments([]);
+        if (data.ticket) {
+          setSelectedTicket(data.ticket);
+          setTickets(prev => prev.map(t => t.id === data.ticket.id ? data.ticket : t));
+        }
+        await fetchTickets();
+      } else {
+        alert(data?.error || 'Erreur lors de l’envoi de la réponse.');
+      }
+    } catch(e) { 
+      console.error('Erreur réponse ticket:', e); 
+      alert('Impossible d’envoyer la réponse. Vérifiez votre connexion.');
+    } finally {
+      setSendingReply(false);
+    }
+  };
+  
+  const handleUpdateTicketStatus = async (status: string) => {
+    if (!selectedTicket) return;
+    const oldStatus = selectedTicket.status;
+    // Optimistic update
+    setSelectedTicket((prev: any) => prev ? { ...prev, status } : null);
+    setTickets((prev: any[]) => prev.map((t: any) => t.id === selectedTicket.id ? { ...t, status } : t));
+    
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/tickets/' + selectedTicket.id + '/status', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + (token || '')
+        },
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        fetchTickets();
+      } else {
+        // Revert on error
+        setSelectedTicket((prev: any) => prev ? { ...prev, status: oldStatus } : null);
+      }
+    } catch(e) { 
+      console.error('Update ticket status error:', e); 
+      setSelectedTicket((prev: any) => prev ? { ...prev, status: oldStatus } : null);
+    }
+  };
+
+  const handleCreateSampleTicket = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + (token || '')
+        },
+        body: JSON.stringify({
+          subject: 'Demande d’assistance technique ComptaSCF',
+          message: 'Bonjour,\nNous rencontrons une question sur le calcul de la TAP et la déclaration G50 mensuelle. Pouvez-vous nous orienter ?',
+          priority: 'MEDIUM',
+          attachments: []
+        })
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        fetchTickets();
+        if (data.ticket) {
+          setSelectedTicket(data.ticket);
+        }
+      }
+    } catch(e) { console.error('Create sample ticket error:', e); }
+  };
+
 
   // Local state for SaaS Settings
   const [settings, setSettings] = useState<SaaSPlatformSettings>(() => {
@@ -342,7 +543,7 @@ export default function SuperAdminSaaS({
   );
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3, md: 4 }, maxWidth: 1280, mx: 'auto' }}>
+    <Box sx={{ p: { xs: 1.5, sm: 2, md: tabIndex === 4 ? 1.5 : 3 }, maxWidth: '100%', width: '100%', mx: 'auto' }}>
       {/* Header Banner */}
       <Box
         sx={{
@@ -431,11 +632,13 @@ export default function SuperAdminSaaS({
         sx={{
           border: '1px solid',
           borderColor: 'divider',
-          borderRadius: 3,
-          mb: 3,
-          p: 0.5,
+          borderRadius: '32px',
+          mb: 4,
+          p: 0.75,
           bgcolor: 'background.paper',
-          width: { xs: '100%', sm: 'fit-content' }
+          width: { xs: '100%', sm: 'fit-content' },
+          maxWidth: '100%',
+          boxShadow: '0 2px 12px rgba(0,0,0,0.03)'
         }}
       >
         <Tabs
@@ -451,21 +654,29 @@ export default function SuperAdminSaaS({
             width: '100%',
             '& .MuiTabs-flexContainer': {
               width: '100%',
-              display: 'flex'
+              display: 'flex',
+              gap: 0.5
             },
             '& .MuiTab-root': {
               minHeight: 44,
               flex: { xs: 1, sm: 'initial' },
               py: 1,
-              px: { xs: 1.5, sm: 2.5 },
-              borderRadius: 2,
-              fontWeight: 700,
+              px: { xs: 2, sm: 2.5 },
+              borderRadius: '24px',
+              fontWeight: 600,
               textTransform: 'none',
-              fontSize: { xs: '0.8rem', sm: '0.875rem' },
-              transition: 'all 0.2s',
+              fontSize: { xs: '0.85rem', sm: '0.9rem' },
+              color: 'text.secondary',
+              transition: 'all 0.2s ease-in-out',
+              '&:hover': {
+                bgcolor: 'action.hover',
+                color: 'text.primary'
+              },
               '&.Mui-selected': {
                 bgcolor: 'primary.main',
-                color: '#ffffff !important'
+                color: '#ffffff !important',
+                fontWeight: 700,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
               }
             },
             '& .MuiTabs-indicator': {
@@ -473,10 +684,48 @@ export default function SuperAdminSaaS({
             }
           }}
         >
-          <Tab icon={<CreditCardIcon fontSize="small" />} iconPosition="start" label="1. Forfaits & Tarifs" />
-          <Tab icon={<BusinessIcon fontSize="small" />} iconPosition="start" label={`2. Dossiers & Clients (${usersList.length})`} />
-          <Tab icon={<TrendingUpIcon fontSize="small" />} iconPosition="start" label="3. Métriques & Revenus" />
-          <Tab icon={<SettingsIcon fontSize="small" />} iconPosition="start" label="4. Paramètres Plateforme" />
+          <Tab icon={<CreditCardIcon fontSize="small" />} iconPosition="start" label="Forfaits & Tarifs" />
+          <Tab 
+            icon={<BusinessIcon fontSize="small" />} 
+            iconPosition="start" 
+            label={
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <span>Dossiers & Clients</span>
+                <Chip 
+                  label={usersList.length} 
+                  size="small" 
+                  sx={{ 
+                    height: 20, 
+                    minWidth: 20, 
+                    fontSize: '0.7rem', 
+                    fontWeight: 800,
+                    bgcolor: tabIndex === 1 ? 'rgba(255,255,255,0.2)' : 'action.selected',
+                    color: tabIndex === 1 ? 'white' : 'text.primary'
+                  }}
+                />
+              </Box>
+            } 
+          />
+          <Tab icon={<TrendingUpIcon fontSize="small" />} iconPosition="start" label="Métriques & Revenus" />
+          <Tab icon={<SettingsIcon fontSize="small" />} iconPosition="start" label="Paramètres" />
+          <Tab 
+            icon={<HelpIcon fontSize="small" />} 
+            iconPosition="start" 
+            label={
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <span>Support & Tickets</span>
+                {tickets.length > 0 && (
+                  <Chip 
+                    label={tickets.filter(t => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length || tickets.length} 
+                    size="small" 
+                    color={tickets.some(t => t.status === 'OPEN') ? 'error' : 'default'} 
+                    sx={{ height: 20, fontSize: '0.7rem', fontWeight: 800 }}
+                  />
+                )}
+              </Box>
+            } 
+          />
+          <Tab icon={<CloudIcon fontSize="small" />} iconPosition="start" label="Cloudflare & Edge" />
         </Tabs>
       </Paper>
 
@@ -1276,6 +1525,85 @@ export default function SuperAdminSaaS({
               </Box>
             </Box>
 
+            <Box sx={{ mt: 4, mb: 3 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                💳 Intégration Paiement Électronique (Chargily Pay)
+              </Typography>
+              
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2,
+                  mb: 2.5,
+                  borderRadius: 2.5,
+                  border: '1px solid',
+                  borderColor: settings.chargilyEnabled !== false ? 'primary.main' : 'divider',
+                  bgcolor: settings.chargilyEnabled !== false ? 'rgba(0, 150, 75, 0.04)' : 'transparent'
+                }}
+              >
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={settings.chargilyEnabled !== false}
+                      onChange={e => setSettings({ ...settings, chargilyEnabled: e.target.checked })}
+                      color="primary"
+                    />
+                  }
+                  label={
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        Activer la méthode de paiement Chargily Pay (CIB & Edahabia)
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Permet aux clients de payer directement leurs abonnements par carte bancaire CIB et carte Edahabia via la passerelle Chargily.
+                      </Typography>
+                    </Box>
+                  }
+                />
+              </Paper>
+
+              <Box sx={{ 
+                display: 'grid', 
+                gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, 
+                gap: 2.5,
+                opacity: settings.chargilyEnabled !== false ? 1 : 0.6,
+                pointerEvents: settings.chargilyEnabled !== false ? 'auto' : 'none'
+              }}>
+                <TextField
+                  fullWidth
+                  label="Clé API Chargily (Chargily Pay API Key)"
+                  type="password"
+                  value={settings.chargilyApiKey || ''}
+                  onChange={e => setSettings({ ...settings, chargilyApiKey: e.target.value })}
+                  placeholder="test_sk_... ou live_sk_..."
+                  helperText="Clé secrète (Secret Key) pour valider les paiements CIB & Edahabia."
+                  disabled={settings.chargilyEnabled === false}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
+                />
+                
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={settings.autoActivateEpayment !== false}
+                      onChange={e => setSettings({ ...settings, autoActivateEpayment: e.target.checked })}
+                      color="primary"
+                      disabled={settings.chargilyEnabled === false}
+                    />
+                  }
+                  label={
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        Activation automatique des abonnements
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Activer instantanément l'abonnement du client dès confirmation du paiement par Chargily.
+                      </Typography>
+                    </Box>
+                  }
+                />
+              </Box>
+            </Box>
+
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
               <Button
                 variant="contained"
@@ -1732,6 +2060,780 @@ export default function SuperAdminSaaS({
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* TAB 4: SUPPORT TICKETS */}
+      {tabIndex === 4 && (
+        <Box 
+          sx={isFullscreen ? {
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 2500,
+            bgcolor: 'background.default',
+            p: { xs: 0.75, sm: 1.5, md: 2 },
+            display: 'flex',
+            flexDirection: 'column',
+            gap: { xs: 0.75, sm: 1.25, md: 1.5 },
+            height: '100dvh',
+            width: '100vw',
+            overflow: 'hidden',
+            boxSizing: 'border-box'
+          } : { 
+            display: 'flex', 
+            flexDirection: 'column', 
+            gap: { xs: 1.5, sm: 2 },
+            width: '100%'
+          }}
+        >
+          {/* Header Bar with Search, Filter Chips, Fullscreen & List Controls */}
+          <Paper
+            sx={{
+              p: { xs: 1.25, sm: 1.5, md: 2 },
+              borderRadius: { xs: 2, sm: 3 },
+              display: (isFullscreen && isMobile && Boolean(selectedTicket)) ? 'none' : 'flex',
+              flexDirection: { xs: 'column', lg: 'row' },
+              alignItems: { xs: 'stretch', lg: 'center' },
+              justifyContent: 'space-between',
+              gap: { xs: 1, sm: 1.5 },
+              boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+              width: '100%'
+            }}
+          >
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+                <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', display: 'flex', alignItems: 'center', gap: 0.75, fontSize: { xs: '0.95rem', sm: '1.25rem' } }}>
+                  <HelpIcon color="primary" sx={{ fontSize: { xs: 20, sm: 24 } }} /> Tickets de Support
+                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                  <Chip 
+                    label={`${tickets.length} total`} 
+                    size="small" 
+                    sx={{ fontWeight: 700, bgcolor: 'rgba(0, 150, 75, 0.1)', color: 'primary.main', height: 24, fontSize: '0.7rem' }} 
+                  />
+                  <IconButton
+                    onClick={() => setIsFullscreen(prev => !prev)}
+                    color={isFullscreen ? 'primary' : 'default'}
+                    size="small"
+                    sx={{ 
+                      display: { xs: 'inline-flex', sm: 'none' },
+                      border: '1px solid', 
+                      borderColor: 'divider', 
+                      borderRadius: 1.5, 
+                      height: 28, 
+                      width: 28,
+                      bgcolor: isFullscreen ? 'rgba(0, 150, 75, 0.1)' : 'background.paper'
+                    }}
+                    title={isFullscreen ? "Quitter le plein écran" : "Plein écran mobile"}
+                  >
+                    {isFullscreen ? <FullscreenExitIcon sx={{ fontSize: 18 }} /> : <FullscreenIcon sx={{ fontSize: 18 }} />}
+                  </IconButton>
+                  <Chip 
+                    label={isFullscreen ? "Mode Plein Écran" : "Plein Écran Large"} 
+                    size="small" 
+                    variant={isFullscreen ? "filled" : "outlined"} 
+                    color="primary" 
+                    sx={{ fontWeight: 700, display: { xs: 'none', md: 'inline-flex' }, fontSize: '0.7rem' }} 
+                  />
+                </Box>
+              </Box>
+
+              {/* Horizontally scrollable filter chips */}
+              <Box sx={{ 
+                display: 'flex', 
+                gap: 0.75, 
+                overflowX: 'auto', 
+                pb: { xs: 0.5, sm: 0 },
+                scrollbarWidth: 'none',
+                WebkitOverflowScrolling: 'touch',
+                '&::-webkit-scrollbar': { display: 'none' }
+              }}>
+                {(['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const).map((filterKey) => {
+                  const count = filterKey === 'ALL' 
+                    ? tickets.length 
+                    : tickets.filter(t => t.status === filterKey).length;
+                  const label = filterKey === 'ALL' ? 'Tous' : filterKey === 'OPEN' ? 'Ouverts' : filterKey === 'IN_PROGRESS' ? 'En cours' : filterKey === 'RESOLVED' ? 'Résolus' : 'Fermés';
+                  return (
+                    <Chip
+                      key={filterKey}
+                      label={`${label} (${count})`}
+                      size="small"
+                      clickable
+                      onClick={() => setTicketFilter(filterKey)}
+                      color={ticketFilter === filterKey ? 'primary' : 'default'}
+                      variant={ticketFilter === filterKey ? 'filled' : 'outlined'}
+                      sx={{ fontWeight: 700, borderRadius: 2, flexShrink: 0, height: 26, fontSize: '0.72rem' }}
+                    />
+                  );
+                })}
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
+              <TextField
+                size="small"
+                placeholder="Rechercher ticket, client, dossier..."
+                value={ticketSearch}
+                onChange={(e) => setTicketSearch(e.target.value)}
+                sx={{ flex: { xs: 1, sm: 'initial' }, minWidth: { xs: '100%', sm: 200, lg: 280 } }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                      </InputAdornment>
+                    ),
+                    sx: { borderRadius: 2, bgcolor: 'background.paper', height: { xs: 36, sm: 38 }, fontSize: '0.85rem' }
+                  }
+                }}
+              />
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={fetchTickets}
+                disabled={loadingTickets}
+                startIcon={<RefreshIcon sx={{ fontSize: 16 }} />}
+                sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, height: { xs: 34, sm: 38 }, flex: { xs: 1, sm: 'initial' }, fontSize: { xs: '0.75rem', sm: '0.8125rem' } }}
+              >
+                {loadingTickets ? <CircularProgress size={14} sx={{ mr: 0.5 }} /> : null}
+                Actualiser
+              </Button>
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                onClick={handleCreateSampleTicket}
+                sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, height: { xs: 34, sm: 38 }, flex: { xs: 1, sm: 'initial' }, fontSize: { xs: '0.75rem', sm: '0.8125rem' } }}
+              >
+                Nouveau
+              </Button>
+              {!isMobile && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<ViewSidebarIcon />}
+                  onClick={() => setHideTicketList(prev => !prev)}
+                  sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 700, height: 38 }}
+                  title={hideTicketList ? "Afficher la liste des tickets" : "Masquer la liste (Plein écran conversation)"}
+                >
+                  {hideTicketList ? 'Afficher Liste' : 'Masquer Liste'}
+                </Button>
+              )}
+              <IconButton
+                onClick={() => setIsFullscreen(prev => !prev)}
+                color={isFullscreen ? 'primary' : 'default'}
+                sx={{ 
+                  display: { xs: 'none', sm: 'inline-flex' },
+                  border: '1px solid', 
+                  borderColor: 'divider', 
+                  borderRadius: 2, 
+                  height: 38, 
+                  width: 38,
+                  bgcolor: isFullscreen ? 'rgba(0, 150, 75, 0.1)' : 'background.paper'
+                }}
+                title={isFullscreen ? "Quitter le plein écran" : "Passer en plein écran large"}
+              >
+                {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+              </IconButton>
+            </Box>
+          </Paper>
+
+          {/* Main Tickets Interface: Full Wide Screen Layout */}
+          <Box sx={{ 
+            display: 'flex', 
+            flexDirection: { xs: 'column', md: 'row' }, 
+            gap: { xs: 1, sm: 1.5, md: 2 }, 
+            height: isFullscreen 
+              ? { xs: isMobile && selectedTicket ? '100%' : 'calc(100dvh - 130px)', md: 'calc(100vh - 110px)' } 
+              : { xs: 'calc(100vh - 220px)', md: 'calc(100vh - 200px)' },
+            minHeight: isFullscreen ? { xs: '350px', md: '500px' } : { xs: '480px', md: '700px' },
+            width: '100%',
+            flex: 1,
+            overflow: 'hidden'
+          }}>
+            {/* Left List of Tickets (Hidden on mobile if a ticket is selected, or if collapsed on desktop) */}
+            {(!isMobile || !selectedTicket) && !hideTicketList && (
+              <Paper 
+                sx={{ 
+                  width: { xs: '100%', md: '360px', lg: '420px', xl: '480px' }, 
+                  height: '100%',
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  borderRadius: 3, 
+                  overflow: 'hidden',
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  flexShrink: 0
+                }}
+              >
+                {(() => {
+                  const filteredTickets = tickets
+                    .slice()
+                    .reverse()
+                    .filter((t: any) => {
+                      if (ticketFilter !== 'ALL' && t.status !== ticketFilter) return false;
+                      if (ticketSearch.trim()) {
+                        const q = ticketSearch.toLowerCase();
+                        const matchSubject = t.subject?.toLowerCase().includes(q);
+                        const matchUser = t.userName?.toLowerCase().includes(q);
+                        const matchComp = t.companyId?.toLowerCase().includes(q);
+                        return matchSubject || matchUser || matchComp;
+                      }
+                      return true;
+                    });
+
+                  if (filteredTickets.length === 0) {
+                    return (
+                      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 3, textAlign: 'center' }}>
+                        <HelpIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1.5 }} />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.secondary' }}>
+                          Aucun ticket correspondant
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: 'text.disabled', mb: 2 }}>
+                          {tickets.length === 0 ? "Aucun ticket n'a encore été créé sur la plateforme." : "Aucun ticket ne correspond à vos filtres actuels."}
+                        </Typography>
+                        {tickets.length === 0 && (
+                          <Button variant="outlined" size="small" onClick={handleCreateSampleTicket} sx={{ borderRadius: 2, textTransform: 'none' }}>
+                            Générer un ticket d'exemple
+                          </Button>
+                        )}
+                      </Box>
+                    );
+                  }
+
+                  return (
+                    <List sx={{ flex: 1, overflowY: 'auto', p: 0 }}>
+                      {filteredTickets.map((ticket: any) => {
+                        const isSelected = selectedTicket?.id === ticket.id;
+                        const lastMsg = ticket.messages?.[ticket.messages.length - 1];
+                        return (
+                          <React.Fragment key={ticket.id}>
+                            <ListItemButton
+                              selected={isSelected}
+                              onClick={() => setSelectedTicket(ticket)}
+                              sx={{
+                                flexDirection: 'column',
+                                alignItems: 'flex-start',
+                                p: { xs: 1.75, sm: 2 },
+                                transition: 'all 0.15s',
+                                borderLeft: isSelected ? '4px solid #00964b' : '4px solid transparent',
+                                bgcolor: isSelected ? 'rgba(0, 150, 75, 0.07)' : 'transparent',
+                                '&:hover': {
+                                  bgcolor: isSelected ? 'rgba(0, 150, 75, 0.1)' : 'rgba(0,0,0,0.02)'
+                                }
+                              }}
+                            >
+                              <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', mb: 0.5, gap: 1 }}>
+                                <Typography variant="subtitle2" noWrap sx={{ fontWeight: isSelected ? 800 : 700, flex: 1, color: isSelected ? 'primary.main' : 'text.primary' }}>
+                                  {ticket.subject}
+                                </Typography>
+                                <Chip
+                                  label={ticket.status === 'OPEN' ? 'Ouvert' : ticket.status === 'IN_PROGRESS' ? 'En cours' : ticket.status === 'RESOLVED' ? 'Résolu' : 'Fermé'}
+                                  size="small"
+                                  color={ticket.status === 'OPEN' ? 'error' : ticket.status === 'IN_PROGRESS' ? 'warning' : ticket.status === 'RESOLVED' ? 'success' : 'default'}
+                                  sx={{ height: 20, fontSize: '0.65rem', fontWeight: 800 }}
+                                />
+                              </Box>
+
+                              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', mb: 0.5 }}>
+                                <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+                                  {ticket.userName || 'Client'} {ticket.companyId ? `• ${ticket.companyId}` : ''}
+                                </Typography>
+                                <Chip
+                                  label={ticket.priority || 'MEDIUM'}
+                                  size="small"
+                                  variant="outlined"
+                                  color={ticket.priority === 'HIGH' ? 'error' : ticket.priority === 'LOW' ? 'info' : 'default'}
+                                  sx={{ height: 18, fontSize: '0.6rem', fontWeight: 700 }}
+                                />
+                              </Box>
+
+                              {lastMsg && (
+                                <Typography 
+                                  variant="caption" 
+                                  sx={{ 
+                                    color: 'text.secondary', 
+                                    display: '-webkit-box', 
+                                    WebkitLineClamp: 1, 
+                                    WebkitBoxOrient: 'vertical', 
+                                    overflow: 'hidden',
+                                    width: '100%',
+                                    lineHeight: 1.4
+                                  }}
+                                >
+                                  {lastMsg.isAdminResponse ? '👨‍💼 Vous: ' : '👤 '}{lastMsg.message || (lastMsg.attachments?.length ? `[${lastMsg.attachments.length} pièce(s) jointe(s)]` : '')}
+                                </Typography>
+                              )}
+
+                              <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', mt: 0.5, alignItems: 'center' }}>
+                                <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem' }}>
+                                  {new Date(ticket.updatedAt || ticket.createdAt).toLocaleString('fr-DZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                                </Typography>
+                                <Typography variant="caption" sx={{ color: 'primary.main', fontSize: '0.65rem', fontWeight: 700 }}>
+                                  {ticket.messages?.length || 0} échange(s)
+                                </Typography>
+                              </Box>
+                            </ListItemButton>
+                            <Divider />
+                          </React.Fragment>
+                        );
+                      })}
+                    </List>
+                  );
+                })()}
+              </Paper>
+            )}
+
+            {/* Right Ticket Conversation & Details (Hidden on mobile if no ticket is selected) */}
+            {(!isMobile || Boolean(selectedTicket)) && (
+              <Paper 
+                sx={{ 
+                  flex: 1, 
+                  height: '100%',
+                  minWidth: 0,
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  borderRadius: 3, 
+                  overflow: 'hidden',
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  width: '100%'
+                }}
+              >
+                {selectedTicket ? (
+                  <>
+                    {/* Top Bar of Selected Ticket */}
+                    <Box sx={{ 
+                      p: { xs: 1, sm: 1.5, md: 2 }, 
+                      borderBottom: '1px solid', 
+                      borderColor: 'divider', 
+                      display: 'flex', 
+                      flexDirection: 'column',
+                      gap: { xs: 0.75, sm: 1 },
+                      bgcolor: '#f8fafc' 
+                    }}>
+                      {/* Mobile Back Button + Status + Wide Screen Controls */}
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.75 }}>
+                        {isMobile ? (
+                          <Button
+                            size="small"
+                            startIcon={<ArrowBackIcon sx={{ fontSize: 16 }} />}
+                            onClick={() => setSelectedTicket(null)}
+                            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2, px: 1, py: 0.25, minHeight: 28, fontSize: '0.75rem' }}
+                          >
+                            Tickets
+                          </Button>
+                        ) : (
+                          hideTicketList && (
+                            <Button
+                              size="small"
+                              startIcon={<ViewSidebarIcon />}
+                              onClick={() => setHideTicketList(false)}
+                              sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2, px: 1.25, fontSize: '0.8rem' }}
+                            >
+                              Afficher la liste
+                            </Button>
+                          )
+                        )}
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
+                          <Chip
+                            label={selectedTicket.status === 'OPEN' ? 'Ouvert' : selectedTicket.status === 'IN_PROGRESS' ? 'En cours' : selectedTicket.status === 'RESOLVED' ? 'Résolu' : 'Fermé'}
+                            size="small"
+                            color={selectedTicket.status === 'OPEN' ? 'error' : selectedTicket.status === 'IN_PROGRESS' ? 'warning' : selectedTicket.status === 'RESOLVED' ? 'success' : 'default'}
+                            sx={{ fontWeight: 800, height: { xs: 20, sm: 24 }, fontSize: { xs: '0.62rem', sm: '0.7rem' } }}
+                          />
+                          <Chip
+                            label={`#${selectedTicket.id}`}
+                            size="small"
+                            variant="outlined"
+                            sx={{ height: { xs: 20, sm: 24 }, fontSize: { xs: '0.62rem', sm: '0.7rem' }, fontWeight: 700 }}
+                          />
+                          <IconButton
+                            size="small"
+                            onClick={() => setIsFullscreen(prev => !prev)}
+                            title={isFullscreen ? "Quitter plein écran" : "Plein écran large"}
+                            sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, width: { xs: 26, sm: 28 }, height: { xs: 26, sm: 28 } }}
+                          >
+                            {isFullscreen ? <FullscreenExitIcon sx={{ fontSize: { xs: 16, sm: 18 } }} /> : <FullscreenIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />}
+                          </IconButton>
+                        </Box>
+                      </Box>
+
+                      {/* Ticket Title & Metadata */}
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', fontSize: { xs: '0.9rem', sm: '1.2rem', lg: '1.35rem' }, lineHeight: 1.25 }}>
+                          {selectedTicket.subject}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25, fontSize: { xs: '0.7rem', sm: '0.78rem' } }}>
+                          Client: <b>{selectedTicket.userName}</b> • Dossier: <b>{selectedTicket.companyId || 'Défaut'}</b> • {new Date(selectedTicket.createdAt).toLocaleString('fr-DZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        </Typography>
+                      </Box>
+
+                      {/* Status Action Buttons */}
+                      <Box sx={{ 
+                        display: 'flex', 
+                        gap: 0.5, 
+                        alignItems: 'center', 
+                        overflowX: 'auto',
+                        pb: 0.25,
+                        scrollbarWidth: 'none',
+                        WebkitOverflowScrolling: 'touch',
+                        '&::-webkit-scrollbar': { display: 'none' }
+                      }}>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', mr: 0.25, flexShrink: 0, fontSize: '0.72rem' }}>
+                          Statut :
+                        </Typography>
+                        <Button 
+                          variant={selectedTicket.status === 'IN_PROGRESS' ? 'contained' : 'outlined'} 
+                          size="small" 
+                          color="warning" 
+                          onClick={() => handleUpdateTicketStatus('IN_PROGRESS')}
+                          sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, height: 24, fontSize: '0.68rem', px: 1, flexShrink: 0 }}
+                        >
+                          En Cours
+                        </Button>
+                        <Button 
+                          variant={selectedTicket.status === 'RESOLVED' ? 'contained' : 'outlined'} 
+                          size="small" 
+                          color="success" 
+                          onClick={() => handleUpdateTicketStatus('RESOLVED')}
+                          sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, height: 24, fontSize: '0.68rem', px: 1, flexShrink: 0 }}
+                        >
+                          Résolu
+                        </Button>
+                        <Button 
+                          variant={selectedTicket.status === 'CLOSED' ? 'contained' : 'outlined'} 
+                          size="small" 
+                          color="inherit" 
+                          onClick={() => handleUpdateTicketStatus('CLOSED')}
+                          sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, height: 24, fontSize: '0.68rem', px: 1, flexShrink: 0 }}
+                        >
+                          Fermer
+                        </Button>
+                        {selectedTicket.status === 'CLOSED' && (
+                          <Button 
+                            variant="outlined" 
+                            size="small" 
+                            color="info" 
+                            onClick={() => handleUpdateTicketStatus('OPEN')}
+                            sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, height: 24, fontSize: '0.68rem', px: 1, flexShrink: 0 }}
+                          >
+                            Ré-ouvrir
+                          </Button>
+                        )}
+                      </Box>
+                    </Box>
+                    
+                    {/* Messages Stream */}
+                    <Box sx={{ 
+                      flex: 1, 
+                      overflowY: 'auto', 
+                      WebkitOverflowScrolling: 'touch',
+                      p: { xs: 1.25, sm: 2, md: 2.5 }, 
+                      display: 'flex', 
+                      flexDirection: 'column', 
+                      gap: { xs: 1.25, sm: 1.75 }, 
+                      bgcolor: '#f1f5f9' 
+                    }}>
+                      {selectedTicket.messages.map((msg: any) => (
+                        <Box key={msg.id} sx={{ display: 'flex', flexDirection: 'column', alignItems: msg.isAdminResponse ? 'flex-end' : 'flex-start' }}>
+                          <Box sx={{ 
+                            maxWidth: { xs: '96%', sm: '85%', md: '80%', xl: '75%' }, 
+                            p: { xs: 1.25, sm: 1.75 }, 
+                            borderRadius: 2.5, 
+                            bgcolor: msg.isAdminResponse ? '#00964b' : '#ffffff',
+                            color: msg.isAdminResponse ? 'white' : 'text.primary',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                            border: msg.isAdminResponse ? 'none' : '1px solid #e2e8f0'
+                          }}>
+                            <Typography variant="caption" sx={{ fontWeight: 'bold', display: 'block', mb: 0.4, opacity: msg.isAdminResponse ? 0.9 : 0.75, color: msg.isAdminResponse ? '#e6f4ea' : 'text.secondary', fontSize: '0.72rem' }}>
+                              {msg.isAdminResponse ? '👨‍💼 Support Super Admin' : (msg.senderName || selectedTicket.userName || 'Client')}
+                            </Typography>
+                            
+                            {msg.message && (
+                              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.5, fontSize: { xs: '0.82rem', sm: '0.9rem' } }}>
+                                {msg.message}
+                              </Typography>
+                            )}
+
+                            {/* Attachments rendering */}
+                            {msg.attachments && msg.attachments.length > 0 && (
+                              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mt: msg.message ? 1 : 0 }}>
+                                {msg.attachments.map((att: any, idx: number) => {
+                                  const isPdf = att.type === 'application/pdf' || att.name?.toLowerCase().endsWith('.pdf') || att.dataUrl?.startsWith('data:application/pdf');
+                                  return (
+                                    <Box 
+                                      key={idx} 
+                                      sx={{ 
+                                        display: 'flex', 
+                                        alignItems: 'center', 
+                                        gap: 1, 
+                                        p: { xs: 0.75, sm: 1 }, 
+                                        borderRadius: 2, 
+                                        bgcolor: msg.isAdminResponse ? 'rgba(255,255,255,0.15)' : '#f8fafc', 
+                                        border: '1px solid', 
+                                        borderColor: msg.isAdminResponse ? 'rgba(255,255,255,0.2)' : 'divider' 
+                                      }}
+                                    >
+                                      {isPdf ? (
+                                        <>
+                                          <PdfIcon sx={{ color: msg.isAdminResponse ? '#fee2e2' : '#ef4444', fontSize: { xs: 22, sm: 26 } }} />
+                                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                                            <Typography variant="caption" sx={{ fontWeight: 'bold', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
+                                              {att.name}
+                                            </Typography>
+                                            <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '9px' }}>
+                                              PDF • {att.size ? (att.size / (1024 * 1024) >= 1 ? `${(att.size / (1024 * 1024)).toFixed(2)} Mo` : `${(att.size / 1024).toFixed(0)} Ko`) : ''}
+                                            </Typography>
+                                          </Box>
+                                          <IconButton 
+                                            size="small" 
+                                            component="a" 
+                                            href={att.dataUrl} 
+                                            download={att.name} 
+                                            sx={{ color: msg.isAdminResponse ? 'white' : 'inherit' }}
+                                            title="Télécharger PDF"
+                                          >
+                                            <DownloadIcon fontSize="small" />
+                                          </IconButton>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Box 
+                                            component="img" 
+                                            src={att.dataUrl} 
+                                            alt={att.name} 
+                                            onClick={() => setPreviewImage({ src: att.dataUrl, name: att.name })} 
+                                            sx={{ width: { xs: 40, sm: 48 }, height: { xs: 40, sm: 48 }, borderRadius: 1.5, objectFit: 'cover', cursor: 'pointer', border: '1px solid rgba(0,0,0,0.1)' }} 
+                                          />
+                                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                                            <Typography variant="caption" sx={{ fontWeight: 'bold', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
+                                              {att.name}
+                                            </Typography>
+                                            <Typography variant="caption" sx={{ opacity: 0.8, fontSize: '9px' }}>
+                                              Image • {att.size ? (att.size / (1024 * 1024) >= 1 ? `${(att.size / (1024 * 1024)).toFixed(2)} Mo` : `${(att.size / 1024).toFixed(0)} Ko`) : ''}
+                                            </Typography>
+                                          </Box>
+                                          <IconButton 
+                                            size="small" 
+                                            onClick={() => setPreviewImage({ src: att.dataUrl, name: att.name })} 
+                                            sx={{ color: msg.isAdminResponse ? 'white' : 'inherit' }}
+                                            title="Agrandir"
+                                          >
+                                            <ZoomInIcon fontSize="small" />
+                                          </IconButton>
+                                          <IconButton 
+                                            size="small" 
+                                            component="a" 
+                                            href={att.dataUrl} 
+                                            download={att.name} 
+                                            sx={{ color: msg.isAdminResponse ? 'white' : 'inherit' }}
+                                            title="Télécharger image"
+                                          >
+                                            <DownloadIcon fontSize="small" />
+                                          </IconButton>
+                                        </>
+                                      )}
+                                    </Box>
+                                  );
+                                })}
+                              </Box>
+                            )}
+                          </Box>
+                          <Typography variant="caption" sx={{ mt: 0.4, color: 'text.secondary', fontSize: '0.68rem' }}>
+                            {new Date(msg.createdAt).toLocaleString('fr-DZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          </Typography>
+                        </Box>
+                      ))}
+                      <div ref={messagesEndRef} />
+                    </Box>
+
+                    {/* Bottom Reply Box with Quick Canned Responses */}
+                    <Box sx={{ p: { xs: 1, sm: 1.5 }, borderTop: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: 0.75, bgcolor: '#f8fafc' }}>
+                      {/* Canned Quick Responses Chips */}
+                      <Box sx={{ 
+                        display: 'flex', 
+                        gap: 0.5, 
+                        alignItems: 'center', 
+                        overflowX: 'auto', 
+                        pb: 0.25,
+                        scrollbarWidth: 'none',
+                        WebkitOverflowScrolling: 'touch',
+                        '&::-webkit-scrollbar': { display: 'none' }
+                      }}>
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '0.7rem' }}>
+                          <QuickreplyIcon sx={{ fontSize: 14 }} /> Rapide :
+                        </Typography>
+                        {CANNED_RESPONSES.map((canned, idx) => (
+                          <Chip
+                            key={idx}
+                            label={canned.slice(0, 28) + '...'}
+                            size="small"
+                            clickable
+                            onClick={() => setReplyMessage(canned)}
+                            sx={{ fontSize: '0.68rem', height: 24, flexShrink: 0, bgcolor: 'white', border: '1px solid', borderColor: 'divider' }}
+                            title={canned}
+                          />
+                        ))}
+                      </Box>
+
+                      <input
+                        type="file"
+                        ref={adminFileInputRef}
+                        style={{ display: 'none' }}
+                        multiple
+                        accept="image/*,application/pdf,.pdf"
+                        onChange={(e) => {
+                          handleAdminFilesSelected(e.target.files);
+                          if (e.target) e.target.value = '';
+                        }}
+                      />
+
+                      {/* Attachments preview list */}
+                      {replyAttachments.length > 0 && (
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                          {replyAttachments.map((att, idx) => (
+                            <Chip
+                              key={idx}
+                              label={`${att.name} (${att.size ? (att.size / 1024).toFixed(0) + ' Ko' : ''})`}
+                              size="small"
+                              onDelete={() => setReplyAttachments(replyAttachments.filter((_, i) => i !== idx))}
+                              icon={att.type?.includes('pdf') ? <PdfIcon sx={{ fontSize: 14 }} /> : <AttachFileIcon sx={{ fontSize: 14 }} />}
+                              sx={{ bgcolor: 'white', border: '1px solid', borderColor: 'divider', height: 24, fontSize: '0.7rem' }}
+                            />
+                          ))}
+                        </Box>
+                      )}
+
+                      {/* Reply Input Bar */}
+                      <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'flex-end' }}>
+                        <IconButton 
+                          color="primary" 
+                          onClick={() => adminFileInputRef.current?.click()}
+                          sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'white', height: { xs: 38, sm: 42 }, width: { xs: 38, sm: 42 }, flexShrink: 0 }}
+                          title="Joindre image ou PDF (max 2.5 Mo)"
+                        >
+                          <AttachFileIcon sx={{ fontSize: { xs: 18, sm: 20 } }} />
+                        </IconButton>
+                        <TextField 
+                          fullWidth 
+                          placeholder="Répondre au ticket..." 
+                          multiline 
+                          size="small"
+                          minRows={1}
+                          maxRows={3} 
+                          value={replyMessage}
+                          onChange={e => setReplyMessage(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && !e.shiftKey && !isMobile) {
+                              e.preventDefault();
+                              handleReplyTicket();
+                            }
+                          }}
+                          sx={{ 
+                            '& .MuiOutlinedInput-root': { 
+                              bgcolor: 'white', 
+                              borderRadius: 2,
+                              fontSize: { xs: '0.85rem', sm: '0.9rem' },
+                              p: { xs: 1, sm: 1.25 }
+                            } 
+                          }}
+                        />
+                        <Button 
+                          variant="contained" 
+                          endIcon={sendingReply ? <CircularProgress size={14} sx={{ color: 'white' }} /> : <SendIcon sx={{ fontSize: 16 }} />} 
+                          disabled={(!replyMessage.trim() && replyAttachments.length === 0) || sendingReply}
+                          onClick={handleReplyTicket}
+                          sx={{ 
+                            borderRadius: 2, 
+                            px: { xs: 1.5, sm: 2.25 }, 
+                            height: { xs: 38, sm: 42 }, 
+                            fontWeight: 700,
+                            flexShrink: 0,
+                            minWidth: { xs: 38, sm: 90 },
+                            fontSize: { xs: '0.75rem', sm: '0.85rem' }
+                          }}
+                        >
+                          {sendingReply ? '' : (isMobile ? '' : 'Envoyer')}
+                        </Button>
+                      </Box>
+                    </Box>
+                  </>
+                ) : (
+                  <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.disabled', p: 4, textAlign: 'center' }}>
+                    <HelpIcon sx={{ fontSize: 48, mb: 1.5, opacity: 0.4 }} />
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                      Sélectionnez un ticket pour afficher la conversation
+                    </Typography>
+                    <Typography variant="caption" sx={{ mt: 0.5 }}>
+                      Vous pourrez répondre au client, joindre des fichiers justificatifs et changer le statut du ticket.
+                    </Typography>
+                  </Box>
+                )}
+              </Paper>
+            )}
+          </Box>
+        </Box>
+      )}
+
+      {/* TAB 5: CLOUDFLARE SERVICE & EDGE INFRASTRUCTURE */}
+      {tabIndex === 5 && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <CloudflareServiceManager />
+        </Box>
+      )}
+
+      {/* Image Preview Lightbox */}
+      <Dialog
+        open={Boolean(previewImage)}
+        onClose={() => setPreviewImage(null)}
+        maxWidth="md"
+        sx={{ '& .MuiDialog-paper': { bgcolor: 'transparent', boxShadow: 'none', overflow: 'hidden' } }}
+      >
+        <Box sx={{ position: 'relative', bgcolor: '#0f172a', borderRadius: 3, p: 2, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', mb: 1.5, color: 'white' }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'white' }}>
+              {previewImage?.name}
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {previewImage && (
+                <IconButton
+                  size="small"
+                  component="a"
+                  href={previewImage.src}
+                  download={previewImage.name}
+                  sx={{ color: 'white', bgcolor: 'rgba(255,255,255,0.1)' }}
+                  title="Télécharger"
+                >
+                  <DownloadIcon fontSize="small" />
+                </IconButton>
+              )}
+              <IconButton
+                size="small"
+                onClick={() => setPreviewImage(null)}
+                sx={{ color: 'white', bgcolor: 'rgba(255,255,255,0.1)' }}
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Box>
+          </Box>
+          <Box
+            component="img"
+            src={previewImage?.src}
+            alt={previewImage?.name}
+            sx={{
+              maxWidth: '100%',
+              maxHeight: '75vh',
+              objectFit: 'contain',
+              borderRadius: 2
+            }}
+          />
+        </Box>
+      </Dialog>
+
     </Box>
   );
 }

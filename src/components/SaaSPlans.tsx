@@ -99,6 +99,38 @@ export default function SaaSPlans({
     setSubscribeError('');
   };
 
+  const handleChargilyPay = async () => {
+    if (!selectedPlanForModal) return;
+    setIsSubscribing(true);
+    setSubscribeError('');
+    
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/chargily/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          planId: selectedPlanForModal.id,
+          billingCycle: modalBillingCycle
+        })
+      });
+
+      const data = await parseJsonSafe<any>(res);
+      if (res.ok && data?.checkout_url) {
+        window.location.href = data.checkout_url;
+      } else {
+        setSubscribeError(data?.error || "Erreur de connexion avec Chargily Pay.");
+        setIsSubscribing(false);
+      }
+    } catch (err: any) {
+      setSubscribeError(err.message || 'Erreur lors de la redirection vers Chargily.');
+      setIsSubscribing(false);
+    }
+  };
+
   const handleConfirmSubscribe = async () => {
     if (!selectedPlanForModal) return;
     setIsSubscribing(true);
@@ -1012,44 +1044,66 @@ export default function SaaSPlans({
             </Box>
             <Typography variant="body2" sx={{ color: 'text.secondary', whiteSpace: 'pre-line', fontSize: '0.85rem' }}>
               {saasSettings?.paymentInstructions ||
-                'Effectuez votre virement BaridiMob / CCP vers le compte support. Votre accès sera activé instantanément après confirmation.'}
+                '1. Chargily Pay : Paiement instantané par carte CIB ou Edahabia.\n2. Virement classique : Effectuez votre virement BaridiMob/CCP vers le compte support, puis confirmez ci-dessous.'}
             </Typography>
           </Paper>
         </DialogContent>
 
-        <DialogActions sx={{ p: 2.5, pt: 1, gap: 1 }}>
+        <DialogActions sx={{ p: 2.5, pt: 1, gap: 1, flexDirection: { xs: 'column', sm: 'row' } }}>
           <Button
             variant="text"
             color="inherit"
             disabled={isSubscribing}
             onClick={() => setSelectedPlanForModal(null)}
-            sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none' }}
+            sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none', alignSelf: { xs: 'stretch', sm: 'auto' } }}
           >
             {lang === 'ar' ? 'إلغاء' : 'Annuler'}
           </Button>
+          <Box sx={{ flexGrow: 1 }} />
           <Button
-            variant="contained"
+            variant="outlined"
             color="primary"
             disabled={isSubscribing}
             onClick={handleConfirmSubscribe}
-            startIcon={isSubscribing ? <CircularProgress size={18} color="inherit" /> : <CheckIcon />}
             sx={{
               borderRadius: 2.5,
               px: 3,
               py: 1,
               fontWeight: 800,
               textTransform: 'none',
-              boxShadow: '0 4px 12px rgba(0, 150, 75, 0.25)'
+              alignSelf: { xs: 'stretch', sm: 'auto' }
             }}
           >
-            {isSubscribing
-              ? lang === 'ar'
-                ? 'جاري التأكيد...'
-                : 'Validation...'
-              : lang === 'ar'
-              ? 'تأكيد وتفعيل الخطة'
-              : 'Valider & Activer le Forfait'}
+            {lang === 'ar' ? 'تأكيد التحويل البنكي' : 'Valider le Virement'}
           </Button>
+          {saasSettings?.chargilyEnabled !== false && (
+            <Button
+              variant="contained"
+              disabled={isSubscribing}
+              onClick={handleChargilyPay}
+              startIcon={isSubscribing ? <CircularProgress size={18} color="inherit" /> : <CreditCardIcon />}
+              sx={{
+                borderRadius: 2.5,
+                px: 3,
+                py: 1,
+                fontWeight: 800,
+                textTransform: 'none',
+                bgcolor: '#1E1E2D', // E-Chargily typical dark color
+                color: '#fff',
+                '&:hover': { bgcolor: '#2a2a3e' },
+                boxShadow: '0 4px 12px rgba(30, 30, 45, 0.25)',
+                alignSelf: { xs: 'stretch', sm: 'auto' }
+              }}
+            >
+              {isSubscribing
+                ? lang === 'ar'
+                  ? 'جاري التحويل...'
+                  : 'Redirection...'
+                : lang === 'ar'
+                ? 'دفع عبر Chargily Pay'
+                : 'Payer via Chargily Pay (CIB / Edahabia)'}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
     </Box>

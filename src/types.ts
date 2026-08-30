@@ -145,6 +145,9 @@ export interface SaaSPlatformSettings {
   stripeEnabled?: boolean;
   baridiMobEnabled?: boolean;
   bankTransferEnabled?: boolean;
+  chargilyEnabled?: boolean;
+  chargilyApiKey?: string;
+  autoActivateEpayment?: boolean;
 }
 
 export interface User {
@@ -152,6 +155,7 @@ export interface User {
   email: string;
   passwordHash: string;
   name: string;
+  phone?: string;
   role: UserRole;
   createdAt: string;
   googleEmail?: string;
@@ -172,6 +176,34 @@ export interface DatabaseState {
   saasSettings?: SaaSPlatformSettings;
   activeUserSubscription?: UserSubscription;
   allSubscriptions?: UserSubscription[];
+  cloudflare?: CloudflareServiceConfig;
+}
+
+export interface CloudflareServiceConfig {
+  enabled: boolean;
+  zoneId?: string;
+  apiToken?: string;
+  accountEmail?: string;
+  accountId?: string;
+  domain?: string;
+  cdnEnabled: boolean;
+  sslMode: 'off' | 'flexible' | 'full' | 'strict';
+  underAttackMode: boolean;
+  turnstileEnabled: boolean;
+  turnstileSiteKey?: string;
+  turnstileSecretKey?: string;
+  r2StorageEnabled: boolean;
+  r2BucketName?: string;
+  r2AccessKeyId?: string;
+  r2SecretAccessKey?: string;
+  r2PublicDomain?: string;
+  speedOptimizationEnabled: boolean;
+  securityWafEnabled: boolean;
+  geoRestrictionMode: 'OFF' | 'ALGERIA_ONLY' | 'BLOCK_HIGH_RISK';
+  analyticsEnabled: boolean;
+  devModeEnabled?: boolean;
+  lastPurgedAt?: string;
+  lastTestedAt?: string;
 }
 
 export interface DeclarationG50 {
@@ -212,4 +244,26 @@ export interface DeclarationG12 {
   servicesTax: number;
   totalTax: number;
   status: 'FINAL';
+}
+
+export interface SupportTicketMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  message: string;
+  createdAt: string;
+  isAdminResponse: boolean;
+}
+
+export interface SupportTicket {
+  id: string;
+  companyId: string;
+  userId: string;
+  userName: string;
+  subject: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+  priority: 'LOW' | 'MEDIUM' | 'HIGH';
+  messages: SupportTicketMessage[];
+  createdAt: string;
+  updatedAt: string;
 }

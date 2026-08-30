@@ -11,6 +11,7 @@ import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, A
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
 import SupabaseStorageManager from './SupabaseStorageManager';
+import CloudflareServiceManager from './CloudflareServiceManager';
 import ApiDebugLogViewer from './ApiDebugLogViewer';
 import { parseJsonSafe } from '../utils/apiUtils';
 import { clearAppCache } from '../utils/cacheUtils';
@@ -1139,6 +1140,9 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           )}
         </div>
       </div>
+
+      {/* Cloudflare Edge Service Management */}
+      <CloudflareServiceManager />
 
       {/* Supabase Storage Management */}
       <SupabaseStorageManager />

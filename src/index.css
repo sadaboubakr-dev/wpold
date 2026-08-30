@@ -760,3 +760,79 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 .animate-loading-bar {
   animation: loading-bar 1.5s infinite linear;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   CLEAR GREEN HIGHLIGHT & TEXT FX (SHIMMER, GLOW, NEON ACCENT)
+───────────────────────────────────────────────────────────── */
+@keyframes text-shimmer-green {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes green-glow-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.4)) drop-shadow(0 0 24px rgba(52, 211, 153, 0.25));
+  }
+  50% {
+    filter: drop-shadow(0 0 20px rgba(16, 185, 129, 0.65)) drop-shadow(0 0 36px rgba(52, 211, 153, 0.45));
+  }
+}
+
+@keyframes highlight-sweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0.9;
+  }
+}
+
+@keyframes sparkle-float {
+  0%, 100% {
+    transform: translateY(0px) scale(1) rotate(0deg);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateY(-4px) scale(1.15) rotate(15deg);
+    opacity: 1;
+  }
+}
+
+.text-clear-green-gradient {
+  background: linear-gradient(135deg, #047857 0%, #059669 20%, #10b981 40%, #34d399 55%, #10b981 75%, #047857 100%);
+  background-size: 250% 250%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: text-shimmer-green 5s ease infinite;
+}
+
+.text-clear-green-highlight {
+  background: linear-gradient(135deg, #065f46 0%, #059669 25%, #10b981 50%, #34d399 75%, #059669 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: text-shimmer-green 4s ease infinite;
+  display: inline;
+}
+
+.glow-clear-green {
+  animation: green-glow-pulse 3.5s ease-in-out infinite;
+}
+
+.sparkle-animated {
+  animation: sparkle-float 2.5s ease-in-out infinite;
+}
+
