@@ -907,7 +907,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
     return (
       <div className="flex gap-0.5 md:gap-1">
         {chars.map((c, i) => (
-          <span key={i} className="w-4.5 h-5 md:w-5 md:h-6 flex items-center justify-center border border-zinc-400 bg-white font-mono text-[9px] md:text-xs font-black text-black print:border-zinc-400 print:bg-white print:text-black print:text-[7.5px]">
+          <span key={i} className="w-4.5 h-5 md:w-5 md:h-6 flex items-center justify-center border border-zinc-400 bg-white font-mono text-[9px] md:text-xs font-black text-black print:border-zinc-400 print:bg-white print:text-black print:text-[11px]">
             {c.trim() === '' ? '\u00A0' : c}
           </span>
         ))}
@@ -924,7 +924,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
   const renderOfficialRow = (code: string, desc: string | React.ReactNode, baseKey: string, rateStr: string, amt: number, isComputed: boolean = false) => {
     return (
-      <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 border-b border-zinc-300 text-[10px] print:text-[7.5px] hover:bg-zinc-100/60 print:hover:bg-transparent print:border-[#164e8c]">
+      <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 border-b border-zinc-300 text-[10px] print:text-[11px] hover:bg-zinc-100/60 print:hover:bg-transparent print:border-[#164e8c]">
         <div className="w-14 shrink-0 font-black text-center border-r border-zinc-300 flex items-center justify-center bg-white text-black print:text-black print:border-[#164e8c] print:bg-white text-[8px] uppercase tracking-wide">
           {code}
         </div>
@@ -933,7 +933,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         </div>
         <div className="w-40 shrink-0 border-l border-zinc-300 px-1 py-1 flex items-center print:py-0 print:border-[#164e8c]">
           {isComputed ? (
-            <span className="w-full text-end font-mono text-xs font-black pr-2 text-black print:text-black print:text-[8px]">
+            <span className="w-full text-end font-mono text-xs font-black pr-2 text-black print:text-black print:text-[12px]">
               {parseFloat(baseKey)?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           ) : (
@@ -942,14 +942,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               value={customOfficialValues[baseKey] || ''}
               onChange={(e) => handleValChange(baseKey, parseFloat(e.target.value) || 0)}
               placeholder="0.00"
-              className="w-full bg-white text-black border border-zinc-300 rounded-lg py-0.5 px-2 text-end font-mono text-xs font-black text-black print:text-[8px] focus:outline-none focus:border-primary hover:border-zinc-500 transition-all print:bg-transparent print:border-none print:text-black print:text-right print:p-0"
+              className="w-full bg-white text-black border border-zinc-300 rounded-lg py-0.5 px-2 text-end font-mono text-xs font-black text-black print:text-[12px] focus:outline-none focus:border-primary hover:border-zinc-500 transition-all print:bg-transparent print:border-none print:text-black print:text-right print:p-0"
             />
           )}
         </div>
         <div className="w-14 shrink-0 border-l border-zinc-300 text-center flex items-center justify-center font-bold text-black print:text-black print:border-[#164e8c]">
           {rateStr}
         </div>
-        <div className="w-36 shrink-0 border-l border-zinc-300 px-2 py-0.5 flex items-center justify-end font-mono text-[11px] font-black text-black print:text-black print:border-[#164e8c] print:text-[8px]">
+        <div className="w-36 shrink-0 border-l border-zinc-300 px-2 py-0.5 flex items-center justify-end font-mono text-[11px] font-black text-black print:text-black print:border-[#164e8c] print:text-[12px]">
           {amt?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </div>
       </div>
@@ -960,64 +960,105 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
     switch (page) {
       case 1:
         return (
-          <div className="space-y-6 print:space-y-0.5">
-            <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c] relative">
-              <div className="flex items-center justify-between pb-1">
-                <div className="text-left">
-                  <div className="font-extrabold text-sm text-black print:text-black">{enterprise.nom || 'ENTREPRISE NATIONALE'}</div>
-                  <div className="text-[10px] text-zinc-600 print:text-zinc-600 font-mono">NIF: {enterprise.nif || '-'}</div>
-                </div>
-                <div className="bg-white text-black border border-zinc-300 px-2 py-0.5 font-bold text-xs print:bg-white print:text-black">Série G n°50 (2025)</div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-black print:text-black">
-                <div className="text-[8px] text-left font-bold font-sans">Important : La déclaration doit être<br/>déposée à la recette des impôts avant<br/>les vingt premiers jours du mois.</div>
-                <div className="text-[8px] text-right font-bold font-sans">هام : هذا التصريح يجب أن يوضع في قباضة<br/>الضرائب خلال العشرين يوم الأولى من الشهر.</div>
-              </div>
-              <div className="text-center font-bold text-[9px] mt-2 text-black print:text-black">رمز النشاط CODE ACTIVITE</div>
-              <div className="flex justify-center mt-1">
-                 {renderCharBoxes((enterprise.codesActivite || '').replace(/[^0-9a-zA-Z]/g, ''), 6)}
-              </div>
-            </div>
-            <div className="bg-white p-2 rounded-2xl border border-zinc-300 space-y-2 print:space-y-0.5 print:bg-transparent print:border-[#164e8c] print:border-2 text-left print:mb-1">
-              <div className="grid grid-cols-2 gap-2 print:gap-0.5">
-                <div className="space-y-1.5">
-                  <label className="block text-[9px] font-black text-[#686A6C] uppercase tracking-wider print:text-[#164e8c]">NIF (N° d'identification Fiscale)</label>
-                  {renderCharBoxes(enterprise.nif || '123456789012345', 15)}
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block text-[9px] font-black text-[#686A6C] uppercase tracking-wider print:text-[#164e8c]">NIS (N° d'identification Statistique)</label>
-                  {renderCharBoxes(enterprise.nis || '999999999999999', 15)}
+          <div className="space-y-4 print:space-y-1">
+            <div className="flex justify-between items-stretch gap-4 pb-2">
+              {/* Left Column */}
+              <div className="w-[30%]">
+                <div className="border-[1.5px] border-[#164e8c] rounded-[15px] p-2 text-center text-[#164e8c] h-full flex flex-col justify-between">
+                  <div>
+                    <div className="font-bold text-[10px] leading-tight">المديرية العامة للضرائب</div>
+                    <div className="font-bold text-[9px] leading-tight">DIRECTION GENERALE DES IMPOTS</div>
+                    <div className="flex justify-between text-[10px] mt-2 mb-1">
+                      <span>Service</span>
+                      <span>.....................................</span>
+                      <span>المصلحة</span>
+                    </div>
+                  </div>
+                  <div className="border-t-[1.5px] border-dotted border-[#164e8c] pt-2 text-left text-[11px] leading-tight">
+                    <div>Mois/trimestre.........................</div>
+                    <div>Année......................................</div>
+                  </div>
                 </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-2 print:gap-0.5 pt-1 print:pt-0 items-end">
-                <div className="md:col-span-3 print:col-span-3">
-                  <label className="block text-[9px] font-black text-[#686A6C] uppercase mb-1 print:text-[#164e8c]">Forme Juridique</label>
-                  {renderCharBoxes('SARL', 4)}
-                </div>
-                <div className="md:col-span-5 print:col-span-5">
-                  <label className="block text-[9px] font-black text-[#686A6C] uppercase mb-1 print:text-[#164e8c]">Article d'Imposition</label>
-                  {renderCharBoxes(enterprise.ai || '16032456789', 11)}
-                </div>
-                <div className="md:col-span-4 print:col-span-4 text-xs pb-0.5">
-                  <span className="text-[9px] font-bold text-zinc-500 uppercase block print:text-[#164e8c]">Profession / Activité (النشاط أو المهنة)</span>
-                  <span className="font-bold text-black print:text-black print:text-[7.5px]">{'Services du Numérique / Conseil'}</span>
-                </div>
+
+              {/* Center Column */}
+              <div className="flex-1 flex flex-col justify-start items-center text-center font-bold text-[#164e8c] pt-2">
+                <div className="text-[13px] leading-tight mb-2 font-arabic">الضرائب و الرسوم المحصلة فورا أو عن طريق الاقتطاع من المصدر<br/>تصريح يقوم مقام حافظة إشعار بالتسديد</div>
+                <div className="text-[11px] leading-tight font-sans">IMPOTS ET TAXES PERCUS AU COMPTANT OU PAR VOIE DE<br/>RETENUE A LA SOURCE<br/>DECLARATION TENANT LIEU DE BORDEREAU-AVIS DE VERSEMENT</div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:gap-0.5 pt-1 print:pt-0">
-                <div className="text-xs">
-                  <span className="text-[9px] font-bold text-zinc-500 uppercase block print:text-[#164e8c]">M. (nom et prénom - raison sociale) / السيد(ة)</span>
-                  <span className="font-extrabold text-black text-sm print:text-black print:text-[7.5px]">{enterprise.nom}</span>
+
+              {/* Right Column */}
+              <div className="w-[30%] flex flex-col items-end">
+                <div className="font-bold text-[#164e8c] text-[11px] mb-1 font-sans">Série G n°50 (2025)</div>
+                <div className="border-[1.5px] border-[#164e8c] rounded-[15px] p-2 text-[#164e8c] w-full text-[9px] leading-tight text-right">
+                  <div className="font-bold mb-2 font-arabic">هام : هذا التصريح يجب أن يوضع في قباضة<br/>الضرائب خلال العشرين يوم الأولى من الشهر.</div>
+                  <div className="font-bold text-left font-sans">Important : La déclaration doit être<br/>déposée à la recette des impôts avant<br/>les vingt premiers jours du mois.</div>
                 </div>
-                <div className="text-xs">
-                  <span className="text-[9px] font-bold text-zinc-500 uppercase block print:text-[#164e8c]">Adresse / العنوان</span>
-                  <span className="font-semibold text-black print:text-black print:text-[7.5px]">{[enterprise.adresse, enterprise.commune, enterprise.daira, enterprise.wilaya].filter(Boolean).join(', ') || 'Cité des 500 Logements, Alger'}</span>
+                <div className="w-full flex flex-col items-center mt-2">
+                  <div className="font-bold text-[10px] text-[#164e8c]">رمز النشاط CODE ACTIVITE</div>
+                  <div className="mt-1 flex justify-center">
+                    {renderCharBoxes((enterprise.codesActivite || '').replace(/[^0-9a-zA-Z]/g, ''), 4)}
+                  </div>
                 </div>
               </div>
             </div>
 
+            {/* Second Section: Enterprise Details */}
+            <div className="border-[1.5px] border-[#164e8c] rounded-[15px] p-3 text-[#164e8c] space-y-3 relative text-[11px] font-sans">
+              <div className="flex flex-wrap md:flex-nowrap justify-between items-end gap-2">
+                <div className="flex items-center gap-1">
+                  <span className="font-bold text-[10px] whitespace-nowrap">NIF :</span>
+                  {renderCharBoxes(enterprise.nif || '', 15)}
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="font-bold text-[10px] whitespace-nowrap">FORME JURIDIQUE :</span>
+                  {renderCharBoxes(enterprise.formeJuridique?.replace(/[^a-zA-Z]/g, '').slice(0,3) || 'SAR', 3)}
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="font-bold text-[10px] whitespace-nowrap uppercase">Article d'Imposition :</span>
+                  {renderCharBoxes(enterprise.ai || '', 12)}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <span className="font-bold text-[10px]">NIN:</span>
+                {renderCharBoxes(enterprise.nis || '', 15)}
+              </div>
+
+              <div className="flex justify-between items-end">
+                <span className="font-bold">M</span>
+                <div className="flex-1 border-b-[1.5px] border-dotted border-[#164e8c] mx-2 relative mb-[2px]">
+                   <span className="absolute bottom-0 left-2 text-black font-bold text-xs uppercase">{enterprise.nom}</span>
+                </div>
+                <span className="font-bold whitespace-nowrap">: (ة) السيد</span>
+              </div>
+              <div className="flex justify-between text-[10px] px-8 -mt-2 italic">
+                <span>(nom et prénom – raison sociale)</span>
+                <span>(الاسم واللقب - اسم الشركة)</span>
+              </div>
+
+              <div className="flex justify-between items-end">
+                <span className="font-bold">Activité/Profession:</span>
+                <div className="flex-1 border-b-[1.5px] border-dotted border-[#164e8c] mx-2 relative mb-[2px]">
+                   <span className="absolute bottom-0 left-2 text-black font-bold text-xs uppercase truncate w-full">{enterprise.codesActivite || 'Services du Numérique / Conseil'}</span>
+                </div>
+                <span className="font-bold whitespace-nowrap">:النشاط أو المهنة</span>
+              </div>
+              
+              <div className="flex justify-between items-end">
+                <span className="font-bold">Adresse :</span>
+                <div className="flex-1 border-b-[1.5px] border-dotted border-[#164e8c] mx-2 relative mb-[2px]">
+                   <span className="absolute bottom-0 left-2 text-black font-bold text-[11px] uppercase truncate w-full">
+                     {[enterprise.adresse, enterprise.commune, enterprise.daira, enterprise.wilaya].filter(Boolean).join(', ')}
+                   </span>
+                </div>
+                <span className="font-bold whitespace-nowrap">: العنوان</span>
+              </div>
+            </div>
+
               {/* Page 1 Form Table */}
-            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Catégorie de revenus soumis à la retenue à la source (IRG)</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Revenus imposables</div>
@@ -1031,14 +1072,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               {renderOfficialRow('E1M10', '- Sommes payées en rémunération des prestations de Services réalisées par des entreprises étrangères (catégorie IRG)', 'E1M10_base', '24%', E1M10_amt)}
               {renderOfficialRow('E1M20', "- Produits perçus par les inventeurs au titre soit de la concession de licence d'exploitation de leurs brevets, soit de la cession ou concession de marques de fabrique, procédés ou formules de fabrication", 'E1M20_base', '24%', E1M20_amt)}
               {renderOfficialRow('E1M30', '- Sommes versées sous forme de cachets ou droits d’auteurs aux artistes ayant leur domicile fiscal hors d’Algérie', 'E1M30_base', '15%', E1M30_amt)}
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">1</div>
                 <div className="flex-1 px-3 font-black text-black print:text-[#164e8c] text-left flex items-center uppercase tracking-wide">Sous Total A</div>
                 <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black print:text-black font-black">
                   {(customOfficialValues.E1M10_base + customOfficialValues.E1M20_base + customOfficialValues.E1M30_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[7.5px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub1?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[11px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub1?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
 
               <div className="bg-white py-1.5 px-3 border-b border-zinc-300 font-extrabold text-xs text-zinc-800 print:text-[#164e8c] print:border-[#164e8c] print:bg-white uppercase text-left">
@@ -1055,14 +1096,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               {renderOfficialRow('E2M90', '- Plus-values de cession d’actions ou de parts sociales réalisées par des personnes physiques non résidentes', 'E2M90_base', '20%', E2M90_amt)}
               {renderOfficialRow('E2M95', '- Plus-values de cession d’actions ou de parts sociales réalisées par des personnes physiques non résidentes (pays conventionnés)', 'E2M95_base', '...%', 0, true)}
               {renderOfficialRow('E2M100', '- Bénéfices des sociétés étrangères non résidentes (succursale établie en Algérie ou toute autre installation professionnelle)', 'E2M100_base', '15%', E2M100_amt)}
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">2</div>
                 <div className="flex-1 px-3 font-black text-black print:text-[#164e8c] text-left flex items-center uppercase tracking-wide">Sous Total B</div>
                 <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black print:text-black font-black">
                   {(customOfficialValues.E2M10_base + customOfficialValues.E2M20_base + customOfficialValues.E2M30_base + customOfficialValues.E2M50_base + customOfficialValues.E2M60_base + customOfficialValues.E2M70_base + customOfficialValues.E2M80_base + customOfficialValues.E2M90_base + customOfficialValues.E2M100_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[7.5px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub2?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[11px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub2?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
 
               <div className="bg-white py-1.5 px-3 border-b border-zinc-300 font-extrabold text-xs text-zinc-800 print:text-[#164e8c] print:border-[#164e8c] print:bg-white uppercase text-left">
@@ -1072,14 +1113,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               {renderOfficialRow('E1L20', '- Revenus de location à titre civil de biens immobiliers individuels à usage d’habitation', 'E1L20_base', '10%', E1L20_amt)}
               {renderOfficialRow('E1L30', '- Location de locaux à usage commercial ou professionnel', 'E1L30_base', '15%', E1L30_amt)}
               {renderOfficialRow('E1L40', '- Les revenus issus de la location de salles des fêtes, foires, cirques', 'E1L40_base', '15%', E1L40_amt)}
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">3</div>
                 <div className="flex-1 px-3 font-black text-black print:text-[#164e8c] text-left flex items-center uppercase tracking-wide">Sous Total C</div>
                 <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black print:text-black font-black">
                   {(customOfficialValues.E1L10_base + customOfficialValues.E1L20_base + customOfficialValues.E1L30_base + customOfficialValues.E1L40_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[7.5px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub3?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[11px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p1_sub3?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
           </div>
@@ -1088,16 +1129,16 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 2</span>
-              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[7.5px]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 2</span>
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[11px]">
                 TRAITEMENTS ET SALAIRES & SOLDE DE LIQUIDATION IRG / PROFESSIONNEL
               </h3>
             </div>
             
             {/* Traitements et salaires */}
             <div className="space-y-2 print:space-y-0">
-              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Désignation</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Montant Imposable</div>
@@ -1113,22 +1154,22 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 {renderOfficialRow('E2L40', '  O Personnel non résident', 'E2L40_base', 'Barème', E2L40_amt)}
                 {renderOfficialRow('E2L50', '- Primes de rendement, gratification ou autres, ainsi que les rappels y afférents, d’une périodicité autre que mensuelle servies par les employeurs', 'E2L50_base', '10%', E2L50_amt)}
                 {renderOfficialRow('E2L60', '- Sommes versées à des personnes exerçant, en sus de leur activité principale de salarié, une activité d’enseignement, de recherche, de surveillance ou d’assistanat à titre vacataire, ainsi que les rémunérations provenant de toutes activités occasionnelles à caractère intellectuel (montant annuel n’excédant pas 2 000 000 DA)', 'E2L60_base', '10%', E2L60_amt)}
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">4</div>
                   <div className="flex-1 px-3 font-black text-black print:text-[#164e8c] text-left flex items-center uppercase tracking-wide">Sous Total D</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black print:text-black font-black">
                     {(customOfficialValues.E2L20_base + Number(irgSalaires / 0.15) + customOfficialValues.E2L40_base + customOfficialValues.E2L50_base + customOfficialValues.E2L60_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[7.5px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p2_sub4?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[11px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{p2_sub4?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
 
             {/* Solde de liquidation IRG */}
             <div className="space-y-2 pt-4 print:pt-2">
-              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Désignation</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Montant</div>
@@ -1150,13 +1191,13 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 {renderOfficialRow('E3L70', 'Solde de liquidation (A-B)', 'E3L70_val', 'Barème', 0)}
                 {renderOfficialRow('E3L80', 'Excédent de versement (B-A)', 'E3L80_val', '', 0)}
                 {renderOfficialRow('E3L90', 'Minimum d’Imposition', 'E3L90_val', '', 0)}
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">5</div>
                   <div className="flex-1 px-3 font-black text-black print:text-[#164e8c] text-left flex items-center uppercase tracking-wide">Sous Total E</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-zinc-400 print:text-black">
                   </div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[7.5px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">0.00</div>
+                  <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[11px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">0.00</div>
                 </div>
               </div>
             </div>
@@ -1166,13 +1207,13 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 3</span>
-              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[7.5px]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 3</span>
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[11px]">
                 IMPOT SUR LES BENEFICES DES SOCIETES (IBS)
               </h3>
             </div>
-            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Désignation</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Montant Imposable</div>
@@ -1212,14 +1253,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               {renderOfficialRow('E1B160', '- Plus values de cession d’actions ou de parts sociales réalisées par des personnes physiques non résidentes ou morales non résidentes (pays conventionnés)', 'E1B160_base', '...%', 0, true)}
               {renderOfficialRow('E1B170', '- Sommes payées à des sociétés n’ayant pas d’installation permanente en Algérie, en rémunération de prestations de services', 'E1B170_base', '...%', 0, true)}
               
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">6</div>
                 <div className="flex-1 px-3 font-black text-black print:text-[#164e8c] text-left flex items-center uppercase tracking-wide">Sous Total F</div>
                 <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black print:text-black font-black">
                   {(customOfficialValues.E1B10_base + customOfficialValues.E1B20_base + customOfficialValues.E1B30_base + customOfficialValues.E1B100_base + customOfficialValues.E1B110_base + customOfficialValues.E1B120_base + customOfficialValues.E1B130_base + customOfficialValues.E1B140_base + customOfficialValues.E1B150_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[7.5px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{(E1B86_amt + p3_sub6)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono pr-2 text-black font-black print:text-black print:text-[11px] border-l border-zinc-300 px-2 print:border-[#164e8c] flex items-center justify-end">{(E1B86_amt + p3_sub6)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
           </div>
@@ -1228,14 +1269,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 4</span>
-              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[7.5px]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 4</span>
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[11px]">
                 TAXE LOCALE DE SOLIDARITE (TLS)
               </h3>
             </div>
 
-            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Désignation / Régime paiement mensuel</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Base Imposable / calcul</div>
@@ -1246,14 +1287,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               {renderOfficialRow('E3TLS1', '1) Activité de transport par canalisation des hydrocarbures', 'E3_TLS_hydro_base', '3%', E3_TLS_hydro_amt)}
               {renderOfficialRow('E3TLS2', '2) Activités minières (Opérations sans réfraction)', 'E3_TLS_mini_base', '1.5%', E3_TLS_mini_amt)}
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">7</div>
                 <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-[#164e8c] text-left flex items-center">Sous Total 7 (TLS à payer)</div>
                 <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black font-black">
                   {(customOfficialValues.E3_TLS_hydro_base + customOfficialValues.E3_TLS_mini_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[7.5px] flex items-center justify-end">{p4_sub7?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[11px] flex items-center justify-end">{p4_sub7?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
           </div>
@@ -1263,8 +1304,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 5</span>
-              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[7.5px]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 5</span>
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[11px]">
                 DROITS ET TAXES INDIRECTS & DROIT DE TIMBRE
               </h3>
             </div>
@@ -1274,8 +1315,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               <h4 className="text-xs font-black text-zinc-800 print:text-black uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
                 Droits et Taxes Indirects
               </h4>
-              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Nature des taxes indirectes</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Bases d'imposition</div>
@@ -1287,14 +1328,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 {renderOfficialRow('E2E05', 'Taxe intérieure de consommation des tabacs', 'E2_E05_base', '10% Val', E2_E05_amt)}
                 {renderOfficialRow('E2E08', 'Taxe intérieure de consommation sur les bières (Tarif par HL)', 'E2_E08_base', '3610DA/HL', E2_E08_amt)}
 
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">8</div>
                   <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-[#164e8c] text-left flex items-center">Sous Total 8 (Taxes Indirectes)</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black font-black">
                     {(customOfficialValues.E2_E01_base + customOfficialValues.E2_E05_base + customOfficialValues.E2_E08_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[7.5px] flex items-center justify-end">{p5_sub8?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[11px] flex items-center justify-end">{p5_sub8?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1304,8 +1345,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               <h4 className="text-xs font-black text-zinc-800 print:text-black uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
                 Droit de Timbre sur l'Etat
               </h4>
-              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Opérations imposables</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Chiffre d’Affaires Imposable</div>
@@ -1315,12 +1356,12 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
                 {renderOfficialRow('E2E12', 'Droit de Timbre sur factures réglées en espèces (Auto-calculé 1% sur ventes espèces)', String(computedTimbre * 100), '1%', computedTimbre, true)}
 
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">9</div>
                   <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-[#164e8c] text-left flex items-center">Sous Total 9 (Droit de Timbre)</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black font-black">{(computedTimbre * 100)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[7.5px] flex items-center justify-end">{computedTimbre?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[11px] flex items-center justify-end">{computedTimbre?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1331,14 +1372,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 6</span>
-              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[7.5px]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 6</span>
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[11px]">
                 AUTRES TAXES ET CONTRIBUTIONS (Y COMPRIS TAP ET APPRENTISSAGE)
               </h3>
             </div>
 
-            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Désignation de la taxe</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Base d’Imposition</div>
@@ -1353,14 +1394,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               {renderOfficialRow('E2E23', 'Taxe de publicité sur contrats de diffusion', 'E2_E23_base', '1%', E2_E23_amt)}
               {renderOfficialRow('E2E31', 'Taxe d’appui à l’investissement des activités touristiques', 'E2_E31_base', '0.5%', E2_E31_amt)}
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">10</div>
                 <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-[#164e8c] text-left flex items-center">Sous Total 10 (Autres Taxes)</div>
                 <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black font-black">
                   {(totalSalesHT + customOfficialValues.E2_E13_base + customOfficialValues.E2_E14_base + customOfficialValues.E2_E21_base + customOfficialValues.E2_E23_base + customOfficialValues.E2_E31_base)?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[7.5px] flex items-center justify-end">{p6_sub10?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[11px] flex items-center justify-end">{p6_sub10?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
             <p className="text-[10px] text-zinc-500 italic mt-1 leading-normal text-left">
@@ -1373,14 +1414,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 7</span>
-              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[7.5px]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 7</span>
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[11px]">
                 TAXE SUR LE CHIFFRE D’AFFAIRES (TVA COLLECTÉE)
               </h3>
             </div>
 
-            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Détail des opérations assujetties à la TVA</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">CA Imposable (HT)</div>
@@ -1400,7 +1441,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                   {salesHT_9?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {p7_sub11_1?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1410,14 +1451,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               </div>
               {renderOfficialRow('E3B8', 'Productions, prestations, commerce de gros et de détail (Auto-calculé 19%)', String(salesHT_19), '19%', p7_sub11_2, true)}
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">11-2</div>
                 <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-[#164e8c] text-left flex items-center">Total Général de la TVA Collectée (A)</div>
                 <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black font-black">
                   {totalSalesHT?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
                 <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[7.5px] flex items-center justify-end">{tvaCollectee?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[11px] flex items-center justify-end">{tvaCollectee?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
           </div>
@@ -1427,8 +1468,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 8</span>
-              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[7.5px]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 8</span>
+              <h3 className="text-xs font-black uppercase text-[#007A3D] dark:text-[#007A3D] tracking-wider print:text-[#164e8c] print:text-[11px]">
                 TAXE SUR LE CHIFFRE D’AFFAIRES (DÉDUCTIONS & SOLDE TVA)
               </h3>
             </div>
@@ -1438,8 +1479,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               <h4 className="text-xs font-black text-zinc-800 print:text-black uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
                 B/ Déductions à Opérer
               </h4>
-              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Détail des déductions autorisées</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Base calculable</div>
@@ -1450,12 +1491,12 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 {renderOfficialRow('E3B90', 'Précompte TVA antérieur à récupérer (Crédit antérieur déclaré)', String(previousTvaCredit), 'Crédit', previousTvaCredit, true)}
                 {renderOfficialRow('E3B91', 'T.V.A sur achat de biens, matières et services (TVA Déductible sur Achats)', String(purchasesHT_19 + purchasesHT_9), 'Achat', tvaDeductible, true)}
 
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">11-3</div>
                   <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-[#164e8c] text-left flex items-center">Total des Déductions à Opérer (B)</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black font-black">-</div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[7.5px] flex items-center justify-end">{totalTvaDeductible?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[11px] flex items-center justify-end">{totalTvaDeductible?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1465,8 +1506,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               <h4 className="text-xs font-black text-zinc-800 print:text-black uppercase tracking-wider border-s-4 border-[#007A3D] pl-2 text-left">
                 TVA à Payer ou à Reporter
               </h4>
-              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+              <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Règlement final TVA</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">-</div>
@@ -1479,12 +1520,12 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 {renderOfficialRow('E3B120', '(-) TVA nette à payer au titre du mois (C - B) si positif', '-', 'À PAYER', tvaDue, true)}
                 {renderOfficialRow('E3B130', '(-) Précompte à reporter sur le mois suivant (B - C) si négatif', '-', 'REPORT', nextTvaCredit, true)}
 
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[7.5px] border-t border-zinc-300">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-1.5 pr-0 print:border-[#164e8c] print:text-black print:text-[11px] border-t border-zinc-300">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center font-black bg-white">11</div>
                   <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-[#164e8c] text-left flex items-center">TOTAL TVA NETTE À PAYER</div>
                   <div className="w-40 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end text-black font-black">-</div>
                   <div className="w-14 shrink-0 text-center border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center text-zinc-400">-</div>
-                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[7.5px] flex items-center justify-end">{tvaDue?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="w-36 shrink-0 text-end font-mono px-2 border-l border-zinc-300 print:border-[#164e8c] text-black font-black print:text-black print:text-[11px] flex items-center justify-end">{tvaDue?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
               </div>
             </div>
@@ -1495,15 +1536,15 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         return (
           <div className="space-y-6 print:space-y-0.5">
             <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c]">
-              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">Série G N° 50 (2025) - PAGE 9</span>
-              <h2 className="text-sm font-black uppercase tracking-wider print:text-[#164e8c] print:text-[7.5px] text-[#007A3D] dark:text-[#007A3D]">
+              <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest print:text-zinc-800 print:text-[11px]">Série G N° 50 (2025) - PAGE 9</span>
+              <h2 className="text-sm font-black uppercase tracking-wider print:text-[#164e8c] print:text-[11px] text-[#007A3D] dark:text-[#007A3D]">
                 RECAPITULATION DES TAXES À PAYER - تلخيص بـ (دج)
               </h2>
             </div>
 
             {/* Recapitulation Table */}
-            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:border-[#164e8c] print:border-[1.5px] shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[7.5px]">
+            <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-[#164e8c] print:border-[#164e8c] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Ligne</div>
                 <div className="flex-1 px-3 text-left flex items-center">Nature des taxes et impôts liquidés</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Compte d'Imputation</div>
@@ -1512,108 +1553,108 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">1</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">IRG / Retenue à la Source (Prestations)</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IRG / Retenue à la Source (Prestations)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_1?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">2</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">Revenus Capitaux Mobiliers</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Revenus Capitaux Mobiliers</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_2?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">3</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">Revenus Locatifs</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Revenus Locatifs</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_3?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">4</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">IRG / Traitements et Salaires</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IRG / Traitements et Salaires</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_4?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">5</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">IRG / Professionnel</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IRG / Professionnel</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_5?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">6</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">IBS / Bénéfices Sociétés</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IBS / Bénéfices Sociétés</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / M1 à M3</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_6?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">7</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">Taxe Locale de Solidarité (TLS)</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Taxe Locale de Solidarité (TLS)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_7?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">8</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">Droits et Taxes Indirects</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Droits et Taxes Indirects</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_8?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">9</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">Droit de Timbre sur Etat</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Droit de Timbre sur Etat</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201002</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_9?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">10</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">Nature des Autres Taxes (TAP & Formations)</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Nature des Autres Taxes (TAP & Formations)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201002</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_10?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
               <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">11</div>
-                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[7.5px] flex items-center">Taxe sur la Valeur Ajoutée (TVA à payer)</div>
+                <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Taxe sur la Valeur Ajoutée (TVA à payer)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[7.5px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black print:text-black print:text-[11px] border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-end">
                   {recap_11?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-2 pr-0 print:bg-white print:text-black print:text-[7.5px] border-t border-zinc-300">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white text-[11px] font-black text-black py-2 pr-0 print:bg-white print:text-black print:text-[11px] border-t border-zinc-300">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center bg-white font-black">-</div>
                 <div className="flex-1 px-3 uppercase tracking-wide font-black text-black print:text-black text-left flex items-center">Montant Total à Payer (DA) / المجموع الإجمالي</div>
                 <div className="w-40 shrink-0 text-center font-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">-</div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 text-sm font-black text-black border-l border-zinc-300 print:border-[#164e8c] print:text-black print:text-[7.5px] flex items-center justify-end">
+                <div className="w-36 shrink-0 text-end font-mono px-2 text-sm font-black text-black border-l border-zinc-300 print:border-[#164e8c] print:text-black print:text-[11px] flex items-center justify-end">
                   {recap_total?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1621,7 +1662,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
             {/* Certifications & Recette Impots Signatures */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 text-xs">
-              <div className="p-4 bg-white rounded-2xl border border-zinc-300 text-left space-y-4 shadow-sm print:bg-transparent print:border-[#164e8c] print:text-black print:text-[7.5px]">
+              <div className="p-4 bg-white rounded-2xl border border-zinc-300 text-left space-y-4 shadow-sm print:bg-transparent print:border-[#164e8c] print:text-black print:text-[11px]">
                 <div className="font-extrabold text-black border-b border-zinc-300 pb-2 print:border-[#164e8c]">
                   Cadre réservé au contribuable (إطار مخصص للمكلف بالضريبة)
                 </div>
@@ -1632,7 +1673,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                   Certifié sincère et véritable le contenu de la présente déclaration et conforme aux documents comptables.
                 </p>
                 <div className="pt-2 text-[11px] text-black print:text-black space-y-1">
-                  <div>À <span className="font-bold text-black print:text-[7.5px]">Alger</span>, le <span className="font-bold text-black print:text-[7.5px]">{new Date().toLocaleDateString('fr-FR')}</span></div>
+                  <div>À <span className="font-bold text-black print:text-[11px]">Alger</span>, le <span className="font-bold text-black print:text-[11px]">{new Date().toLocaleDateString('fr-FR')}</span></div>
                   <div className="font-bold uppercase pt-1 text-black">Cachet et Signature</div>
                   <div className="h-16 flex items-end justify-start">
                     <span className="text-[10px] text-zinc-600 uppercase tracking-widest border border-dashed border-zinc-400 bg-white px-4 py-2 print:py-0.5 print:px-2 rounded-lg print:border-zinc-400 print:text-zinc-600">Emplacement Griffe</span>
@@ -1640,7 +1681,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="p-4 bg-white rounded-2xl border border-zinc-300 text-left space-y-4 shadow-sm print:bg-transparent print:border-[#164e8c] print:text-black print:text-[7.5px]">
+              <div className="p-4 bg-white rounded-2xl border border-zinc-300 text-left space-y-4 shadow-sm print:bg-transparent print:border-[#164e8c] print:text-black print:text-[11px]">
                 <div className="font-extrabold text-black border-b border-zinc-300 pb-2 print:border-[#164e8c]">
                   Cadre réservé à la recette des impôts (إطار خاص بقباضة الضرائب)
                 </div>
@@ -1663,159 +1704,136 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
       case 10:
         return (
-          <div className="space-y-6 print:space-y-0.5 bg-white text-black">
-            {/* Header Box */}
-            <div className="text-center space-y-1.5 pb-4 border-b border-zinc-300 print:border-[#164e8c] relative">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pb-2">
-                <div className="text-left">
-                  <div className="text-xs font-black uppercase text-black print:text-black">{enterprise.nom || 'ENTREPRISE NATIONALE'}</div>
-                  <div className="text-[9px] text-zinc-600 font-mono font-bold">NIF : {enterprise.nif || '-'}</div>
-                  <div className="text-[9px] text-zinc-600 font-mono font-bold">AI : {enterprise.ai || '-'}</div>
-                </div>
-                <div className="text-center flex-1">
-                  <span className="block text-[10px] font-bold text-zinc-600 uppercase tracking-widest print:text-zinc-800 print:text-[7.5px]">
-                    Série G N° 50 (2025) - PAGE 10 / 10
-                  </span>
-                  <h2 className="text-sm md:text-base font-black uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D] print:text-black">
-                    BORDEREAU D'AVIS DE VERSEMENT & QUITTANCE OFFICIELLE
-                  </h2>
-                  <h3 className="text-xs font-bold text-black font-sans">
-                    وصل الدفع والتصديق الرسمي - قباضة الضرائب
-                  </h3>
-                </div>
-                <div className="text-right text-[9px] font-mono font-bold text-zinc-700 bg-white border border-zinc-300 p-2 rounded-xl">
-                  <div>Mois : <span className="text-black font-black">{selectedMonth}</span></div>
-                  <div>Exercice : <span className="text-black font-black">{selectedMonth.split('-')[0] || enterprise.exercice || String(new Date().getFullYear())}</span></div>
-                </div>
-              </div>
-            </div>
-
-            {/* Enterprise Identification Card */}
-            <div className="bg-white p-3 rounded-2xl border border-zinc-300 space-y-2 text-left shadow-sm">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div>
-                  <span className="text-[9px] font-bold text-zinc-500 uppercase block">Raison Sociale / Nom</span>
-                  <span className="font-extrabold text-black text-sm">{enterprise.nom || '-'}</span>
-                </div>
-                <div>
-                  <span className="text-[9px] font-bold text-zinc-500 uppercase block">Forme Juridique & Régime</span>
-                  <span className="font-bold text-black">{enterprise.formeJuridique || 'SARL'} - {enterprise.regime || 'Régime du Réel'}</span>
-                </div>
-                <div>
-                  <span className="text-[9px] font-bold text-zinc-500 uppercase block">Activité Principale</span>
-                  <span className="font-bold text-black">{enterprise.codesActivite || 'Prestations & Commerce'}</span>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-2 border-t border-zinc-200 text-xs font-mono">
-                <div><span className="text-[9px] font-bold text-zinc-500 block font-sans">NIF :</span> <span className="font-black text-black">{enterprise.nif || '-'}</span></div>
-                <div><span className="text-[9px] font-bold text-zinc-500 block font-sans">NIS :</span> <span className="font-black text-black">{enterprise.nis || '-'}</span></div>
-                <div><span className="text-[9px] font-bold text-zinc-500 block font-sans">RC :</span> <span className="font-black text-black">{enterprise.rc || '-'}</span></div>
-                <div><span className="text-[9px] font-bold text-zinc-500 block font-sans">AI :</span> <span className="font-black text-black">{enterprise.ai || '-'}</span></div>
-              </div>
-            </div>
-
-            {/* Bordereau Recapitulatif Table */}
-            <div className="border border-zinc-300 rounded-2xl overflow-x-auto shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-zinc-700 uppercase tracking-wider py-2">
-                <div className="w-14 text-center shrink-0 border-r border-zinc-300 flex items-center justify-center">N°</div>
-                <div className="flex-1 px-3 text-left flex items-center">Nature de l'Impôt / Droit Liquidé (G50)</div>
-                <div className="w-40 text-center shrink-0 border-l border-zinc-300 flex items-center justify-center">Mode de Règlement</div>
-                <div className="w-36 text-center shrink-0 border-l border-zinc-300 flex items-center justify-center">Montant Dû (DA)</div>
-              </div>
-
-              <div className="flex min-w-[600px] md:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-2 text-left hover:bg-zinc-50/50">
-                <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 flex items-center justify-center">1</div>
-                <div className="flex-1 px-3 font-semibold text-black flex items-center">Taxe sur la Valeur Ajoutée (TVA Nette à Payer)</div>
-                <div className="w-40 shrink-0 text-center font-mono text-zinc-700 border-l border-zinc-300 flex items-center justify-center">Chèque / Virement</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black border-l border-zinc-300 flex items-center justify-end">
-                  {tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </div>
-              </div>
-
-              <div className="flex min-w-[600px] md:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-2 text-left hover:bg-zinc-50/50">
-                <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 flex items-center justify-center">2</div>
-                <div className="flex-1 px-3 font-semibold text-black flex items-center">Taxe sur l'Activité Professionnelle (TAP)</div>
-                <div className="w-40 shrink-0 text-center font-mono text-zinc-700 border-l border-zinc-300 flex items-center justify-center">Chèque / Virement</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black border-l border-zinc-300 flex items-center justify-end">
-                  {tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </div>
-              </div>
-
-              <div className="flex min-w-[600px] md:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-2 text-left hover:bg-zinc-50/50">
-                <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 flex items-center justify-center">3</div>
-                <div className="flex-1 px-3 font-semibold text-black flex items-center">IRG sur Traitements et Salaires (Personnel)</div>
-                <div className="w-40 shrink-0 text-center font-mono text-zinc-700 border-l border-zinc-300 flex items-center justify-center">Chèque / Virement</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black border-l border-zinc-300 flex items-center justify-end">
-                  {irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </div>
-              </div>
-
-              <div className="flex min-w-[600px] md:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-2 text-left hover:bg-zinc-50/50">
-                <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 flex items-center justify-center">4</div>
-                <div className="flex-1 px-3 font-semibold text-black flex items-center">Droits de Timbre et Autres Taxes Liquidées</div>
-                <div className="w-40 shrink-0 text-center font-mono text-zinc-700 border-l border-zinc-300 flex items-center justify-center">Numéraire / Chèque</div>
-                <div className="w-36 shrink-0 text-end px-2 font-mono text-xs font-black text-black border-l border-zinc-300 flex items-center justify-end">
-                  {(recap_total - tvaDue - tapTax - irgSalaires > 0 ? recap_total - tvaDue - tapTax - irgSalaires : 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </div>
-              </div>
-
-              <div className="flex min-w-[600px] md:min-w-0 bg-white text-xs font-black text-black py-2.5 pr-0 border-t-2 border-zinc-400">
-                <div className="w-14 text-center shrink-0 border-r border-zinc-300 flex items-center justify-center bg-white font-black">-</div>
-                <div className="flex-1 px-3 uppercase tracking-wider font-black text-black text-left flex items-center text-sm">
-                  MONTANT TOTAL DU VERSEMENT (DA) / المجموع الإجمالي للدفع
-                </div>
-                <div className="w-40 shrink-0 text-center font-black border-l border-zinc-300 flex items-center justify-center text-xs text-[#007A3D]">
-                  ORDRE DE VIREMENT
-                </div>
-                <div className="w-36 shrink-0 text-end font-mono px-2 text-base font-black text-black border-l border-zinc-300 flex items-center justify-end">
-                  {recap_total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </div>
-              </div>
-            </div>
-
-            {/* Certifications & Signatures (Two-Box Official Design) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-xs">
-              <div className="p-4 bg-white rounded-2xl border border-zinc-300 text-left space-y-4 shadow-sm">
-                <div className="font-extrabold text-black border-b border-zinc-300 pb-2">
-                  Cadre A : Réservé au Déclarant (المكلف بالضريبة)
-                </div>
-                <p className="italic text-black leading-relaxed text-[11px]">
-                  "أنا الموقع أدناه، أصرح بصحة وصدق البيانات الواردة في هذا الجدول وتطابقها التام مع السجلات المحاسبية"
+          <div className="space-y-4 print:space-y-0.5 bg-white text-black font-sans leading-tight">
+            {/* Header Box (Replaces the custom quittance header with a simple table layout representing Page 10 text) */}
+            <div className="border-[1.5px] border-[#164e8c] rounded-[15px] overflow-hidden divide-x-[1.5px] divide-[#164e8c] grid grid-cols-3 print:grid-cols-3 text-[9px] print:text-[12px] bg-white h-[980px] print:h-[1050px]">
+              
+              {/* Column 1 (Right in Arabic, but displayed left-to-right structurally here unless RTL is enforced) */}
+              <div className="p-3 space-y-4 text-right flex flex-col items-end border-r-[1.5px] border-[#164e8c] bg-white print:bg-white">
+                <h3 className="w-full text-center font-black text-[11px] mb-2 bg-[#d7e5f0] border-[1.5px] border-[#164e8c] py-1 font-arabic">كيفية تسديد الضريبة</h3>
+                
+                <p className="font-bold text-justify font-arabic" dir="rtl">
+                  يوصى المكلف بالضريبة ، أن يقوم بالدفع عن طريق صك بنكي، بريدي أو صك خزينة و ذلك عن طريق ارسال تصريحه لقابض الضرائب ، المختص اقليميا، مدعوما بالصك.
                 </p>
-                <p className="text-black font-medium text-[11px] leading-relaxed">
-                  Je soussigné(e), certifie sincères et véritables les indications portées sur le présent bordereau et conformes aux écritures comptables.
+                <p className="font-bold text-justify font-arabic" dir="rtl">
+                  بإمكان المكلف بالضريبة ، الوفاء بالحقوق و الرسوم، المستحقة عليه ،عن طريق تحويل بريدي، مع ايداع التصريح مرفقا بوصل التحويل البريدي، لدى قابض الضرائب المختص اقليميا.
                 </p>
-                <div className="pt-2 text-[11px] text-black space-y-2">
-                  <div>À <span className="font-bold text-black">{enterprise.commune || 'Alger'}</span>, le <span className="font-bold text-black">{new Date().toLocaleDateString('fr-FR')}</span></div>
-                  <div className="font-bold uppercase text-black">Nom, Qualité & Signature du Déclarant</div>
-                  <div className="h-20 flex items-end justify-start">
-                    <span className="text-[10px] text-zinc-500 uppercase tracking-widest border border-dashed border-zinc-400 bg-zinc-50/60 px-4 py-2 rounded-lg">
-                      Cachet de l'Entreprise et Griffe
-                    </span>
+                <p className="font-bold text-justify font-arabic" dir="rtl">
+                  في حال اذا ما كان المكلف بالضريبة، ال يمسك حساب بنكي أو بريدي، بمقدوره الوفاء بالحقوق الجبائية الواقعة على عاتقه، عن طريق حوالة ورقية، محررة باسم قابض الضرائب المختص اقليميا وذلك باللجوء الى مكتب البريد األقرب اليه.
+                </p>
+                <p className="font-bold text-justify font-arabic" dir="rtl">
+                  في هذه الحالة، يتّم ارسال التصريح، لقابض الضرائب مرفقا بتبرير التح ويل البريدي ،الذي يسلمه له مكتب البريد.
+                </p>
+                <p className="font-bold text-justify font-arabic" dir="rtl">
+                  أخيرا،ً في حالة لم تتاح للمكلف بالضريبة، امكانية استعمال كيفيات الدفع السابقة الذكر، يبقى بإمكانه الوفاء بالحقوق المستحقة عليه ،نقدا،ً لدى قابض الضرائب المختص اقليميا.
+                </p>
+
+                <p className="font-bold mt-6 text-justify font-arabic" dir="rtl">
+                  1 / يتعين على المكلفين بالضريبة، التابعين لنظام الربح الحقيقي و النظام المبسط للمهن غير التجارية والخاضعين لضرائب و رسوم مستحقة الدفع فوريا أو عن طريق اإلقتطاع من المصدر، ايداع هذا التصريح، الذي يعد بمثابة جدول إشعار خاص بالدفع، لدى قابض الضرائب التابع لدائرة اختصاصهم اإلقليمية، و ذلك خالل العشرون يوم األولى من الشهر أو الثلاثي المدني الذي انجزت خلاله العمليات الخاضعة للضريبة أو الذي تمّ خلاله الاقتطاع من المصدر.
+                </p>
+                <p className="text-justify font-bold font-arabic" dir="rtl">
+                  المواد: 110، 121، 129-1، 159-1، 355 و 364 مكرر1-3 من قانون الضرائب المباشرة و الرسوم المماثلة.
+                </p>
+                <p className="text-justify font-bold font-arabic" dir="rtl">
+                  المواد: 28 ، 76 ، 78 مكرر و 88 من قانون الرسوم على رقم الأعمال.
+                </p>
+
+                <p className="font-bold mt-4 text-justify font-arabic" dir="rtl">
+                  2 / إذا لم يتجاوز مبلغ الحقوق المدفوعة، خلال السنة، قيمة المائة و خمسين ألف دينار ( 150.000دج)، فإنه بإمكان المكلف بالضريبة ، خلال السنة الموالية، ايداع تصريحه كل ثلاثة شهور و تسديد الحقوق و الرسوم المستحقة عليه، خلال العشرة أيام األولى من الشهر الذي يلي الثلاثي المدني ( المادة 371 من قانون الضرائب المباشرة و الرسوم المماثلة).
+                </p>
+              </div>
+
+              {/* Column 2 (Middle) */}
+              <div className="space-y-4">
+                <div className="bg-white print:bg-white p-3 border-b-[1.5px] border-[#164e8c]">
+                  <h3 className="w-full text-center font-black text-[11px] mb-2 bg-[#d7e5f0] border-[1.5px] border-[#164e8c] py-1 font-arabic">تــــنـــويــــــه</h3>
+                  
+                  <p className="font-bold text-justify text-right font-arabic" dir="rtl">
+                    3 / يتعين على المكلفين بالضريبة الخاضعين للضريبة على أرباح الشركات (IBS) و / أو الضريبة التكميلية على أرباح الشركات (ICBS) دفع ثلاثة (03) تسبيقات على الحساب، على التوالي، خلال العشرون يوم الأولى من شهر مارس، جوان و نوفمبر من السنة موضوع الفرض الضريبي.
+                    <br/>يتّم تسديد رصيد التصفية، في أجل أقصاه اليوم العشرين ( 20) من الشهر الذ ي يلي التاريخ المحدد إليداع التصريح السنوي على الأرباح (سلسلة ج رقم 04).
+                  </p>
+                  
+                  <p className="font-bold text-justify text-right mt-3 font-arabic" dir="rtl">
+                    4 / يتعين على المكلفين بالضريبة الخاضعين للضريبة على الدخل الإجمالي (IRG)، صنف الأرباح الصناعية و التجارية و صنف الأرباح غير التجارية، دفع تسبيقين (02) على الحساب، على التوالي، خلال العشرون يوم الأولى من شهر مارس و جوان من السنة موضوع الفرض الضريبي.
+                    <br/>يتّم تسديد رصيد التصفية، في أجل أقصاه اليوم العشرين (20) من الشهر الذ ي يلي التاريخ المحدد إليداع التصريح السنوي للضريبة على الدخل الإجمالي، صنف الأرباح الصناعية و التجارية أو صنف الأرباح غير التجارية (سلسلة ج رقم 11 و سلسلة رقم 13).
+                  </p>
+                  
+                  <p className="font-bold text-justify text-right mt-3 font-arabic" dir="rtl">
+                    5 / يستعمل المكلفين بالضريبة، الخاضعين لنظام الضريبة الجزافية الوحيدة، هذا النموذج من التصريح، لتسديد الضرائب و الرسوم فيما عدا تلك المتعلقة بالضريبة الجزافية الوحيدة و الضريبة على الدخل الإجمالي، صنف الأجور.
+                  </p>
+                  
+                  <p className="font-bold text-justify text-right mt-3 font-arabic" dir="rtl">
+                    6 / يترتب عن الإيداع المتأخر لهذا التصريح، لا سيما ذلك المتعلق بالرسم على القيمة المضافة، الرسم المحلي للتضامن، الضريبة على الدخل الإجمالي /صنف الأجور و غيرها من الاقتطاعات من المصدر، تطبيق غرامة بنسبة %10 من مبلغ الحقوق.
+                  </p>
+                </div>
+
+                <div className="p-3">
+                  <h3 className="w-full text-center font-black text-[11px] mb-2 bg-[#d7e5f0] border-[1.5px] border-[#164e8c] py-1">Rappel</h3>
+                  <div className="space-y-3 font-semibold text-justify">
+                    <p>
+                      <strong>3/</strong>Les contribuables soumis à l'Impôt sur le Bénéfice des Sociétés (IBS) et/ou à l'Impôt Complémentaire sur le Bénéfice des Sociétés (ICBS), sont tenus de verser trois (03) acomptes provisionnels, respectivement, dans les vingt (20) premiers jours des mois de mars, juin et novembre au cours de l'année objet d'imposition ;
+                    </p>
+                    <p>
+                      Le solde de liquidation de ces impôts est acquitté au plus tard le vingt (20) du mois qui suit la date limite du dépôt de la déclaration annuelle des bénéfices, série Gn°4. (Article 356 du CIDTA).
+                    </p>
+                    <p>
+                      <strong>4/</strong>Les contribuables relevant de l'Impôt sur le Revenu Global (IRG), catégories BIC et BNC, doivent s'acquitter de deux (02) acomptes provisionnels, respectivement, dans les vingt (20) premiers jours des mois de mars et juin au cours de l'année objet d'imposition ;
+                    </p>
+                    <p>
+                      Le solde de liquidation de ces impôts est acquitté au plus tard le vingt (20) du mois qui suit la date limite pour le dépôt des déclarations annuelles IRG/BIC-BNC, série Gn°11 et série Gn°13.
+                    </p>
+                    <p>
+                      En ce qui concerne l'Impôt sur le Revenu Global (IRG), catégorie des revenus agricoles, un seul acompte est payé entre le 20 septembre et le 20 octobre.
+                    </p>
+                    <p className="italic">(Article 355 du CIDTA)</p>
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 bg-white rounded-2xl border border-zinc-300 text-left space-y-4 shadow-sm">
-                <div className="font-extrabold text-black border-b border-zinc-300 pb-2">
-                  Cadre B : Réservé à la Recette des Impôts (قباضة الضرائب)
+              {/* Column 3 (Left in Arabic, Right in French) */}
+              <div className="p-3 space-y-4 border-l-[1.5px] border-[#164e8c] bg-white print:bg-white">
+                <h3 className="w-full text-center font-black text-[11px] mb-2 bg-[#d7e5f0] border-[1.5px] border-[#164e8c] py-1">Mode de paiement de l'Impôt</h3>
+                
+                <div className="space-y-3 font-semibold text-justify">
+                  <p>
+                    Il est recommandé au contribuable le paiement par <strong>chèque bancaire, postal ou trésor</strong>, en adressant au Receveur des impôts de sa circonscription la présente déclaration appuyée du chèque.
+                  </p>
+                  <p>
+                    Il peut également s'acquitter de ses droits et taxes par <strong>virement postal</strong> en adressant au Receveur concerné, la déclaration accompagnée d'un chèque de virement postal.
+                  </p>
+                  <p>
+                    Au cas où il ne dispose pas d'un compte bancaire ou postal, le contribuable a la faculté de se libérer de sa dette fiscale, par <strong>Mandat carte</strong>, libellé au nom du Receveur des impôts concerné, auprès de n'importe quel bureau de poste. La déclaration est alors adressée au Receveur des impôts, appuyée du justificatif de versement délivré par le bureau de poste.
+                  </p>
+                  <p>
+                    Enfin, il lui reste toujours la possibilité dans le cas où les modes de paiement cités ci-dessus ne peuvent être utilisés, de s'acquitter en <strong>espèces</strong> à la caisse du receveur des impôts territorialement compétent, lors de dépôt de la déclaration.
+                  </p>
                 </div>
-                <div className="space-y-2 font-medium text-black leading-relaxed text-[11px]">
-                  <div>Déclaration enregistrée sous le N° : <span className="font-mono font-bold text-zinc-800">....................................</span></div>
-                  <div>Mode de règlement : [ ] Chèque  [ ] Virement  [ ] Télé-déclaration</div>
-                  <div>Banque / Agence : <span className="font-mono font-bold text-zinc-800">....................................................................</span></div>
-                  <div>Prise en recette sous la quittance N° : <span className="font-mono font-bold text-zinc-800">..................................</span></div>
-                  <div>Montant perçu en chiffres et en lettres : <span className="font-mono font-bold text-black">{recap_total.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span></div>
-                </div>
-                <div className="pt-2 text-[11px] text-black space-y-2">
-                  <div className="font-bold uppercase text-black">Le Receveur des Impôts (Visa & Timbre Humide)</div>
-                  <div className="h-16 flex items-end justify-start">
-                    <span className="text-[10px] text-zinc-500 uppercase tracking-widest border border-dashed border-zinc-400 bg-zinc-50/60 px-4 py-2 rounded-lg">
-                      Cachet Officiel de la Recette
-                    </span>
-                  </div>
+
+                <div className="space-y-3 mt-8 font-semibold text-justify border-t-[1.5px] border-[#164e8c] pt-4">
+                  <p>
+                    <strong>5/</strong>Les contribuables relevant du régime de l'IFU utiliseront le présent modèle de déclaration pour le paiement des impôts et taxes autres que l'IFU et l'IRG/ Traitements et salaires.
+                  </p>
+                  <p>
+                    <strong>6/</strong>Le dépôt tardif de la déclaration au titre, notamment de la TVA, TLS, IRG /Traitements et salaires et autres retenues à la source, donne lieu à une pénalité égale à 10% des droits dus.
+                  </p>
+                  <p>
+                    Cette pénalité est portée à 25% après mise en demeure du contribuable par l'administration de régulariser sa situation dans un délai d'un mois.
+                  </p>
+                  <p>
+                    Le défaut de déclaration à l'issue de ce délai d'un mois, entraîne la taxation d'office avec application de la pénalité de 25 % citée ci-dessus et l'émission d'un rôle.
+                  </p>
+                  <p>
+                    <strong>7/</strong>Le paiement tardif de ces droits et taxes donne lieu à la perception d'une pénalité de retard de 10%.
+                  </p>
+                  <p>
+                    Une astreinte de 3% par mois ou fraction de mois de retard est appliquée, en sus de la pénalité de 10 % citée ci-dessus avec un maximum de 25% (Article 402 du CIDTA).
+                  </p>
+                  <p>
+                    <strong>8/</strong>Le dépôt tardif de la déclaration, tenant lieu de bordereau-avis de versement, série G n°50, portant la mention « néant », donne lieu à l'application d'une pénalité de 500 DA, par obligation fiscale (Article 364 quinquies du CIDTA).
+                  </p>
                 </div>
               </div>
+
             </div>
           </div>
         );
@@ -1848,12 +1866,12 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
       {/* Informative Header Banner (BilanTCR Style) */}
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 print:hidden">
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-black dark:text-zinc-100 tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-black text-slate-900 dark:text-zinc-100 tracking-tight flex items-center gap-2">
             <FileText className="w-7 h-7 text-primary" />
             Déclaration Fiscale (G50)
           </h1>
-          <p className="text-sm text-zinc-400 font-medium flex items-center gap-1.5">
-            <Scale className="w-3.5 h-3.5 text-zinc-500" />
+          <p className="text-sm text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5">
+            <Scale className="w-3.5 h-3.5 text-primary/70" />
             Déclaration mensuelle des impôts et taxes (TVA, TAP, IRG, IBS) conforme au système fiscal algérien.
           </p>
         </div>
@@ -1861,7 +1879,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={handleRefill}
-            className="inline-flex items-center gap-2 px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer border border-zinc-700"
+            className="inline-flex items-center gap-2 px-3 py-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-750 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-zinc-700 shadow-xs"
             title="Réinitialiser les ajustements et paramètres"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -1870,7 +1888,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
           <button
             onClick={runComplianceCheck}
-            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-primary/10 transition-all cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-primary/15 transition-all cursor-pointer active:scale-95"
           >
             <CheckSquare className="w-4 h-4" />
             Vérifier conformité G50
@@ -1879,7 +1897,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
           <button
             onClick={handleExportPDF}
             disabled={isExporting}
-            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-zinc-800 border border-zinc-700 text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md hover:bg-zinc-700 cursor-pointer active:scale-95 disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-xs hover:bg-slate-50 dark:hover:bg-zinc-750 cursor-pointer active:scale-95 disabled:opacity-50"
             title="Exporter en PDF officiel 10 pages"
           >
             <Download className="w-4 h-4 text-primary" />
@@ -1888,42 +1906,42 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
           <button
             onClick={handlePrint}
-            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-zinc-800 border border-zinc-700 text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md hover:bg-zinc-700 cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-xs hover:bg-slate-50 dark:hover:bg-zinc-750 cursor-pointer active:scale-95"
             title="Imprimer directement"
           >
-            <Printer className="w-4 h-4 text-primary-400" />
+            <Printer className="w-4 h-4 text-primary" />
             Imprimer
           </button>
 
           <button
             onClick={handleSaveDeclaration}
             disabled={isSaving}
-            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-primary/10 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-primary/15 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
           >
             {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Enregistrer
           </button>
 
           {/* Month selector */}
-          <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">
-            <Calendar className="w-3.5 h-3.5 text-zinc-400" />
-            <label className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">Mois :</label>
+          <div className="flex items-center gap-2 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl px-3 py-2 shadow-xs">
+            <Calendar className="w-3.5 h-3.5 text-primary" />
+            <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-wider">Mois :</label>
             <input
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-transparent border-none p-0 text-xs focus:outline-none font-mono font-bold text-zinc-200 cursor-pointer"
+              className="bg-transparent border-none p-0 text-xs focus:outline-none font-mono font-bold text-slate-900 dark:text-zinc-100 cursor-pointer"
             />
           </div>
 
           {/* Status Badge */}
           {isAlreadyDeclared ? (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-extrabold rounded-xl text-[10px] uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-extrabold rounded-xl text-[10px] uppercase tracking-wider shadow-xs">
               <ShieldCheck className="w-3.5 h-3.5" />
               Déclaré ({existingDeclarationForSelectedMonth?.status || 'Validé'})
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 font-extrabold rounded-xl text-[10px] uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-extrabold rounded-xl text-[10px] uppercase tracking-wider shadow-xs">
               <AlertTriangle className="w-3.5 h-3.5" />
               Projet non déclaré
             </div>
@@ -1932,14 +1950,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
       </div>
 
       {/* Sub tabs navigation (Exact BilanTCR Style) */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-zinc-800/60 pb-3.5 print:hidden">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 dark:border-zinc-800/60 pb-3.5 print:hidden">
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setSubTab('form')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
               subTab === 'form'
-                ? 'bg-primary text-white font-extrabold shadow-md'
-                : 'bg-zinc-900/60 text-zinc-400 hover:text-white border border-zinc-800/60 hover:bg-zinc-850'
+                ? 'bg-primary text-white font-extrabold shadow-md shadow-primary/20'
+                : 'bg-slate-100 dark:bg-zinc-900/60 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-zinc-800/60 hover:bg-slate-200/70 dark:hover:bg-zinc-850 shadow-xs'
             }`}
           >
             <Calculator className="w-4 h-4" />
@@ -1950,8 +1968,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             onClick={() => setSubTab('history')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
               subTab === 'history'
-                ? 'bg-primary text-white font-extrabold shadow-md'
-                : 'bg-zinc-900/60 text-zinc-400 hover:text-white border border-zinc-800/60 hover:bg-zinc-850'
+                ? 'bg-primary text-white font-extrabold shadow-md shadow-primary/20'
+                : 'bg-slate-100 dark:bg-zinc-900/60 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-zinc-800/60 hover:bg-slate-200/70 dark:hover:bg-zinc-850 shadow-xs'
             }`}
           >
             <History className="w-4 h-4" />
@@ -1962,8 +1980,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             onClick={() => setSubTab('guide')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
               subTab === 'guide'
-                ? 'bg-primary text-white font-extrabold shadow-md'
-                : 'bg-zinc-900/60 text-zinc-400 hover:text-white border border-zinc-800/60 hover:bg-zinc-850'
+                ? 'bg-primary text-white font-extrabold shadow-md shadow-primary/20'
+                : 'bg-slate-100 dark:bg-zinc-900/60 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-zinc-800/60 hover:bg-slate-200/70 dark:hover:bg-zinc-850 shadow-xs'
             }`}
           >
             <BookOpen className="w-4 h-4" />
@@ -1972,16 +1990,16 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         </div>
 
         {/* Quick Result Indicator */}
-        <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-850 p-1.5 px-3 rounded-xl">
+        <div className="flex items-center gap-2 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-850 p-1.5 px-3 rounded-xl shadow-xs">
           <Coins className="w-3.5 h-3.5 text-primary" />
-          <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Total Net à Payer :</span>
-          <span className="font-mono font-black text-xs text-primary-400">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400">Total Net à Payer :</span>
+          <span className="font-mono font-black text-xs text-primary">
             {totalG50Payment.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
           </span>
           <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border ${
             tvaDue > 0 
-              ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' 
-              : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' 
+              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
           }`}>
             {tvaDue > 0 ? 'TVA Exigible' : 'Crédit TVA'}
           </span>
@@ -1992,14 +2010,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
       <div className="print:hidden">
         {/* Guide SubTab */}
         {subTab === 'guide' && (
-          <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 sm:p-8 space-y-6 shadow-lg">
-            <div className="flex items-center gap-3 border-b border-zinc-800 pb-4">
+          <div className="bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-200 dark:border-zinc-800/80 rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
+            <div className="flex items-center gap-3 border-b border-slate-200 dark:border-zinc-800 pb-4">
               <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                 <BookOpen className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-black text-white">Guide Fiscal & Méthodologique - Déclaration Série G N°50</h2>
-                <p className="text-xs text-zinc-400">Code des Taxes sur le Chiffre d'Affaires (CTCA) & Code des Impôts Directs et Taxes Assimilées (CIDTA).</p>
+                <h2 className="text-lg font-black text-slate-900 dark:text-white">Guide Fiscal & Méthodologique - Déclaration Série G N°50</h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">Code des Taxes sur le Chiffre d'Affaires (CTCA) & Code des Impôts Directs et Taxes Assimilées (CIDTA).</p>
               </div>
             </div>
             <G50Instructions />
@@ -2008,38 +2026,38 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         
         {/* History SubTab */}
         {subTab === 'history' && (
-          <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 sm:p-8 space-y-6 shadow-lg">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
+          <div className="bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-200 dark:border-zinc-800/80 rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                   <History className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-black text-white">Historique des Déclarations G50 Enregistrées</h2>
-                  <p className="text-xs text-zinc-400">Archives des télédéclarations mensuelles, montants de TVA et taxes acquittées.</p>
+                  <h2 className="text-lg font-black text-slate-900 dark:text-white">Historique des Déclarations G50 Enregistrées</h2>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">Archives des télédéclarations mensuelles, montants de TVA et taxes acquittées.</p>
                 </div>
               </div>
-              <div className="px-3 py-1 bg-zinc-800 text-zinc-300 text-xs font-mono font-bold rounded-xl border border-zinc-700">
+              <div className="px-3 py-1 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-xs font-mono font-bold rounded-xl border border-slate-200 dark:border-zinc-700 shadow-xs">
                 {declarations.length} déclaration{declarations.length > 1 ? 's' : ''}
               </div>
             </div>
 
             {declarations.length === 0 ? (
-              <div className="py-16 text-center space-y-3 bg-zinc-950/40 rounded-2xl border border-zinc-850/60">
-                <FileText className="w-12 h-12 text-zinc-600 mx-auto" />
-                <p className="text-zinc-400 text-sm font-medium">Aucune déclaration G50 n'a encore été enregistrée dans la base de données.</p>
+              <div className="py-16 text-center space-y-3 bg-slate-50 dark:bg-zinc-950/40 rounded-2xl border border-slate-200 dark:border-zinc-850/60 shadow-xs">
+                <FileText className="w-12 h-12 text-slate-400 dark:text-zinc-600 mx-auto" />
+                <p className="text-slate-500 dark:text-zinc-400 text-sm font-medium">Aucune déclaration G50 n'a encore été enregistrée dans la base de données.</p>
                 <button
                   onClick={() => setSubTab('form')}
-                  className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-primary/90 transition-all cursor-pointer"
+                  className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-primary/90 transition-all cursor-pointer shadow-md shadow-primary/20"
                 >
                   Créer une déclaration maintenant
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto border border-zinc-800/80 rounded-2xl">
+              <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-zinc-950 border-b border-zinc-800 text-[10px] uppercase font-black tracking-wider text-[#686A6C] dark:text-[#686A6C]">
+                    <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400">
                       <th className="p-3.5">Période / Mois</th>
                       <th className="p-3.5 text-right">Chiffre d'Affaires HT</th>
                       <th className="p-3.5 text-right">TVA Déclarée</th>
@@ -2051,29 +2069,29 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       <th className="p-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-800/60">
+                  <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60">
                     {declarations.map(dec => (
-                      <tr key={dec.id} className="hover:bg-zinc-900/60 transition-colors">
-                        <td className="p-3.5 font-mono font-bold text-black flex items-center gap-2">
+                      <tr key={dec.id} className="hover:bg-slate-50 dark:hover:bg-zinc-900/60 transition-colors">
+                        <td className="p-3.5 font-mono font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                           <Calendar className="w-4 h-4 text-primary" />
                           {dec.month}
                         </td>
-                        <td className="p-3.5 text-right font-mono text-black font-bold">
+                        <td className="p-3.5 text-right font-mono text-slate-900 dark:text-zinc-100 font-bold">
                           {(dec.chiffreAffaire || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                         </td>
-                        <td className="p-3.5 text-right font-mono text-black">
+                        <td className="p-3.5 text-right font-mono text-slate-800 dark:text-zinc-200">
                           {(dec.tvaAPayer || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                         </td>
-                        <td className="p-3.5 text-right font-mono text-black">
+                        <td className="p-3.5 text-right font-mono text-slate-800 dark:text-zinc-200">
                           {(dec.tap || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                         </td>
-                        <td className="p-3.5 text-right font-mono text-black">
+                        <td className="p-3.5 text-right font-mono text-slate-800 dark:text-zinc-200">
                           {(dec.irgSalaires || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                         </td>
-                        <td className="p-3.5 text-right font-mono font-black text-black">
+                        <td className="p-3.5 text-right font-mono font-black text-primary">
                           {(dec.totalAPayer || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                         </td>
-                        <td className="p-3.5 text-center text-black font-mono text-[11px]">
+                        <td className="p-3.5 text-center text-slate-600 dark:text-zinc-400 font-mono text-[11px]">
                           {dec.dateDeclaration ? new Date(dec.dateDeclaration).toLocaleDateString('fr-FR') : '-'}
                         </td>
                         <td className="p-3.5 text-center">
@@ -2089,21 +2107,21 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => loadDeclarationIntoForm(dec)}
-                              className="p-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl transition-all cursor-pointer"
+                              className="p-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 rounded-xl transition-all cursor-pointer border border-slate-200 dark:border-zinc-700 shadow-xs"
                               title="Charger dans le formulaire"
                             >
                               <FileText className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => openEditModal(dec)}
-                              className="p-2 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition-all cursor-pointer"
+                              className="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition-all cursor-pointer shadow-xs"
                               title="Modifier"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setDeleteConfirmId(dec.id)}
-                              className="p-2 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20 rounded-xl transition-all cursor-pointer"
+                              className="p-2 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 border border-red-500/20 rounded-xl transition-all cursor-pointer shadow-xs"
                               title="Supprimer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2124,9 +2142,9 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 print:block">
             {/* Left Sidebar Controls (BilanTCR Style) */}
             <div className="lg:col-span-1 space-y-4 print:hidden">
-              <div className="bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/80 shadow-md space-y-4">
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-                  <h3 className="font-black text-[#007A3D] dark:text-[#007A3D] text-xs uppercase tracking-wider flex items-center gap-1.5">
+              <div className="bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-slate-200 dark:border-zinc-800/80 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
+                  <h3 className="font-black text-primary text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <Sliders className="w-4 h-4 text-primary" />
                     Ajustements & Paramètres G50
                   </h3>
@@ -2134,15 +2152,15 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider flex items-center gap-1">
-                    <LayoutDashboard className="w-3.5 h-3.5 text-zinc-500" />
+                  <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1.5 uppercase tracking-wider flex items-center gap-1">
+                    <LayoutDashboard className="w-3.5 h-3.5 text-primary" />
                     Format de Présentation
                   </label>
-                  <div className="flex bg-zinc-950 p-1 rounded-xl border border-zinc-850">
+                  <div className="flex bg-slate-100 dark:bg-zinc-950 p-1 rounded-xl border border-slate-200 dark:border-zinc-850">
                     <button
                       onClick={() => setFormLayout('clean')}
                       className={`flex-1 text-xs font-bold py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                        formLayout === 'clean' ? 'bg-[#007A3D] text-white shadow-md' : 'text-zinc-500 hover:text-zinc-300'
+                        formLayout === 'clean' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       <LayoutDashboard className="w-3.5 h-3.5" />
@@ -2151,7 +2169,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                     <button
                       onClick={() => setFormLayout('official')}
                       className={`flex-1 text-xs font-bold py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                        formLayout === 'official' ? 'bg-[#007A3D] text-white shadow-md' : 'text-zinc-500 hover:text-zinc-300'
+                        formLayout === 'official' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -2161,20 +2179,20 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
 
                 {formLayout === 'official' && (
-                  <div className="p-3 bg-zinc-950/80 rounded-xl border border-emerald-900/40 space-y-2.5">
+                  <div className="p-3 bg-slate-50 dark:bg-zinc-950/80 rounded-xl border border-primary/20 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-[10px] font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider flex items-center gap-1">
-                        <Layers className="w-3.5 h-3.5 text-emerald-400" />
+                      <label className="text-[10px] font-black text-primary uppercase tracking-wider flex items-center gap-1">
+                        <Layers className="w-3.5 h-3.5 text-primary" />
                         Feuillets Cerfa
                       </label>
-                      <span className="text-[10px] font-mono font-bold text-emerald-400">Page {officialPage}/10</span>
+                      <span className="text-[10px] font-mono font-bold text-primary">Page {officialPage}/10</span>
                     </div>
 
                     <div className="flex gap-2 items-center justify-between">
                       <button
                         disabled={officialPage === 1}
                         onClick={() => setOfficialPage(p => p - 1)}
-                        className="flex-1 px-3 py-1.5 bg-[#007A3D] hover:bg-[#006633] active:scale-95 disabled:opacity-30 disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-lg transition-all cursor-pointer shadow-sm flex items-center justify-center gap-1"
+                        className="flex-1 px-3 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-lg transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                         Précédent
@@ -2182,7 +2200,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       <button
                         disabled={officialPage === 10}
                         onClick={() => setOfficialPage(p => p + 1)}
-                        className="flex-1 px-3 py-1.5 bg-[#007A3D] hover:bg-[#006633] active:scale-95 disabled:opacity-30 disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-lg transition-all cursor-pointer shadow-sm flex items-center justify-center gap-1"
+                        className="flex-1 px-3 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-lg transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1"
                       >
                         Suivant
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -2197,8 +2215,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                           onClick={() => setOfficialPage(p)}
                           className={`py-1 text-[11px] font-mono font-black rounded-md transition-all cursor-pointer ${
                             officialPage === p
-                              ? 'bg-[#007A3D] text-white shadow-md ring-1 ring-emerald-400'
-                              : 'bg-zinc-900 text-zinc-400 hover:bg-emerald-950/40 hover:text-emerald-300 border border-zinc-800'
+                              ? 'bg-primary text-white shadow-xs ring-1 ring-primary/40'
+                              : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800'
                           }`}
                         >
                           P{p}
@@ -2210,99 +2228,99 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
                 <div className="space-y-3 pt-2">
                   <div>
-                    <label className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] mb-1 uppercase tracking-wider flex items-center gap-1">
-                      <Percent className="w-3 h-3 text-zinc-400" />
-                      Taux TAP (%) <span className="text-zinc-500 font-normal">(LF 2024: 0%)</span>
+                    <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                      <Percent className="w-3 h-3 text-primary" />
+                      Taux TAP (%) <span className="text-slate-400 dark:text-zinc-500 font-normal">(LF 2024: 0%)</span>
                     </label>
                     <input
                       type="number"
                       value={tapRate}
                       onChange={e => setTapRate(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-white border border-zinc-300 focus:border-primary focus:outline-none rounded-xl p-2.5 text-black text-xs font-mono font-bold transition-all shadow-sm"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] mb-1 uppercase tracking-wider flex items-center gap-1">
-                      <Receipt className="w-3 h-3 text-zinc-400" />
+                    <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                      <Receipt className="w-3 h-3 text-primary" />
                       Crédit TVA Antérieur (DA)
                     </label>
                     <input
                       type="number"
                       value={previousTvaCredit}
                       onChange={e => setPreviousTvaCredit(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-white border border-zinc-300 focus:border-primary focus:outline-none rounded-xl p-2.5 text-black text-xs font-mono font-bold transition-all shadow-sm"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] mb-1 uppercase tracking-wider flex items-center gap-1">
-                      <Users className="w-3 h-3 text-zinc-400" />
+                    <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                      <Users className="w-3 h-3 text-primary" />
                       IRG / Salaires (DA)
                     </label>
                     <input
                       type="number"
                       value={irgSalaires}
                       onChange={e => setIrgSalaires(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-white border border-zinc-300 focus:border-primary focus:outline-none rounded-xl p-2.5 text-black text-xs font-mono font-bold transition-all shadow-sm"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
                     />
                   </div>
                 </div>
 
                 {/* Quick Calculation Summary */}
-                <div className="p-3.5 bg-zinc-950/80 rounded-xl border border-zinc-850 space-y-2 text-xs font-mono">
-                  <div className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider mb-1 font-sans flex items-center gap-1.5">
+                <div className="p-3.5 bg-slate-50 dark:bg-zinc-950/80 rounded-xl border border-slate-200 dark:border-zinc-850 space-y-2 text-xs font-mono shadow-xs">
+                  <div className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1 font-sans flex items-center gap-1.5">
                     <Calculator className="w-3.5 h-3.5 text-primary" />
                     Synthèse Fiscale Calculée
                   </div>
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                     <span>TVA Collectée :</span>
-                    <span className="text-zinc-200 font-bold">{tvaCollectee.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaCollectee.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
                   </div>
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                     <span>TVA Déductible :</span>
-                    <span className="text-zinc-200 font-bold">{tvaDeductible.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaDeductible.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
                   </div>
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                     <span>TVA Nette Due :</span>
-                    <span className="text-zinc-200 font-bold">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
                   </div>
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                     <span>TAP Due :</span>
-                    <span className="text-zinc-200 font-bold">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
                   </div>
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                     <span>IRG Salaires :</span>
-                    <span className="text-zinc-200 font-bold">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
                   </div>
-                  <div className="pt-2 border-t border-zinc-800 flex justify-between font-black text-primary-400">
+                  <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 flex justify-between font-black text-primary">
                     <span>TOTAL G50 :</span>
                     <span>{totalG50Payment.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
                   </div>
                 </div>
 
-                <div className="pt-2 text-[10px] text-zinc-500 leading-relaxed flex items-start gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
-                  <span><span className="font-bold text-zinc-400">Norme Réglementaire :</span> La déclaration série G n°50 doit être déposée et acquittée au plus tard le 20 du mois civil suivant.</span>
+                <div className="pt-2 text-[10px] text-slate-500 dark:text-zinc-500 leading-relaxed flex items-start gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                  <span><span className="font-bold text-slate-700 dark:text-zinc-400">Norme Réglementaire :</span> La déclaration série G n°50 doit être déposée et acquittée au plus tard le 20 du mois civil suivant.</span>
                 </div>
               </div>
             </div>
 
             {/* Right Main Area (Document View matching BilanTCR) */}
-            <div className="lg:col-span-3 bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 sm:p-8 space-y-6 relative overflow-hidden shadow-lg print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
+            <div className="lg:col-span-3 bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-200 dark:border-zinc-800/80 rounded-2xl p-6 sm:p-8 space-y-6 relative overflow-hidden shadow-xs print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
               {/* Header Box (Matching BilanTCR) */}
-              <div className="border-b-2 border-zinc-800 pb-5 text-center space-y-1 print:border-zinc-400">
-                <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 print:text-black">
+              <div className="border-b-2 border-slate-200 dark:border-zinc-800 pb-5 text-center space-y-1 print:border-zinc-400">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-500 print:text-black">
                   République Algérienne Démocratique et Populaire
                 </span>
-                <h2 className="text-xs font-black uppercase mt-1 tracking-widest print:text-zinc-900 print:text-[7.5px] text-[#686A6C] dark:text-[#686A6C]">
+                <h2 className="text-xs font-black uppercase mt-1 tracking-widest text-slate-600 dark:text-zinc-400 print:text-zinc-900 print:text-[11px]">
                   Ministère des Finances - Direction Générale des Impôts (DGI)
                 </h2>
-                <div className="text-[10px] font-mono text-zinc-400 print:text-zinc-800 print:text-[7.5px]">
-                  N° d'identification Fiscale (NIF) : <span className="font-extrabold text-zinc-200 print:text-black">{enterprise.nif || '123456789012345'}</span> | NIS : <span className="font-bold text-zinc-300">{enterprise.nis || '999999999999999'}</span> | AI : <span className="font-bold text-zinc-300">{enterprise.ai || '16032456789'}</span>
+                <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 print:text-zinc-800 print:text-[11px]">
+                  N° d'identification Fiscale (NIF) : <span className="font-extrabold text-slate-900 dark:text-zinc-200 print:text-black">{enterprise.nif || '123456789012345'}</span> | NIS : <span className="font-bold text-slate-800 dark:text-zinc-300">{enterprise.nis || '999999999999999'}</span> | AI : <span className="font-bold text-slate-800 dark:text-zinc-300">{enterprise.ai || '16032456789'}</span>
                 </div>
                 <div className="pt-3">
-                  <span className="inline-block bg-primary text-white font-mono font-black px-4 py-1.5 text-xs rounded-xl uppercase tracking-wider print:bg-primary print:text-white print:border print:border-[#164e8c]">
+                  <span className="inline-block bg-primary text-white font-mono font-black px-4 py-1.5 text-xs rounded-xl uppercase tracking-wider shadow-sm print:bg-primary print:text-white print:border print:border-[#164e8c]">
                     Déclaration Série G N°50 - Mois de {selectedMonth}
                   </span>
                 </div>
@@ -2310,29 +2328,29 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
               {/* Enterprise Info Cards (2-Column structure matching BilanTCR) */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs print:grid-cols-2 print:gap-4">
-                <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60 space-y-1 print:bg-zinc-50 print:border-[#164e8c]">
-                  <span className="text-[9px] uppercase tracking-wider font-black text-zinc-500 print:text-zinc-600">Entité Économique</span>
-                  <div className="font-black text-white text-sm print:text-black print:text-[7.5px]">{enterprise.nom || 'ENTREPRISE NATIONALE'}</div>
-                  <div className="text-zinc-400 font-medium print:text-zinc-850">Régime fiscal : {enterprise.regime || 'Régime du Réel'} | Forme : {enterprise.formeJuridique || 'SARL / SPA / EURL'}</div>
+                <div className="bg-slate-50/80 dark:bg-zinc-950/40 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-850/60 space-y-1 shadow-xs print:bg-zinc-50 print:border-[#164e8c]">
+                  <span className="text-[9px] uppercase tracking-wider font-black text-slate-500 dark:text-zinc-400 print:text-zinc-600">Entité Économique</span>
+                  <div className="font-black text-slate-900 dark:text-white text-sm print:text-black print:text-[11px]">{enterprise.nom || 'ENTREPRISE NATIONALE'}</div>
+                  <div className="text-slate-600 dark:text-zinc-400 font-medium print:text-zinc-850">Régime fiscal : {enterprise.regime || 'Régime du Réel'} | Forme : {enterprise.formeJuridique || 'SARL / SPA / EURL'}</div>
                 </div>
 
-                <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60 space-y-1 print:bg-zinc-50 print:border-[#164e8c]">
-                  <span className="text-[9px] uppercase tracking-wider font-black text-zinc-500 print:text-zinc-600">Siège Social & Activité</span>
-                  <div className="font-bold text-zinc-350 print:text-zinc-900 print:text-[7.5px]">{[enterprise.adresse, enterprise.commune, enterprise.daira, enterprise.wilaya].filter(Boolean).join(', ') || 'Alger, Algérie'}</div>
-                  <div className="text-[10px] font-mono text-zinc-500 print:text-black">RC: {enterprise.rc || '-'} | AI: {enterprise.ai || '-'}</div>
+                <div className="bg-slate-50/80 dark:bg-zinc-950/40 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-850/60 space-y-1 shadow-xs print:bg-zinc-50 print:border-[#164e8c]">
+                  <span className="text-[9px] uppercase tracking-wider font-black text-slate-500 dark:text-zinc-400 print:text-zinc-600">Siège Social & Activité</span>
+                  <div className="font-bold text-slate-900 dark:text-zinc-300 print:text-zinc-900 print:text-[11px]">{[enterprise.adresse, enterprise.commune, enterprise.daira, enterprise.wilaya].filter(Boolean).join(', ') || 'Alger, Algérie'}</div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 print:text-black">RC: {enterprise.rc || '-'} | AI: {enterprise.ai || '-'}</div>
                 </div>
               </div>
 
               {formLayout === 'official' ? (
                 /* Official Cerfa View */
                 <div className="space-y-4">
-                  {/* Cerfa Page Control Toolbar (Green Buttons) */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-zinc-950/80 border border-emerald-900/40 rounded-2xl print:hidden">
+                  {/* Cerfa Page Control Toolbar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-zinc-950/80 border border-primary/20 rounded-2xl shadow-xs print:hidden">
                     <div className="flex items-center gap-2">
                       <button
                         disabled={officialPage === 1}
                         onClick={() => setOfficialPage(p => p - 1)}
-                        className="px-3.5 py-1.5 bg-[#007A3D] hover:bg-[#006633] active:scale-95 disabled:opacity-30 disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                       >
                         <ChevronLeft className="w-4 h-4" />
                         Précédent
@@ -2340,13 +2358,13 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       <button
                         disabled={officialPage === 10}
                         onClick={() => setOfficialPage(p => p + 1)}
-                        className="px-3.5 py-1.5 bg-[#007A3D] hover:bg-[#006633] active:scale-95 disabled:opacity-30 disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                       >
                         Suivant
                         <ChevronRight className="w-4 h-4" />
                       </button>
-                      <span className="px-3 py-1 bg-emerald-950/60 border border-emerald-800/60 text-[#007A3D] dark:text-emerald-400 font-mono font-black text-xs rounded-xl flex items-center gap-1">
-                        <FileText className="w-3 h-3" />
+                      <span className="px-3 py-1 bg-primary/10 border border-primary/20 text-primary font-mono font-black text-xs rounded-xl flex items-center gap-1">
+                        <FileText className="w-3 h-3 text-primary" />
                         Page {officialPage} / 10
                       </span>
                     </div>
@@ -2359,8 +2377,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                           onClick={() => setOfficialPage(p)}
                           className={`w-7 h-7 flex items-center justify-center text-xs font-mono font-black rounded-lg transition-all cursor-pointer ${
                             officialPage === p
-                              ? 'bg-[#007A3D] text-white shadow-md ring-2 ring-emerald-400'
-                              : 'bg-zinc-900 text-zinc-400 hover:bg-emerald-950/40 hover:text-emerald-300 border border-zinc-800'
+                              ? 'bg-primary text-white shadow-xs ring-2 ring-primary/40'
+                              : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800'
                           }`}
                           title={`Aller à la Page ${p}`}
                         >
@@ -2373,7 +2391,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       <button
                         onClick={handleExportPDF}
                         disabled={isExporting}
-                        className="px-3.5 py-1.5 bg-[#007A3D] hover:bg-[#006633] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                        className="px-3.5 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                         title="Télécharger liasse PDF 10 pages"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -2381,37 +2399,39 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       </button>
                       <button
                         onClick={handlePrint}
-                        className="px-3.5 py-1.5 bg-[#007A3D] hover:bg-[#006633] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                         title="Imprimer cette page"
                       >
-                        <Printer className="w-3.5 h-3.5" />
+                        <Printer className="w-3.5 h-3.5 text-primary" />
                         Imprimer
                       </button>
                     </div>
                   </div>
 
-                  <div className="bg-white text-black p-4 md:p-8 rounded-2xl shadow-xl overflow-x-auto print:shadow-none print:p-0">
-                    {renderOfficialPageContent(officialPage)}
+                  <div className="bg-white text-slate-900 p-4 md:p-8 rounded-2xl shadow-sm border border-slate-200/80 overflow-x-auto print:shadow-none print:p-0 print:border-none">
+                    <div className="min-w-[800px] print:min-w-0">
+                      {renderOfficialPageContent(officialPage)}
+                    </div>
                   </div>
 
                   {/* Bottom Cerfa Navigation Bar */}
-                  <div className="flex items-center justify-between p-3 bg-zinc-950/80 border border-emerald-900/40 rounded-2xl print:hidden">
+                  <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-950/80 border border-primary/20 rounded-2xl shadow-xs print:hidden">
                     <button
                       disabled={officialPage === 1}
                       onClick={() => setOfficialPage(p => p - 1)}
-                      className="px-4 py-2 bg-[#007A3D] hover:bg-[#006633] active:scale-95 disabled:opacity-30 disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
+                      className="px-4 py-2 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                     >
                       <ChevronLeft className="w-4 h-4" />
                       Page Précédente
                     </button>
-                    <span className="text-xs font-mono font-bold text-zinc-400 flex items-center gap-1">
+                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
                       <Layers className="w-3.5 h-3.5 text-primary" />
-                      Feuillet <span className="text-[#007A3D] font-black">{officialPage}</span> sur 10
+                      Feuillet <span className="text-primary font-black">{officialPage}</span> sur 10
                     </span>
                     <button
                       disabled={officialPage === 10}
                       onClick={() => setOfficialPage(p => p + 1)}
-                      className="px-4 py-2 bg-[#007A3D] hover:bg-[#006633] active:scale-95 disabled:opacity-30 disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-sm flex items-center gap-1.5"
+                      className="px-4 py-2 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                     >
                       Page Suivante
                       <ChevronRight className="w-4 h-4" />
@@ -2423,60 +2443,60 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 <div className="space-y-8">
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="p-4.5 bg-zinc-950/60 rounded-2xl border border-zinc-800/80 shadow-inner">
+                    <div className="p-4.5 bg-slate-50 dark:bg-zinc-950/60 rounded-2xl border border-slate-200 dark:border-zinc-800/80 shadow-xs">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">
+                        <span className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
                           Chiffre d'Affaires HT
                         </span>
                         <TrendingUp className="w-4 h-4 text-emerald-500" />
                       </div>
-                      <div className="text-xl font-mono font-black text-black dark:text-black">
+                      <div className="text-xl font-mono font-black text-slate-900 dark:text-white">
                         {totalSalesHT.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                       </div>
-                      <div className="text-[10px] text-zinc-600 mt-1">Bases soumises (19% & 9%)</div>
+                      <div className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1">Bases soumises (19% & 9%)</div>
                     </div>
 
-                    <div className="p-4.5 bg-zinc-950/60 rounded-2xl border border-zinc-800/80 shadow-inner">
+                    <div className="p-4.5 bg-slate-50 dark:bg-zinc-950/60 rounded-2xl border border-slate-200 dark:border-zinc-800/80 shadow-xs">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-black text-[#686A6C] dark:text-[#686A6C] uppercase tracking-wider">
+                        <span className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
                           TVA Nette Exigible
                         </span>
                         <Percent className="w-4 h-4 text-amber-500" />
                       </div>
-                      <div className="text-xl font-mono font-black text-black dark:text-black">
+                      <div className="text-xl font-mono font-black text-slate-900 dark:text-white">
                         {tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                       </div>
-                      <div className="text-[10px] text-zinc-600 mt-1">Collectée moins déductible & crédit</div>
+                      <div className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1">Collectée moins déductible & crédit</div>
                     </div>
 
-                    <div className="p-4.5 bg-primary/10 rounded-2xl border border-primary/30 shadow-inner">
+                    <div className="p-4.5 bg-primary/10 rounded-2xl border border-primary/30 shadow-xs">
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[10px] font-black text-primary uppercase tracking-wider">
                           Montant Total à Payer (G50)
                         </span>
                         <CreditCard className="w-4 h-4 text-primary" />
                       </div>
-                      <div className="text-xl font-mono font-black text-black dark:text-black">
+                      <div className="text-2xl font-mono font-black text-primary">
                         {totalG50Payment.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                       </div>
-                      <div className="text-[10px] text-primary mt-1">TVA + TAP + IRG Salaires</div>
+                      <div className="text-[10px] text-primary/80 mt-1 font-medium">TVA + TAP + IRG Salaires</div>
                     </div>
                   </div>
 
                   {/* Section 1: Taxe sur la Valeur Ajoutée (TVA) */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800 flex items-center gap-1.5">
+                      <h3 className="text-xs font-black text-primary uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800 flex items-center gap-1.5">
                         <Percent className="w-4 h-4 text-primary" />
                         I. Taxe sur la Valeur Ajoutée (TVA - CTCA)
                       </h3>
-                      <span className="text-[10px] font-mono text-zinc-600 font-bold">Cadre A & B</span>
+                      <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-500 font-bold">Cadre A & B</span>
                     </div>
 
-                    <div className="overflow-x-auto border border-zinc-800/80 rounded-2xl">
+                    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="bg-zinc-950 border-b border-zinc-800 text-[10px] uppercase font-black tracking-wider text-[#686A6C] dark:text-[#686A6C] print:bg-zinc-100 print:text-black">
+                          <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400 print:bg-zinc-100 print:text-black">
                             <th className="p-3 w-16 text-center">Réf</th>
                             <th className="p-3">Opérations Imposables & Déductions</th>
                             <th className="p-3 text-right">Base Imposable (HT)</th>
@@ -2484,48 +2504,48 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                             <th className="p-3 text-right">Montant TVA (DA)</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/60 font-mono">
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 text-center text-zinc-600 font-bold">E1M10</td>
-                            <td className="p-3 font-sans font-medium text-black">Ventes de marchandises & prestations (Taux Normal)</td>
-                            <td className="p-3 text-right text-black">{salesHT_19.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                            <td className="p-3 text-center font-bold text-black">19%</td>
-                            <td className="p-3 text-right font-bold text-black">{(salesHT_19 * 0.19).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                        <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 font-mono">
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1M10</td>
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Ventes de marchandises & prestations (Taux Normal)</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{salesHT_19.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">19%</td>
+                            <td className="p-3 text-right font-bold text-slate-900 dark:text-zinc-100">{(salesHT_19 * 0.19).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 text-center text-zinc-600 font-bold">E1M20</td>
-                            <td className="p-3 font-sans font-medium text-black">Ventes de produits de première nécessité (Taux Réduit)</td>
-                            <td className="p-3 text-right text-black">{salesHT_9.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                            <td className="p-3 text-center font-bold text-black">9%</td>
-                            <td className="p-3 text-right font-bold text-black">{(salesHT_9 * 0.09).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1M20</td>
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Ventes de produits de première nécessité (Taux Réduit)</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{salesHT_9.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">9%</td>
+                            <td className="p-3 text-right font-bold text-slate-900 dark:text-zinc-100">{(salesHT_9 * 0.09).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="bg-zinc-950/40 font-bold">
+                          <tr className="bg-slate-50/80 dark:bg-zinc-950/40 font-bold">
                             <td className="p-3 text-center text-primary font-bold">TOT_C</td>
-                            <td className="p-3 font-sans font-bold text-black">Total TVA Brute Collectée</td>
-                            <td className="p-3 text-right text-black">{(salesHT_19 + salesHT_9).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                            <td className="p-3 text-center text-zinc-600">-</td>
-                            <td className="p-3 text-right text-black font-black">{tvaCollectee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            <td className="p-3 font-sans font-bold text-slate-900 dark:text-zinc-100">Total TVA Brute Collectée</td>
+                            <td className="p-3 text-right text-slate-900 dark:text-zinc-100">{(salesHT_19 + salesHT_9).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500">-</td>
+                            <td className="p-3 text-right text-primary font-black">{tvaCollectee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 text-center text-zinc-600 font-bold">E1L10</td>
-                            <td className="p-3 font-sans font-medium text-black">TVA Déductible sur Biens et Services (Achats du mois)</td>
-                            <td className="p-3 text-right text-black">{(purchasesHT_19 + purchasesHT_9).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                            <td className="p-3 text-center font-bold text-black">Mixte</td>
-                            <td className="p-3 text-right font-bold text-black">-{tvaDeductible.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1L10</td>
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">TVA Déductible sur Biens et Services (Achats du mois)</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{(purchasesHT_19 + purchasesHT_9).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">Mixte</td>
+                            <td className="p-3 text-right font-bold text-amber-600 dark:text-amber-400">-{tvaDeductible.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 text-center text-zinc-600 font-bold">E1L30</td>
-                            <td className="p-3 font-sans font-medium text-black">Crédit de TVA reporté du mois précédent</td>
-                            <td className="p-3 text-right text-black">-</td>
-                            <td className="p-3 text-center text-zinc-600">-</td>
-                            <td className="p-3 text-right font-bold text-black">-{previousTvaCredit.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1L30</td>
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Crédit de TVA reporté du mois précédent</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">-</td>
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500">-</td>
+                            <td className="p-3 text-right font-bold text-amber-600 dark:text-amber-400">-{previousTvaCredit.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="bg-primary/5 border-t border-primary/20 font-black">
+                          <tr className="bg-primary/10 border-t border-primary/20 font-black">
                             <td className="p-3 text-center text-primary">CAD_C</td>
-                            <td className="p-3 font-sans text-black">TVA Nette à Payer (ou Crédit de TVA à Reporter)</td>
-                            <td className="p-3 text-right text-black">-</td>
-                            <td className="p-3 text-center text-black">-</td>
-                            <td className="p-3 text-right text-base text-black font-black">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</td>
+                            <td className="p-3 font-sans text-slate-900 dark:text-zinc-100">TVA Nette à Payer (ou Crédit de TVA à Reporter)</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">-</td>
+                            <td className="p-3 text-center text-slate-800 dark:text-zinc-200">-</td>
+                            <td className="p-3 text-right text-base text-primary font-black">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</td>
                           </tr>
                         </tbody>
                       </table>
@@ -2535,17 +2555,17 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                   {/* Section 2: Autres Impôts et Taxes */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800 flex items-center gap-1.5">
+                      <h3 className="text-xs font-black text-primary uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800 flex items-center gap-1.5">
                         <Building2 className="w-4 h-4 text-primary" />
                         II. Impôts Directs & Autres Taxes (TAP, IRG)
                       </h3>
-                      <span className="text-[10px] font-mono text-zinc-600 font-bold">Cadre TAP & IRG</span>
+                      <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-500 font-bold">Cadre TAP & IRG</span>
                     </div>
 
-                    <div className="overflow-x-auto border border-zinc-800/80 rounded-2xl">
+                    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="bg-zinc-950 border-b border-zinc-800 text-[10px] uppercase font-black tracking-wider text-[#686A6C] dark:text-[#686A6C] print:bg-zinc-100 print:text-black">
+                          <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400 print:bg-zinc-100 print:text-black">
                             <th className="p-3 w-16 text-center">Réf</th>
                             <th className="p-3">Nature de l'Impôt / Taxe</th>
                             <th className="p-3 text-right">Base Imposable (DA)</th>
@@ -2553,27 +2573,27 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                             <th className="p-3 text-right">Montant Exigible (DA)</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/60 font-mono">
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 text-center text-zinc-600 font-bold">E2M10</td>
-                            <td className="p-3 font-sans font-medium text-black">Taxe sur l'Activité Professionnelle (TAP)</td>
-                            <td className="p-3 text-right text-black">{totalSalesHT.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                            <td className="p-3 text-center font-bold text-black">{tapRate}%</td>
-                            <td className="p-3 text-right font-bold text-black">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                        <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 font-mono">
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E2M10</td>
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Taxe sur l'Activité Professionnelle (TAP)</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{totalSalesHT.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">{tapRate}%</td>
+                            <td className="p-3 text-right font-bold text-slate-900 dark:text-zinc-100">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 text-center text-zinc-600 font-bold">E1B10</td>
-                            <td className="p-3 font-sans font-medium text-black">IRG / Retenue à la source sur Traitements et Salaires</td>
-                            <td className="p-3 text-right text-black">-</td>
-                            <td className="p-3 text-center font-bold text-black">Barème</td>
-                            <td className="p-3 text-right font-bold text-black">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1B10</td>
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">IRG / Retenue à la source sur Traitements et Salaires</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">-</td>
+                            <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">Barème</td>
+                            <td className="p-3 text-right font-bold text-slate-900 dark:text-zinc-100">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="bg-zinc-950/40 font-bold">
+                          <tr className="bg-slate-50/80 dark:bg-zinc-950/40 font-bold">
                             <td className="p-3 text-center text-primary">TOT_D</td>
-                            <td className="p-3 font-sans font-bold text-black">Total Autres Droits et Taxes</td>
-                            <td className="p-3 text-right text-black">-</td>
-                            <td className="p-3 text-center text-zinc-600">-</td>
-                            <td className="p-3 text-right text-black font-black">{(tapTax + irgSalaires).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            <td className="p-3 font-sans font-bold text-slate-900 dark:text-zinc-100">Total Autres Droits et Taxes</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">-</td>
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500">-</td>
+                            <td className="p-3 text-right text-primary font-black">{(tapTax + irgSalaires).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
                         </tbody>
                       </table>
@@ -2583,42 +2603,42 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                   {/* Section 3: Tableau Récapitulatif des Paiements */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800 flex items-center gap-1.5">
+                      <h3 className="text-xs font-black text-primary uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800 flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 text-primary" />
                         III. Récapitulatif Général des Versements (G50)
                       </h3>
-                      <span className="text-[10px] font-mono text-zinc-600 font-bold">Montants Nets</span>
+                      <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-500 font-bold">Montants Nets</span>
                     </div>
 
-                    <div className="overflow-x-auto border border-zinc-800/80 rounded-2xl">
+                    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="bg-zinc-950 border-b border-zinc-800 text-[10px] uppercase font-black tracking-wider text-[#686A6C] dark:text-[#686A6C] print:bg-zinc-100 print:text-black">
+                          <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400 print:bg-zinc-100 print:text-black">
                             <th className="p-3">Rubrique Fiscale</th>
                             <th className="p-3 text-center">Mode de Règlement</th>
                             <th className="p-3 text-right">Montant Dû (DA)</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/60 font-mono">
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 font-sans font-medium text-black">1. Taxe sur la Valeur Ajoutée (TVA Nette)</td>
-                            <td className="p-3 text-center text-zinc-600 font-sans">Chèque / Virement / Télé-paiement</td>
-                            <td className="p-3 text-right text-black">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                        <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 font-mono">
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">1. Taxe sur la Valeur Ajoutée (TVA Nette)</td>
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-sans">Chèque / Virement / Télé-paiement</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 font-sans font-medium text-black">2. Taxe sur l'Activité Professionnelle (TAP)</td>
-                            <td className="p-3 text-center text-zinc-600 font-sans">Chèque / Virement</td>
-                            <td className="p-3 text-right text-black">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">2. Taxe sur l'Activité Professionnelle (TAP)</td>
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-sans">Chèque / Virement</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-zinc-900/30">
-                            <td className="p-3 font-sans font-medium text-black">3. IRG sur Traitements et Salaires</td>
-                            <td className="p-3 text-center text-zinc-600 font-sans">Chèque / Virement</td>
-                            <td className="p-3 text-right text-black">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                            <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">3. IRG sur Traitements et Salaires</td>
+                            <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-sans">Chèque / Virement</td>
+                            <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
                           <tr className="bg-primary/10 border-t-2 border-primary/40 font-black text-sm">
-                            <td className="p-4 font-sans text-black uppercase tracking-wider">MONTANT TOTAL DU VERSEMENT (G50)</td>
+                            <td className="p-4 font-sans text-slate-900 dark:text-zinc-100 uppercase tracking-wider">MONTANT TOTAL DU VERSEMENT (G50)</td>
                             <td className="p-4 text-center text-primary font-sans">TOTAL À PAYER</td>
-                            <td className="p-4 text-right text-lg text-black font-black">
+                            <td className="p-4 text-right text-lg text-primary font-black">
                               {totalG50Payment.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA
                             </td>
                           </tr>
@@ -2629,36 +2649,36 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
                   {/* Certifications & Signatures (Matching BilanTCR) */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-                    <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 space-y-6 print:bg-zinc-50 print:border-zinc-300 text-center">
-                      <div className="font-bold text-black text-xs uppercase print:text-black flex items-center justify-center gap-1.5">
+                    <div className="p-4 bg-slate-50/80 dark:bg-zinc-950/40 rounded-2xl border border-slate-200/80 dark:border-zinc-850/60 space-y-6 shadow-xs print:bg-zinc-50 print:border-zinc-300 text-center">
+                      <div className="font-bold text-slate-900 dark:text-zinc-100 text-xs uppercase print:text-black flex items-center justify-center gap-1.5">
                         <PenTool className="w-4 h-4 text-primary" />
                         Attestation et Déclaration de l'Entreprise
                       </div>
-                      <div className="text-[10px] text-zinc-600 print:text-zinc-600">
+                      <div className="text-[10px] text-slate-500 dark:text-zinc-500 print:text-zinc-600">
                         Je soussigné(e), certifie exacts les renseignements portés sur la présente déclaration.
                       </div>
-                      <div className="pt-8 text-[11px] font-bold text-black print:text-black">
+                      <div className="pt-8 text-[11px] font-bold text-slate-900 dark:text-zinc-100 print:text-black">
                         Date, Cachet et Signature du Déclarant
                       </div>
                     </div>
 
-                    <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-850/60 space-y-6 print:bg-zinc-50 print:border-zinc-300 text-center">
-                      <div className="font-bold text-black text-xs uppercase print:text-black flex items-center justify-center gap-1.5">
+                    <div className="p-4 bg-slate-50/80 dark:bg-zinc-950/40 rounded-2xl border border-slate-200/80 dark:border-zinc-850/60 space-y-6 shadow-xs print:bg-zinc-50 print:border-zinc-300 text-center">
+                      <div className="font-bold text-slate-900 dark:text-zinc-100 text-xs uppercase print:text-black flex items-center justify-center gap-1.5">
                         <Landmark className="w-4 h-4 text-primary" />
                         Visa et Quittance de la Recette des Impôts
                       </div>
-                      <div className="text-[10px] text-zinc-600 print:text-zinc-600">
+                      <div className="text-[10px] text-slate-500 dark:text-zinc-500 print:text-zinc-600">
                         Réservé à l'Administration Fiscale (Quittance N° : ............................)
                       </div>
-                      <div className="pt-8 text-[11px] font-bold text-black print:text-black">
+                      <div className="pt-8 text-[11px] font-bold text-slate-900 dark:text-zinc-100 print:text-black">
                         Date, Timbre et Signature du Receveur
                       </div>
                     </div>
                   </div>
 
                   {/* Legal Footer Note */}
-                  <div className="pt-4 border-t border-zinc-800/80 text-center text-[10px] text-zinc-600 flex items-center justify-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-zinc-500" />
+                  <div className="pt-4 border-t border-slate-200 dark:border-zinc-800/80 text-center text-[10px] text-slate-500 dark:text-zinc-500 flex items-center justify-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-primary" />
                     Déclaration fiscale conforme aux dispositions du Code des Taxes sur le Chiffre d'Affaires (CTCA) et du Code des Impôts Directs (CIDTA) | Système Comptable Financier (SCF) Algérien
                   </div>
                 </div>
@@ -2679,25 +2699,25 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
       {/* Compliance Audit Modal (Exact BilanTCR compliance modal design) */}
       {showComplianceModal && (
-        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
-          <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-2xl w-full overflow-hidden animate-scale-in">
-            <div className="p-6 border-b border-zinc-800/60 bg-zinc-950/20 flex justify-between items-center">
+        <div className="p-4 sm:p-6 bg-slate-900/60 dark:bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-xl border border-slate-200 dark:border-zinc-800/80 max-w-2xl w-full overflow-hidden animate-scale-in">
+            <div className="p-6 border-b border-slate-200 dark:border-zinc-800/60 bg-slate-50/50 dark:bg-zinc-950/20 flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <CheckSquare className="w-5 h-5 text-primary" />
-                <h3 className="text-sm font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">
+                <h3 className="text-sm font-black text-primary uppercase tracking-wider">
                   Audit de Conformité Fiscale (G50 - DGI)
                 </h3>
               </div>
               <button
                 onClick={() => setShowComplianceModal(false)}
-                className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Filter buttons */}
-            <div className="px-6 py-3 bg-zinc-950/40 border-b border-zinc-850/50 flex gap-2">
+            <div className="px-6 py-3 bg-slate-50/80 dark:bg-zinc-950/40 border-b border-slate-200 dark:border-zinc-850/50 flex gap-2">
               {(['all', 'error', 'warning', 'success'] as const).map((lvl) => {
                 const resultsCount = lvl === 'all' 
                   ? complianceResults.length 
@@ -2708,8 +2728,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                     onClick={() => setComplianceFilter(lvl)}
                     className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
                       complianceFilter === lvl
-                        ? 'bg-primary text-white font-extrabold'
-                        : 'bg-zinc-900 text-zinc-400 border border-zinc-800/80 hover:bg-zinc-850'
+                        ? 'bg-primary text-white font-extrabold shadow-xs'
+                        : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800/80 hover:bg-slate-100 dark:hover:bg-zinc-850'
                     }`}
                   >
                     {lvl === 'all' && `Tous (${resultsCount})`}
@@ -2728,9 +2748,9 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                   <div
                     key={r.id}
                     className={`p-4 rounded-2xl border flex gap-3 text-xs ${
-                      r.severity === 'error' ? 'bg-danger/10 text-danger border-danger/20' :
-                      r.severity === 'warning' ? 'bg-warning/10 text-warning border-warning/20' :
-                      r.severity === 'success' ? 'bg-success/10 text-success border-success/20' :
+                      r.severity === 'error' ? 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20' :
+                      r.severity === 'warning' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' :
+                      r.severity === 'success' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' :
                       'bg-primary/10 text-primary border-primary/20'
                     }`}
                   >
@@ -2742,14 +2762,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
                         <h4 className="font-extrabold text-inherit text-xs">{r.title}</h4>
-                        <span className="text-[9px] uppercase tracking-wider font-mono opacity-80 px-1.5 py-0.5 rounded bg-zinc-950/40">
+                        <span className="text-[9px] uppercase tracking-wider font-mono opacity-80 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-950/40">
                           {r.category}
                         </span>
                       </div>
-                      <p className="leading-relaxed text-zinc-350">{r.description}</p>
+                      <p className="leading-relaxed text-slate-600 dark:text-zinc-300">{r.description}</p>
                       {r.suggestion && (
                         <div className="text-[10px] opacity-90 font-bold border-t border-current/10 pt-1 mt-1 flex gap-1 items-center">
-                          <span className="uppercase font-black text-white shrink-0">Suggestion :</span>
+                          <span className="uppercase font-black shrink-0">Suggestion :</span>
                           <span>{r.suggestion}</span>
                         </div>
                       )}
@@ -2758,10 +2778,10 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 ))}
             </div>
 
-            <div className="bg-zinc-950 px-6 py-4.5 flex justify-end border-t border-zinc-850">
+            <div className="bg-slate-50 dark:bg-zinc-950 px-6 py-4.5 flex justify-end border-t border-slate-200 dark:border-zinc-850">
               <button
                 onClick={() => setShowComplianceModal(false)}
-                className="px-5 py-2.5 bg-zinc-900 hover:bg-zinc-850 border border-zinc-800 rounded-xl text-xs font-black uppercase tracking-wider text-zinc-200 hover:text-white cursor-pointer transition-all"
+                className="px-5 py-2.5 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-850 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-black uppercase tracking-wider text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all shadow-xs"
               >
                 Fermer l'audit
               </button>
@@ -2772,33 +2792,33 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
       {/* Delete Confirmation Modal */}
       {deleteConfirmId && (
-        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 p-6 space-y-4">
-            <div className="flex items-center gap-3 text-red-400">
+        <div className="p-4 sm:p-6 bg-slate-900/60 dark:bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-md shadow-xl p-6 space-y-4">
+            <div className="flex items-center gap-3 text-red-600 dark:text-red-400">
               <div className="p-2.5 bg-red-500/10 rounded-xl border border-red-500/20">
                 <Trash2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D]">Supprimer la Déclaration</h3>
-                <p className="text-xs text-zinc-400">Cette action est irréversible.</p>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Supprimer la Déclaration</h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">Cette action est irréversible.</p>
               </div>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
               Êtes-vous sûr de vouloir supprimer cette déclaration G50 de l'historique ? Vous pourrez toujours en recréer une nouvelle plus tard depuis le formulaire.
             </p>
 
             <div className="flex justify-end gap-3 pt-2">
               <button
                 onClick={() => setDeleteConfirmId(null)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                className="px-4 py-2 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-zinc-700 shadow-xs"
               >
                 Annuler
               </button>
               <button
                 onClick={() => handleDeleteDeclaration(deleteConfirmId)}
                 disabled={isDeleting}
-                className="inline-flex items-center gap-2 px-4.5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4.5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 shadow-xs"
               >
                 {isDeleting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 Supprimer
@@ -2810,58 +2830,58 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
       {/* Edit Modal */}
       {editingDeclaration && (
-        <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg shadow-xl shadow-black/10 ring-1 ring-zinc-900/5 p-6 space-y-4">
-            <h3 className="text-lg font-bold text-white">Modifier la Déclaration (Historique)</h3>
+        <div className="p-4 sm:p-6 bg-slate-900/60 dark:bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-lg shadow-xl p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Modifier la Déclaration (Historique)</h3>
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div className="space-y-1">
-                <label className="text-zinc-400 font-medium">Chiffre d'Affaires (DA)</label>
+                <label className="text-slate-600 dark:text-zinc-400 font-medium">Chiffre d'Affaires (DA)</label>
                 <input
                   type="number"
                   value={editForm.chiffreAffaire}
                   onChange={e => setEditForm({...editForm, chiffreAffaire: parseFloat(e.target.value) || 0})}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-white font-mono"
+                  className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-slate-900 dark:text-white font-mono shadow-xs"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-zinc-400 font-medium">TVA à Payer (DA)</label>
+                <label className="text-slate-600 dark:text-zinc-400 font-medium">TVA à Payer (DA)</label>
                 <input
                   type="number"
                   value={editForm.tvaAPayer}
                   onChange={e => setEditForm({...editForm, tvaAPayer: parseFloat(e.target.value) || 0})}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-white font-mono"
+                  className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-slate-900 dark:text-white font-mono shadow-xs"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-zinc-400 font-medium">TAP (DA)</label>
+                <label className="text-slate-600 dark:text-zinc-400 font-medium">TAP (DA)</label>
                 <input
                   type="number"
                   value={editForm.tap}
                   onChange={e => setEditForm({...editForm, tap: parseFloat(e.target.value) || 0})}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-white font-mono"
+                  className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-slate-900 dark:text-white font-mono shadow-xs"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-zinc-400 font-medium">Total à Payer (DA)</label>
+                <label className="text-slate-600 dark:text-zinc-400 font-medium">Total à Payer (DA)</label>
                 <input
                   type="number"
                   value={editForm.totalAPayer}
                   onChange={e => setEditForm({...editForm, totalAPayer: parseFloat(e.target.value) || 0})}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-white font-mono font-bold text-primary-400"
+                  className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-2.5 text-slate-900 dark:text-white font-mono font-bold text-primary shadow-xs"
                 />
               </div>
             </div>
             <div className="flex justify-end gap-3 mt-4">
               <button
                 onClick={() => setEditingDeclaration(null)}
-                className="px-4 py-2 bg-zinc-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="px-4 py-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold cursor-pointer border border-slate-200 dark:border-zinc-700 shadow-xs"
               >
                 Annuler
               </button>
               <button
                 onClick={handleSaveEdit}
                 disabled={isUpdating}
-                className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer shadow-lg shadow-primary/20"
+                className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs shadow-primary/20"
               >
                 {isUpdating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Mettre à jour
@@ -2873,14 +2893,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
       {/* Floating Action Toast Notification */}
       {toastMessage && (
-        <div className={`fixed bottom-6 right-6 z-[10000] px-5 py-3 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border flex items-center gap-3 text-xs font-bold animate-slide-up ${
-          toastMessage.type === 'success' ? 'bg-primary-950/90 border-primary-500/40 text-primary-200' :
-          toastMessage.type === 'error' ? 'bg-red-950/90 border-red-500/40 text-red-200' :
-          'bg-blue-950/90 border-blue-500/40 text-blue-200'
+        <div className={`fixed bottom-6 right-6 z-[10000] px-5 py-3 rounded-2xl shadow-xl border flex items-center gap-3 text-xs font-bold animate-slide-up ${
+          toastMessage.type === 'success' ? 'bg-primary text-white border-primary/40 shadow-primary/20' :
+          toastMessage.type === 'error' ? 'bg-red-600 text-white border-red-500/40 shadow-red-600/20' :
+          'bg-blue-600 text-white border-blue-500/40 shadow-blue-600/20'
         }`}>
-          {toastMessage.type === 'success' && <CheckCircle className="w-4 h-4 text-primary-400" />}
-          {toastMessage.type === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
-          {toastMessage.type === 'info' && <Info className="w-4 h-4 text-blue-400" />}
+          {toastMessage.type === 'success' && <CheckCircle className="w-4 h-4 text-white" />}
+          {toastMessage.type === 'error' && <AlertCircle className="w-4 h-4 text-white" />}
+          {toastMessage.type === 'info' && <Info className="w-4 h-4 text-white" />}
           <span>{toastMessage.text}</span>
         </div>
       )}

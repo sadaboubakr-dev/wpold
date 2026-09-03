@@ -4,12 +4,13 @@
  */
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { DatabaseState, Compte, Facture, Ecriture, EnterpriseInfo } from './types';
+import { DatabaseState, Compte, Facture, Ecriture, EnterpriseInfo, BonMagasin, EcritureLigne } from './types';
 const Dashboard = lazy(() => import('./components/Dashboard'));
 
 // Code-split heavy tabs to drastically speed up mobile rendering & reduce RAM usage
 const PlanComptable = lazy(() => import('./components/PlanComptable'));
 const Factures = lazy(() => import('./components/Factures'));
+const BonsMagasin = lazy(() => import('./components/BonsMagasin').then(m => ({ default: m.BonsMagasin })));
 const Ecritures = lazy(() => import('./components/Ecritures'));
 const GrandLivre = lazy(() => import('./components/GrandLivre'));
 const BilanTCR = lazy(() => import('./components/BilanTCR'));
@@ -80,6 +81,7 @@ import {
   Dashboard as DashboardIcon,
   MenuBook as BookIcon,
   ReceiptLong as FileIcon,
+  Inventory as WarehouseIcon,
   People as UsersIcon,
   Calculate as CalcIcon,
   AccountBalance as LandmarkIcon,
@@ -961,12 +963,18 @@ export default function App() {
   };
 
   // Facture Handlers
-  const handleAddOrUpdateFacture = async (facture: Facture): Promise<boolean> => {
+  const handleAddOrUpdateFacture = async (facture: Facture, options?: { generateBonMagasin?: boolean; depotNom?: string; magasinier?: string }): Promise<boolean> => {
     try {
+      const payload = {
+        ...facture,
+        generateBonMagasin: options?.generateBonMagasin,
+        depotNom: options?.depotNom,
+        magasinier: options?.magasinier
+      };
       const response = await fetchWithAuth('/api/factures', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(facture)
+        body: JSON.stringify(payload)
       });
       if (response.ok) {
         const data = await parseJsonSafe<any>(response);
@@ -974,6 +982,7 @@ export default function App() {
           setDb({
             ...db,
             factures: data.factures,
+            bonsMagasin: data.bonsMagasin || db.bonsMagasin,
             ecritures: data.ecritures || db.ecritures
           });
         }
@@ -1024,6 +1033,123 @@ export default function App() {
       }
     } catch (err) {
       console.warn('handleDeleteFacture error:', err);
+    }
+    return false;
+  };
+
+  // Bon de Magasin (BL Achat & BS Vente) Handlers
+  const handleAddOrUpdateBonMagasin = async (bon: BonMagasin, generateFacture?: boolean): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth('/api/bons-magasin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bon, generateFacture })
+      });
+      if (response.ok) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data) {
+          setDb({
+            ...db,
+            bonsMagasin: data.bonsMagasin || db.bonsMagasin,
+            factures: data.factures || db.factures,
+            ecritures: data.ecritures || db.ecritures
+          });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.warn('handleAddOrUpdateBonMagasin error:', err);
+    }
+    return false;
+  };
+
+  const handleDeleteBonMagasin = async (id: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/bons-magasin/${id}`, {
+        method: 'DELETE'
+      });
+      if (response.ok) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.bonsMagasin) {
+          setDb({
+            ...db,
+            bonsMagasin: data.bonsMagasin,
+            ecritures: data.ecritures || db.ecritures,
+            factures: data.factures || db.factures
+          });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.warn('handleDeleteBonMagasin error:', err);
+    }
+    return false;
+  };
+
+  const handleComptabiliserBonMagasin = async (id: string, customLignes?: EcritureLigne[]): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/bons-magasin/${id}/comptabiliser`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customLignes })
+      });
+      if (response.ok) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.bonsMagasin) {
+          setDb({
+            ...db,
+            bonsMagasin: data.bonsMagasin,
+            ecritures: data.ecritures || db.ecritures
+          });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.warn('handleComptabiliserBonMagasin error:', err);
+    }
+    return false;
+  };
+
+  const handleGenerateFactureFromBon = async (bonId: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/bons-magasin/${bonId}/generate-facture`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.factures) {
+          setDb({
+            ...db,
+            factures: data.factures,
+            bonsMagasin: data.bonsMagasin || db.bonsMagasin
+          });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.warn('handleGenerateFactureFromBon error:', err);
+    }
+    return false;
+  };
+
+  const handleGenerateBonFromFacture = async (factureId: string): Promise<boolean> => {
+    try {
+      const response = await fetchWithAuth(`/api/factures/${factureId}/generate-bon-magasin`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        const data = await parseJsonSafe<any>(response);
+        if (db && data && data.bonsMagasin) {
+          setDb({
+            ...db,
+            bonsMagasin: data.bonsMagasin,
+            factures: data.factures || db.factures
+          });
+        }
+        return true;
+      }
+    } catch (err) {
+      console.warn('handleGenerateBonFromFacture error:', err);
     }
     return false;
   };
@@ -1213,6 +1339,7 @@ export default function App() {
     { id: 'DASHBOARD', label: t('nav.dashboard'), icon: DashboardIcon },
     { id: 'PLAN_COMPTABLE', label: t('nav.planComptable'), icon: BookIcon },
     { id: 'FACTURES', label: t('nav.factures'), icon: FileIcon },
+    { id: 'BONS_MAGASIN', label: 'Bons Magasin (BL/BS)', icon: WarehouseIcon },
     { id: 'TIERS', label: t('nav.tiers'), icon: UsersIcon },
     { id: 'ECRITURES', label: t('nav.ecritures'), icon: CalcIcon },
     { id: 'GRAND_LIVRE', label: t('nav.grandLivre'), icon: LandmarkIcon },
@@ -1233,7 +1360,36 @@ export default function App() {
       case 'PLAN_COMPTABLE':
         return <PlanComptable comptes={db?.comptes || []} onAddOrUpdateCompte={handleAddOrUpdateCompte} onDeleteCompte={handleDeleteCompte} />;
       case 'FACTURES':
-        return <Factures factures={db?.factures || []} comptes={db?.comptes || []} onAddOrUpdateFacture={handleAddOrUpdateFacture} onComptabiliserFacture={handleComptabiliserFacture} onDeleteFacture={handleDeleteFacture} />;
+        return (
+          <Factures
+            factures={db?.factures || []}
+            comptes={db?.comptes || []}
+            bonsMagasin={db?.bonsMagasin || []}
+            enterprise={db?.enterprise}
+            onAddOrUpdateFacture={handleAddOrUpdateFacture}
+            onComptabiliserFacture={handleComptabiliserFacture}
+            onDeleteFacture={handleDeleteFacture}
+            onAddOrUpdateBonMagasin={handleAddOrUpdateBonMagasin}
+            onDeleteBonMagasin={handleDeleteBonMagasin}
+            onComptabiliserBonMagasin={handleComptabiliserBonMagasin}
+            onGenerateFactureFromBon={handleGenerateFactureFromBon}
+            onGenerateBonFromFacture={handleGenerateBonFromFacture}
+          />
+        );
+      case 'BONS_MAGASIN':
+        return (
+          <BonsMagasin
+            bonsMagasin={db?.bonsMagasin || []}
+            factures={db?.factures || []}
+            comptes={db?.comptes || []}
+            enterprise={db?.enterprise}
+            onAddOrUpdateBon={handleAddOrUpdateBonMagasin}
+            onComptabiliserBon={handleComptabiliserBonMagasin}
+            onDeleteBon={handleDeleteBonMagasin}
+            onGenerateFactureFromBon={handleGenerateFactureFromBon}
+            onSelectFacture={() => setActiveTab('FACTURES')}
+          />
+        );
       case 'TIERS':
         return <Tiers factures={db?.factures || []} comptes={db?.comptes || []} />;
       case 'ECRITURES':

@@ -20,7 +20,7 @@ export interface Ecriture {
   date: string;
   pieceRef: string;
   libelle: string;
-  journal: 'ACHAT' | 'VENTE' | 'BANQUE' | 'CAISSE' | 'OD';
+  journal: 'ACHAT' | 'VENTE' | 'BANQUE' | 'CAISSE' | 'OD' | 'STOCKS';
   lignes: EcritureLigne[];
 }
 
@@ -55,6 +55,42 @@ export interface Facture {
   paymentJournalEntryId?: string;
   categorieAchat?: string; // e.g. '380', '381', '382', '604', '605', '606', '611', '613', '615', '616', '622', '623', '626', '204', '213', '215', '2182', '2183', '2184'
   compteAchat?: string; // Compte SCF principal d'imputation (ex: '380', '606', '2183')
+  bonMagasinId?: string; // ID du BL d'achat ou BS de vente associé
+  bonMagasinNumero?: string; // N° du BL d'achat ou BS de vente associé
+}
+
+export type BonMagasinType = 'BL_ACHAT' | 'BS_VENTE';
+
+export interface BonMagasinItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number; // Prix unitaire ou coût unitaire de valorisation
+  compteStock?: string; // Compte de stock classe 3 (ex: '30', '31', '32', '355')
+  compteContrepartie?: string; // Compte contrepartie (ex: 380/381/382 pour BL, 600/601/603 pour BS)
+}
+
+export interface BonMagasin {
+  id: string;
+  numero: string; // Ex: BL-ACHAT-2026-001 ou BS-VENTE-2026-001
+  type: BonMagasinType; // 'BL_ACHAT' (Entrée / Livraison fournisseur) ou 'BS_VENTE' (Sortie / Livraison client)
+  date: string;
+  tiersNom: string; // Nom Fournisseur ou Client
+  tiersNIF?: string;
+  tiersNIS?: string;
+  tiersRC?: string;
+  tiersAI?: string;
+  magasinier?: string; // Magasinier ou responsable de stock
+  depotNom?: string; // Ex: 'Dépôt Central Alger', 'Magasin Principal'
+  motif?: string; // Ex: 'Réception commande fournisseur', 'Livraison client commande'
+  items: BonMagasinItem[];
+  totalQuantite: number;
+  totalHT: number; // Valeur HT totale des marchandises entrées ou sorties
+  isAccounted: boolean; // Si les écritures de mouvement de stock ont été approuvées et comptabilisées
+  journalEntryId?: string; // ID de l'écriture en journal OD / STOCKS
+  factureId?: string; // ID de la facture liée
+  factureNumero?: string; // N° de la facture liée
+  notes?: string;
 }
 
 export interface EnterpriseInfo {
@@ -69,6 +105,7 @@ export interface EnterpriseInfo {
   nis: string;
   rc: string;
   ai: string;
+  articleImposition?: string;
   exercice: string;
   regime: 'REEL' | 'IFU';
   typeImpots?: 'IRG' | 'IBS';
@@ -163,6 +200,13 @@ export interface SaaSPlatformSettings {
   chargilyEnabled?: boolean;
   chargilyApiKey?: string;
   autoActivateEpayment?: boolean;
+  recaptchaV3Enabled?: boolean;
+  recaptchaV3SiteKey?: string;
+  recaptchaV3SecretKey?: string;
+  recaptchaV3MinScore?: number;
+  recaptchaV3ProtectAuth?: boolean;
+  recaptchaV3ProtectAdmin?: boolean;
+  recaptchaV3ProtectCloud?: boolean;
 }
 
 export interface User {
@@ -181,6 +225,7 @@ export interface DatabaseState {
   comptes: Compte[];
   ecritures: Ecriture[];
   factures: Facture[];
+  bonsMagasin?: BonMagasin[];
   enterprise: EnterpriseInfo;
   declarationsG50?: DeclarationG50[];
   activeCompanyId?: string;
@@ -207,6 +252,10 @@ export interface CloudflareServiceConfig {
   turnstileEnabled: boolean;
   turnstileSiteKey?: string;
   turnstileSecretKey?: string;
+  recaptchaV3Enabled?: boolean;
+  recaptchaV3SiteKey?: string;
+  recaptchaV3SecretKey?: string;
+  recaptchaV3MinScore?: number;
   r2StorageEnabled: boolean;
   r2BucketName?: string;
   r2AccessKeyId?: string;

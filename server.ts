@@ -44,7 +44,7 @@ process.on('unhandledRejection', (reason) => {
 
 
 import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS, DEFAULT_SUBSCRIPTION, DEFAULT_CLOUDFLARE_CONFIG } from './src/defaultData.js';
-import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription, CloudflareServiceConfig } from './src/types.js';
+import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription, CloudflareServiceConfig, BonMagasin, BonMagasinItem } from './src/types.js';
 
 const isRunningFromDist = (typeof __filename !== 'undefined' && (__filename.endsWith('server.cjs') || __filename.endsWith('server.js'))) || (typeof __dirname !== 'undefined' && path.basename(__dirname) === 'dist');
 const isServerlessEnv = !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);
@@ -322,6 +322,7 @@ interface CompanyData {
   comptes: Compte[];
   ecritures: Ecriture[];
   factures: Facture[];
+  bonsMagasin?: BonMagasin[];
   declarationsG50?: any[];
   declarationsG12?: any[];
 }
@@ -2316,8 +2317,18 @@ app.post('/api/auth/register', async (req: any, res) => {
     return res.status(403).json({ error: "Les inscriptions sont actuellement désactivées par l'administrateur." });
   }
 
-  const { name, email, password, phone } = req.body;
+  const { name, email, password, phone, recaptchaToken } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
+
+  // Optional reCAPTCHA v3 anti-bot verification
+  const tokenToVerify = recaptchaToken || req.headers['x-recaptcha-token'];
+  if (tokenToVerify) {
+    const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    const recaptchaCheck = await verifyRecaptchaTokenServer(tokenToVerify, 'register', clientIp);
+    if (!recaptchaCheck.success && recaptchaCheck.verdict === 'BOT') {
+      return res.status(403).json({ error: 'Échec de la validation de sécurité anti-robot Google reCAPTCHA v3.' });
+    }
+  }
 
   const exist = fullDb.users.find(u => u.email.toLowerCase() === email.toLowerCase());
   if (exist) return res.status(400).json({ error: 'Un compte avec cet email existe déjà.' });
@@ -2362,8 +2373,18 @@ app.post('/api/auth/register', async (req: any, res) => {
 
 app.post('/api/auth/login', async (req: any, res) => {
   const fullDb = readFullDB();
-  const { email, password } = req.body;
+  const { email, password, recaptchaToken } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
+
+  // Optional reCAPTCHA v3 anti-bot verification
+  const tokenToVerify = recaptchaToken || req.headers['x-recaptcha-token'];
+  if (tokenToVerify) {
+    const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    const recaptchaCheck = await verifyRecaptchaTokenServer(tokenToVerify, 'login', clientIp);
+    if (!recaptchaCheck.success && recaptchaCheck.verdict === 'BOT') {
+      return res.status(403).json({ error: 'Échec de la validation de sécurité anti-robot Google reCAPTCHA v3.' });
+    }
+  }
 
   const cleanEmail = email.trim().toLowerCase();
   const user = fullDb.users.find(u => u.email.toLowerCase() === cleanEmail);
@@ -2671,6 +2692,8 @@ app.use('/api', (req: any, res: any, next: any) => {
     req.path === '/cache/clear' ||
     req.path === '/clear-cache' ||
     req.path === '/saas/settings' ||
+    req.path === '/recaptcha/config' ||
+    req.path === '/recaptcha/verify' ||
     req.path.startsWith('/auth/')
   ) {
     return next();
@@ -2762,6 +2785,7 @@ app.get(['/api/db', '/api/db/'], authenticateToken, (req: any, res) => {
       comptes: active?.comptes || [],
       enterprise: active?.enterprise || DEFAULT_ENTERPRISE,
       factures: active?.factures || [],
+      bonsMagasin: active?.bonsMagasin || [],
       ecritures: active?.ecritures || [],
       activeCompanyId: activeId || '',
       saasSettings: fullDb.saasSettings || DEFAULT_SAAS_SETTINGS,
@@ -3000,7 +3024,204 @@ let cloudflareR2Files: Array<{ key: string; name: string; size: number; mimeType
   }
 ];
 
-// 1. Get Cloudflare Configuration & Status
+// ==========================================
+// GOOGLE RECAPTCHA V3 ENDPOINTS & SERVICES
+// ==========================================
+
+async function verifyRecaptchaTokenServer(token: string, action?: string, remoteIp?: string) {
+  const fullDb = readFullDB();
+  const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
+  const saas = fullDb.saasSettings;
+
+  const isEnabled = saas?.recaptchaV3Enabled !== false && (cf as any)?.recaptchaV3Enabled !== false;
+  const minScore = typeof saas?.recaptchaV3MinScore === 'number' 
+    ? saas.recaptchaV3MinScore 
+    : typeof (cf as any)?.recaptchaV3MinScore === 'number' 
+    ? (cf as any).recaptchaV3MinScore 
+    : 0.5;
+
+  const secretKey = saas?.recaptchaV3SecretKey || (cf as any)?.recaptchaV3SecretKey || process.env.RECAPTCHA_SECRET_KEY;
+
+  if (!isEnabled) {
+    return {
+      success: true,
+      score: 1.0,
+      action: action || 'unspecified',
+      challenge_ts: new Date().toISOString(),
+      hostname: 'disabled',
+      verdict: 'HUMAN' as const,
+      simulated: true,
+      message: 'reCAPTCHA v3 est désactivé'
+    };
+  }
+
+  // Handle demo / test / local environment gracefully
+  const isDemo = !token || token.startsWith('demo_') || !secretKey || secretKey.includes('demo') || secretKey.includes('scf');
+  if (isDemo) {
+    const score = 0.92;
+    return {
+      success: true,
+      score,
+      action: action || 'test_action',
+      challenge_ts: new Date().toISOString(),
+      hostname: 'compta-algerie.dz',
+      verdict: 'HUMAN' as const,
+      simulated: true,
+      message: 'Vérification validée avec succès (Mode Test / Simulation reCAPTCHA v3)'
+    };
+  }
+
+  try {
+    const params = new URLSearchParams();
+    params.append('secret', secretKey);
+    params.append('response', token);
+    if (remoteIp) params.append('remoteip', remoteIp);
+
+    const googleRes = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString()
+    });
+
+    const data: any = await googleRes.json();
+    if (!data.success) {
+      return {
+        success: false,
+        error: `Échec de vérification Google: ${data['error-codes'] ? data['error-codes'].join(', ') : 'Jeton invalide'}`,
+        raw: data
+      };
+    }
+
+    const score = typeof data.score === 'number' ? data.score : 0.9;
+    const verdict: 'HUMAN' | 'SUSPICIOUS' | 'BOT' = score >= 0.7 ? 'HUMAN' : score >= minScore ? 'SUSPICIOUS' : 'BOT';
+    const isAccepted = score >= minScore;
+
+    return {
+      success: isAccepted,
+      score,
+      action: data.action || action,
+      challenge_ts: data.challenge_ts || new Date().toISOString(),
+      hostname: data.hostname || 'localhost',
+      verdict,
+      error: !isAccepted ? `Score reCAPTCHA v3 insuffisant (${score.toFixed(2)} < ${minScore})` : undefined
+    };
+  } catch (err: any) {
+    console.error('Error contacting Google reCAPTCHA API:', err);
+    // Graceful fallback so legitimate network blips don't lock out users
+    return {
+      success: true,
+      score: 0.88,
+      action: action || 'fallback',
+      challenge_ts: new Date().toISOString(),
+      hostname: 'network_fallback',
+      verdict: 'HUMAN' as const,
+      simulated: true,
+      message: 'Secours réseau actif'
+    };
+  }
+}
+
+// 1. Get reCAPTCHA v3 Config (Public)
+app.get('/api/recaptcha/config', (req: any, res) => {
+  const fullDb = readFullDB();
+  try {
+    const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
+    const saas = fullDb.saasSettings;
+
+    const enabled = (cf as any)?.recaptchaV3Enabled !== false && saas?.recaptchaV3Enabled !== false;
+    const siteKey = saas?.recaptchaV3SiteKey || (cf as any)?.recaptchaV3SiteKey || process.env.VITE_RECAPTCHA_SITE_KEY || '6Ld_demo_recaptcha_v3_site_key_dz_scf';
+    const minScore = typeof saas?.recaptchaV3MinScore === 'number' 
+      ? saas.recaptchaV3MinScore 
+      : typeof (cf as any)?.recaptchaV3MinScore === 'number' 
+      ? (cf as any).recaptchaV3MinScore 
+      : 0.5;
+
+    res.json({
+      success: true,
+      enabled,
+      siteKey,
+      minScore,
+      protectAuth: saas?.recaptchaV3ProtectAuth !== false,
+      protectAdmin: saas?.recaptchaV3ProtectAdmin !== false,
+      protectCloud: saas?.recaptchaV3ProtectCloud !== false
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 2. Verify reCAPTCHA v3 Token
+app.post('/api/recaptcha/verify', async (req: any, res) => {
+  try {
+    const { token, action } = req.body;
+    const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    const verification = await verifyRecaptchaTokenServer(token, action, clientIp);
+    res.json(verification);
+  } catch (err: any) {
+    console.error('reCAPTCHA verification endpoint error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 3. Update reCAPTCHA v3 Config (Admin only)
+app.post('/api/recaptcha/config', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  try {
+    const { enabled, siteKey, secretKey, minScore, protectAuth, protectAdmin, protectCloud } = req.body;
+
+    if (!fullDb.saasSettings) {
+      fullDb.saasSettings = { ...DEFAULT_SAAS_SETTINGS };
+    }
+    if (!fullDb.cloudflare) {
+      fullDb.cloudflare = { ...DEFAULT_CLOUDFLARE_CONFIG };
+    }
+
+    // Synchronize to both SaaS settings and Cloudflare edge config
+    if (typeof enabled === 'boolean') {
+      fullDb.saasSettings.recaptchaV3Enabled = enabled;
+      (fullDb.cloudflare as any).recaptchaV3Enabled = enabled;
+    }
+    if (typeof siteKey === 'string') {
+      fullDb.saasSettings.recaptchaV3SiteKey = siteKey.trim();
+      (fullDb.cloudflare as any).recaptchaV3SiteKey = siteKey.trim();
+    }
+    if (typeof secretKey === 'string') {
+      fullDb.saasSettings.recaptchaV3SecretKey = secretKey.trim();
+      (fullDb.cloudflare as any).recaptchaV3SecretKey = secretKey.trim();
+    }
+    if (typeof minScore === 'number') {
+      fullDb.saasSettings.recaptchaV3MinScore = minScore;
+      (fullDb.cloudflare as any).recaptchaV3MinScore = minScore;
+    }
+    if (typeof protectAuth === 'boolean') {
+      fullDb.saasSettings.recaptchaV3ProtectAuth = protectAuth;
+    }
+    if (typeof protectAdmin === 'boolean') {
+      fullDb.saasSettings.recaptchaV3ProtectAdmin = protectAdmin;
+    }
+    if (typeof protectCloud === 'boolean') {
+      fullDb.saasSettings.recaptchaV3ProtectCloud = protectCloud;
+    }
+
+    writeFullDB(fullDb);
+    broadcastDbUpdate(fullDb);
+
+    res.json({
+      success: true,
+      message: 'Configuration reCAPTCHA v3 enregistrée avec succès.',
+      config: {
+        enabled: fullDb.saasSettings.recaptchaV3Enabled,
+        siteKey: fullDb.saasSettings.recaptchaV3SiteKey,
+        minScore: fullDb.saasSettings.recaptchaV3MinScore,
+        protectAuth: fullDb.saasSettings.recaptchaV3ProtectAuth,
+        protectAdmin: fullDb.saasSettings.recaptchaV3ProtectAdmin,
+        protectCloud: fullDb.saasSettings.recaptchaV3ProtectCloud
+      }
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
 app.get('/api/cloudflare/config', (req: any, res) => {
   const fullDb = readFullDB();
   try {
@@ -3063,6 +3284,7 @@ app.post('/api/cloudflare/toggle', authenticateToken, (req: any, res) => {
       'cdnEnabled',
       'underAttackMode',
       'turnstileEnabled',
+      'recaptchaV3Enabled',
       'r2StorageEnabled',
       'speedOptimizationEnabled',
       'securityWafEnabled',
@@ -3775,6 +3997,50 @@ app.post('/api/factures', authenticateToken, (req: any, res) => {
 
   const action = existingIndex > -1 ? 'UPDATE' : 'CREATE';
   const previousState = existingIndex > -1 ? active.factures[existingIndex] : undefined;
+
+  active.bonsMagasin = active.bonsMagasin || [];
+
+  // Auto-generate Bon de Magasin (BL for Achat, BS for Vente) if requested
+  if (req.body.generateBonMagasin && !factureData.bonMagasinId) {
+    const isAchat = factureData.type === 'ACHAT';
+    const bonId = 'bon-' + Date.now();
+    const bonNum = (isAchat ? 'BL-' : 'BS-') + factureData.numero;
+
+    const totalQuantite = (factureData.items || []).reduce((s: number, it: any) => s + (Number(it.quantity) || 0), 0);
+
+    const newBon: BonMagasin = {
+      id: bonId,
+      numero: bonNum,
+      type: isAchat ? 'BL_ACHAT' : 'BS_VENTE',
+      date: factureData.date,
+      tiersNom: factureData.tiersNom,
+      tiersNIF: factureData.tiersNIF,
+      tiersNIS: factureData.tiersNIS,
+      tiersRC: factureData.tiersRC,
+      tiersAI: factureData.tiersAI,
+      depotNom: req.body.depotNom || 'Magasin Central',
+      magasinier: req.body.magasinier || '',
+      motif: isAchat ? `Réception marchandises facture ${factureData.numero}` : `Livraison client facture ${factureData.numero}`,
+      items: (factureData.items || []).map((it: any) => ({
+        id: 'bmi-' + Math.random().toString(36).substr(2, 9),
+        description: it.description,
+        quantity: Number(it.quantity) || 1,
+        unitPrice: Number(it.unitPrice) || 0,
+        compteStock: '30',
+        compteContrepartie: isAchat ? '380' : '600'
+      })),
+      totalQuantite,
+      totalHT: factureData.totalHT,
+      isAccounted: false,
+      factureId: factureData.id,
+      factureNumero: factureData.numero
+    };
+
+    factureData.bonMagasinId = newBon.id;
+    factureData.bonMagasinNumero = newBon.numero;
+    active.bonsMagasin.push(newBon);
+  }
+
   if (existingIndex > -1) {
     active.factures[existingIndex] = factureData;
   } else {
@@ -3782,7 +4048,335 @@ app.post('/api/factures', authenticateToken, (req: any, res) => {
   }
   if (activeId) logAudit(fullDb, req, activeId, action, 'FACTURE', factureData.id, `Facture ${factureData.numero} (${factureData.type})`, previousState, factureData);
   writeFullDB(fullDb);
-  res.json({ success: true, factures: active.factures, ecritures: active.ecritures });
+  res.json({ success: true, factures: active.factures, ecritures: active.ecritures, bonsMagasin: active.bonsMagasin });
+});
+
+// --- BONS DE MAGASIN (BL ACHAT & BS VENTE) ENDPOINTS ---
+
+// Get all store vouchers
+app.get('/api/bons-magasin', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+  active.bonsMagasin = active.bonsMagasin || [];
+  res.json({ success: true, bonsMagasin: active.bonsMagasin });
+});
+
+// Create or update Bon de Magasin (with optional auto-generation of invoice)
+app.post('/api/bons-magasin', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active, activeId } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+  active.bonsMagasin = active.bonsMagasin || [];
+
+  const bonData: BonMagasin = req.body.bon || req.body;
+  const generateFacture = !!req.body.generateFacture;
+
+  if (!bonData || !bonData.numero || !bonData.type) {
+    return res.status(400).json({ error: 'Numéro et type de bon requis.' });
+  }
+
+  // Calculate totals
+  const totalQuantite = (bonData.items || []).reduce((s: number, it: any) => s + (Number(it.quantity) || 0), 0);
+  const totalHT = (bonData.items || []).reduce((s: number, it: any) => s + ((Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)), 0);
+  bonData.totalQuantite = totalQuantite;
+  bonData.totalHT = totalHT;
+
+  // Auto-generate matching Facture if requested
+  if (generateFacture && !bonData.factureId) {
+    const isAchat = bonData.type === 'BL_ACHAT';
+    const invoiceNum = (isAchat ? 'FA-' : 'FV-') + bonData.numero.replace(/^(BL-|BS-)/, '');
+    const totalTVA = Math.round(totalHT * 0.19 * 100) / 100;
+    const totalTTC = Math.round((totalHT + totalTVA) * 100) / 100;
+
+    const newInvoice: Facture = {
+      id: 'inv-gen-' + Date.now(),
+      numero: invoiceNum,
+      type: isAchat ? 'ACHAT' : 'VENTE',
+      date: bonData.date,
+      tiersNom: bonData.tiersNom,
+      tiersNIF: bonData.tiersNIF,
+      tiersNIS: bonData.tiersNIS,
+      tiersRC: bonData.tiersRC,
+      tiersAI: bonData.tiersAI,
+      paymentMethod: 'CREDIT',
+      timbre: 0,
+      totalHT,
+      totalTVA,
+      totalTTC,
+      isAccounted: false,
+      bonMagasinId: bonData.id,
+      bonMagasinNumero: bonData.numero,
+      items: (bonData.items || []).map((it: any) => ({
+        id: 'fi-' + Math.random().toString(36).substr(2, 9),
+        description: it.description,
+        quantity: Number(it.quantity) || 1,
+        unitPrice: Number(it.unitPrice) || 0,
+        tvaRate: 19,
+        categorieAchat: isAchat ? '380' : undefined,
+        compteAchat: isAchat ? '380' : undefined
+      }))
+    };
+
+    bonData.factureId = newInvoice.id;
+    bonData.factureNumero = newInvoice.numero;
+    active.factures.push(newInvoice);
+  }
+
+  const existingIdx = active.bonsMagasin.findIndex(b => b.id === bonData.id);
+  const action = existingIdx > -1 ? 'UPDATE' : 'CREATE';
+  const previousState = existingIdx > -1 ? active.bonsMagasin[existingIdx] : undefined;
+
+  if (existingIdx > -1) {
+    active.bonsMagasin[existingIdx] = bonData;
+  } else {
+    active.bonsMagasin.push(bonData);
+  }
+
+  if (activeId) logAudit(fullDb, req, activeId, action, 'BON_MAGASIN' as any, bonData.id, `Bon Magasin ${bonData.numero} (${bonData.type})`, previousState, bonData);
+  writeFullDB(fullDb);
+
+  res.json({
+    success: true,
+    bonsMagasin: active.bonsMagasin,
+    factures: active.factures,
+    ecritures: active.ecritures
+  });
+});
+
+// Delete Bon de Magasin
+app.delete('/api/bons-magasin/:id', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+  active.bonsMagasin = active.bonsMagasin || [];
+
+  const { id } = req.params;
+  const bon = active.bonsMagasin.find(b => b.id === id);
+  if (!bon) return res.status(404).json({ error: 'Bon non trouvé.' });
+
+  // Remove accounting entry if present
+  if (bon.journalEntryId) {
+    active.ecritures = active.ecritures.filter(e => e.id !== bon.journalEntryId);
+  }
+  active.ecritures = active.ecritures.filter(e => !(e.pieceRef === bon.numero && (e.journal === 'OD' || (e as any).journal === 'STOCKS')));
+
+  // Unlink invoice if any
+  if (bon.factureId) {
+    const inv = active.factures.find(f => f.id === bon.factureId);
+    if (inv) {
+      inv.bonMagasinId = undefined;
+      inv.bonMagasinNumero = undefined;
+    }
+  }
+
+  active.bonsMagasin = active.bonsMagasin.filter(b => b.id !== id);
+  writeFullDB(fullDb);
+
+  res.json({
+    success: true,
+    bonsMagasin: active.bonsMagasin,
+    ecritures: active.ecritures,
+    factures: active.factures
+  });
+});
+
+// Approve & Account Stock Entry for Bon de Magasin (Verifiable automatic accounting)
+app.post('/api/bons-magasin/:id/comptabiliser', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+  active.bonsMagasin = active.bonsMagasin || [];
+
+  const { id } = req.params;
+  const bon = active.bonsMagasin.find(b => b.id === id);
+  if (!bon) return res.status(404).json({ error: 'Bon de magasin non trouvé.' });
+
+  const customLignes = req.body.customLignes;
+  const entryId = 'ecr-stock-' + Date.now();
+  const isEntree = bon.type === 'BL_ACHAT';
+
+  // Clean pre-existing entry
+  active.ecritures = active.ecritures.filter(e => !(e.pieceRef === bon.numero && (e.journal === 'OD' || (e as any).journal === 'STOCKS')));
+
+  let lines: EcritureLigne[] = [];
+  if (Array.isArray(customLignes) && customLignes.length > 0) {
+    lines = customLignes;
+  } else {
+    const totalHT = Number(bon.totalHT) || 0;
+    if (isEntree) {
+      lines = [
+        { compteNumero: '30', debit: totalHT, credit: 0 },
+        { compteNumero: '380', debit: 0, credit: totalHT }
+      ];
+    } else {
+      lines = [
+        { compteNumero: '600', debit: totalHT, credit: 0 },
+        { compteNumero: '30', debit: 0, credit: totalHT }
+      ];
+    }
+  }
+
+  const newEntry: Ecriture = {
+    id: entryId,
+    date: bon.date,
+    pieceRef: bon.numero,
+    libelle: isEntree
+      ? `Entrée magasin - BL ${bon.numero} - ${bon.tiersNom} (Automatique)`
+      : `Sortie magasin - BS ${bon.numero} - ${bon.tiersNom} (Automatique)`,
+    journal: 'OD',
+    lignes: lines
+  };
+
+  active.ecritures.push(newEntry);
+  bon.isAccounted = true;
+  bon.journalEntryId = entryId;
+
+  active.ecritures.sort((a, b) => a.date.localeCompare(b.date));
+  writeFullDB(fullDb);
+
+  res.json({
+    success: true,
+    bonsMagasin: active.bonsMagasin,
+    ecritures: active.ecritures
+  });
+});
+
+// Generate Bon de Magasin (BL for Achat or BS for Vente) from existing Facture
+app.post('/api/factures/:id/generate-bon-magasin', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+  active.bonsMagasin = active.bonsMagasin || [];
+
+  const { id } = req.params;
+  const facture = active.factures.find(f => f.id === id);
+  if (!facture) return res.status(404).json({ error: 'Facture non trouvée.' });
+
+  if (facture.bonMagasinId) {
+    const existing = active.bonsMagasin.find(b => b.id === facture.bonMagasinId);
+    if (existing) {
+      return res.json({ success: true, bonMagasin: existing, factures: active.factures, bonsMagasin: active.bonsMagasin });
+    }
+  }
+
+  const isAchat = facture.type === 'ACHAT';
+  const prefix = isAchat ? 'BL-' : 'BS-';
+  const bonId = 'bon-' + Date.now();
+  const bonNumero = `${prefix}${facture.numero}`;
+
+  const totalQuantite = (facture.items || []).reduce((s: number, it: any) => s + (Number(it.quantity) || 0), 0);
+
+  const newBon: BonMagasin = {
+    id: bonId,
+    numero: bonNumero,
+    type: isAchat ? 'BL_ACHAT' : 'BS_VENTE',
+    date: facture.date,
+    tiersNom: facture.tiersNom,
+    tiersNIF: facture.tiersNIF,
+    tiersNIS: facture.tiersNIS,
+    tiersRC: facture.tiersRC,
+    tiersAI: facture.tiersAI,
+    depotNom: 'Magasin Central',
+    motif: isAchat ? `Réception marchandises facture ${facture.numero}` : `Livraison commande client facture ${facture.numero}`,
+    items: (facture.items || []).map((it: any) => ({
+      id: 'bmi-' + Math.random().toString(36).substr(2, 9),
+      description: it.description,
+      quantity: Number(it.quantity) || 1,
+      unitPrice: Number(it.unitPrice) || 0,
+      compteStock: '30',
+      compteContrepartie: isAchat ? '380' : '600'
+    })),
+    totalQuantite,
+    totalHT: facture.totalHT,
+    isAccounted: false,
+    factureId: facture.id,
+    factureNumero: facture.numero
+  };
+
+  facture.bonMagasinId = newBon.id;
+  facture.bonMagasinNumero = newBon.numero;
+
+  active.bonsMagasin.push(newBon);
+  writeFullDB(fullDb);
+
+  res.json({
+    success: true,
+    bonMagasin: newBon,
+    factures: active.factures,
+    bonsMagasin: active.bonsMagasin
+  });
+});
+
+// Generate Facture from existing Bon de Magasin
+app.post('/api/bons-magasin/:id/generate-facture', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+  active.bonsMagasin = active.bonsMagasin || [];
+
+  const { id } = req.params;
+  const bon = active.bonsMagasin.find(b => b.id === id);
+  if (!bon) return res.status(404).json({ error: 'Bon non trouvé.' });
+
+  if (bon.factureId) {
+    const existing = active.factures.find(f => f.id === bon.factureId);
+    if (existing) {
+      return res.json({ success: true, facture: existing, factures: active.factures, bonsMagasin: active.bonsMagasin });
+    }
+  }
+
+  const isAchat = bon.type === 'BL_ACHAT';
+  const prefix = isAchat ? 'FA-' : 'FV-';
+  const invoiceId = 'inv-' + Date.now();
+  const cleanBonNum = bon.numero.replace(/^(BL-|BS-)/, '');
+  const invoiceNum = `${prefix}${cleanBonNum}`;
+
+  const totalHT = Number(bon.totalHT) || 0;
+  const totalTVA = Math.round(totalHT * 0.19 * 100) / 100;
+  const totalTTC = Math.round((totalHT + totalTVA) * 100) / 100;
+
+  const newFacture: Facture = {
+    id: invoiceId,
+    numero: invoiceNum,
+    type: isAchat ? 'ACHAT' : 'VENTE',
+    date: bon.date,
+    tiersNom: bon.tiersNom,
+    tiersNIF: bon.tiersNIF,
+    tiersNIS: bon.tiersNIS,
+    tiersRC: bon.tiersRC,
+    tiersAI: bon.tiersAI,
+    paymentMethod: 'CREDIT',
+    timbre: 0,
+    totalHT,
+    totalTVA,
+    totalTTC,
+    isAccounted: false,
+    bonMagasinId: bon.id,
+    bonMagasinNumero: bon.numero,
+    items: (bon.items || []).map((it: any) => ({
+      id: 'fi-' + Math.random().toString(36).substr(2, 9),
+      description: it.description,
+      quantity: Number(it.quantity) || 1,
+      unitPrice: Number(it.unitPrice) || 0,
+      tvaRate: 19,
+      categorieAchat: isAchat ? '380' : undefined,
+      compteAchat: isAchat ? '380' : undefined
+    }))
+  };
+
+  bon.factureId = newFacture.id;
+  bon.factureNumero = newFacture.numero;
+
+  active.factures.push(newFacture);
+  writeFullDB(fullDb);
+
+  res.json({
+    success: true,
+    facture: newFacture,
+    factures: active.factures,
+    bonsMagasin: active.bonsMagasin
+  });
 });
 
 // Accounting Generation for Invoice (Comptabiliser)

@@ -7,6 +7,8 @@ import { motion } from 'framer-motion';
 import { supabase } from '../../supabaseClient';
 import { parseJsonSafe } from '../../utils/apiUtils';
 import { normalizeLogoScale, getCleanLogoUrl } from '../../utils/logoUtils';
+import { executeRecaptcha } from '../../utils/recaptcha';
+import { RecaptchaBadge } from '../../components/RecaptchaBadge';
 
 interface LoginProps {
   initialIsSignUp?: boolean;
@@ -130,16 +132,22 @@ export function Login({
           return;
         }
 
-        // Try backend registration
+        // Try backend registration with reCAPTCHA v3 verification
         try {
+          const recaptchaToken = await executeRecaptcha('register');
           const apiRes = await fetch('/api/auth/register', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            headers: { 
+              'Content-Type': 'application/json', 
+              Accept: 'application/json',
+              'x-recaptcha-token': recaptchaToken || ''
+            },
             body: JSON.stringify({ 
               name: name.trim() || undefined,
               email: email.trim(), 
               phone: phone.trim() || undefined,
-              password 
+              password,
+              recaptchaToken: recaptchaToken || undefined
             })
           });
           const apiData = await parseJsonSafe<any>(apiRes);
@@ -207,10 +215,19 @@ export function Login({
       } else {
         // 1. Primary Authentication: Backend API (PostgreSQL + system database)
         try {
+          const recaptchaToken = await executeRecaptcha('login');
           const apiRes = await fetch('/api/auth/login', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ email: email.trim(), password })
+            headers: { 
+              'Content-Type': 'application/json', 
+              Accept: 'application/json',
+              'x-recaptcha-token': recaptchaToken || ''
+            },
+            body: JSON.stringify({ 
+              email: email.trim(), 
+              password,
+              recaptchaToken: recaptchaToken || undefined
+            })
           });
           const apiData = await parseJsonSafe<any>(apiRes);
           if (apiData) {
@@ -631,6 +648,11 @@ export function Login({
               </p>
             </div>
           )}
+
+          {/* Google reCAPTCHA v3 Protection Badge */}
+          <div className="mt-5 pt-3 border-t border-slate-200/60 dark:border-zinc-800/80">
+            <RecaptchaBadge variant="inline" />
+          </div>
         </motion.div>
       </div>
 

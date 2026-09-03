@@ -951,7 +951,7 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 
 /* Refine page container in PDF export */
 .pdf-export-mode [id^="g50-page-"] {
-  padding: 0 !important;
+  padding: 40px !important;
   border: none !important;
   box-shadow: none !important;
 }
@@ -990,9 +990,34 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   text-transform: uppercase !important;
 }
 
-/* Hide horizontal scroll wrappers */
+/* Hide horizontal scroll wrappers and add border radius for rounded tables */
 .pdf-export-mode .overflow-x-auto {
-  overflow: visible !important;
+  overflow: hidden !important;
+  border-radius: 12px !important;
+}
+
+/* Enlarge text in PDF export */
+.pdf-export-mode [class*="text-[7.5px]"],
+.pdf-export-mode [class*="text-[8px]"] {
+  font-size: 11px !important;
+}
+.pdf-export-mode [class*="text-[9px]"],
+.pdf-export-mode [class*="text-[10px]"] {
+  font-size: 13px !important;
+}
+.pdf-export-mode [class*="text-[11px]"] {
+  font-size: 14px !important;
+}
+.pdf-export-mode [class*="text-[12px]"] {
+  font-size: 15px !important;
+}
+
+/* Enlarge character boxes */
+.pdf-export-mode .w-4\.5 {
+  width: 22px !important;
+}
+.pdf-export-mode .h-5 {
+  height: 24px !important;
 }
 
 /* Fix flex direction for some items */

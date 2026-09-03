@@ -84,6 +84,8 @@ import { SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from '../typ
 import { useI18n } from '../i18n';
 import { parseJsonSafe } from '../utils/apiUtils';
 import CloudflareServiceManager from './CloudflareServiceManager';
+import { RecaptchaTester } from './RecaptchaTester';
+import { RecaptchaBadge } from './RecaptchaBadge';
 
 interface SuperAdminSaaSProps {
   saasSettings?: SaaSPlatformSettings;
@@ -1600,6 +1602,148 @@ export default function SuperAdminSaaS({
                       </Typography>
                     </Box>
                   }
+                />
+              </Box>
+            </Box>
+
+            {/* Google reCAPTCHA v3 Platform Protection */}
+            <Box sx={{ mt: 4, mb: 3 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                🛡️ Sécurité & Anti-Bot Google reCAPTCHA v3
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 2 }}>
+                Protection intelligente et invisible par analyse de risque comportemental, protégeant vos points d'accès sans captcha visuel.
+              </Typography>
+
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 2.5,
+                  border: '1px solid',
+                  borderColor: settings.recaptchaV3Enabled !== false ? 'primary.main' : 'divider',
+                  bgcolor: settings.recaptchaV3Enabled !== false ? 'rgba(37, 99, 235, 0.04)' : 'transparent',
+                  mb: 2.5
+                }}
+              >
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={settings.recaptchaV3Enabled !== false}
+                      onChange={e => setSettings({ ...settings, recaptchaV3Enabled: e.target.checked })}
+                      color="primary"
+                    />
+                  }
+                  label={
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        Activer Google reCAPTCHA v3 sur la plateforme
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Évalue chaque interaction de 0.0 (robot probable) à 1.0 (humain authentique).
+                      </Typography>
+                    </Box>
+                  }
+                />
+              </Paper>
+
+              <Box sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+                gap: 2.5,
+                opacity: settings.recaptchaV3Enabled !== false ? 1 : 0.5,
+                pointerEvents: settings.recaptchaV3Enabled !== false ? 'auto' : 'none'
+              }}>
+                <TextField
+                  fullWidth
+                  label="Clé de Site reCAPTCHA v3 (Public Site Key)"
+                  value={settings.recaptchaV3SiteKey || ''}
+                  onChange={e => setSettings({ ...settings, recaptchaV3SiteKey: e.target.value })}
+                  placeholder="6Ld_..."
+                  helperText="Clé publique utilisée par le navigateur client."
+                  disabled={settings.recaptchaV3Enabled === false}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
+                />
+
+                <TextField
+                  fullWidth
+                  label="Clé Secrète reCAPTCHA v3 (Secret Key)"
+                  type="password"
+                  value={settings.recaptchaV3SecretKey || ''}
+                  onChange={e => setSettings({ ...settings, recaptchaV3SecretKey: e.target.value })}
+                  placeholder="6Ld_secret_..."
+                  helperText="Clé privée utilisée par le serveur pour valider les jetons auprès de Google."
+                  disabled={settings.recaptchaV3Enabled === false}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }}
+                />
+
+                <Box sx={{ gridColumn: { xs: 'span 1', md: 'span 2' } }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 1 }}>
+                    Seuil de Confiance Minimal Requis : {settings.recaptchaV3MinScore || 0.5} (Recommandé: 0.5)
+                  </Typography>
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="0.9"
+                    step="0.05"
+                    value={settings.recaptchaV3MinScore || 0.5}
+                    onChange={e => setSettings({ ...settings, recaptchaV3MinScore: parseFloat(e.target.value) })}
+                    style={{ width: '100%', cursor: 'pointer' }}
+                    disabled={settings.recaptchaV3Enabled === false}
+                  />
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
+                    <span>0.1 (Permissif)</span>
+                    <span>0.5 (Équilibré)</span>
+                    <span>0.9 (Strict)</span>
+                  </Box>
+                </Box>
+
+                <Box sx={{ gridColumn: { xs: 'span 1', md: 'span 2' }, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={settings.recaptchaV3ProtectAuth !== false}
+                        onChange={e => setSettings({ ...settings, recaptchaV3ProtectAuth: e.target.checked })}
+                        size="small"
+                        color="primary"
+                        disabled={settings.recaptchaV3Enabled === false}
+                      />
+                    }
+                    label={<Typography variant="caption" sx={{ fontWeight: 600 }}>Protéger Connexion & Inscription</Typography>}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={settings.recaptchaV3ProtectAdmin !== false}
+                        onChange={e => setSettings({ ...settings, recaptchaV3ProtectAdmin: e.target.checked })}
+                        size="small"
+                        color="primary"
+                        disabled={settings.recaptchaV3Enabled === false}
+                      />
+                    }
+                    label={<Typography variant="caption" sx={{ fontWeight: 600 }}>Protéger console Super Admin</Typography>}
+                  />
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={settings.recaptchaV3ProtectCloud !== false}
+                        onChange={e => setSettings({ ...settings, recaptchaV3ProtectCloud: e.target.checked })}
+                        size="small"
+                        color="primary"
+                        disabled={settings.recaptchaV3Enabled === false}
+                      />
+                    }
+                    label={<Typography variant="caption" sx={{ fontWeight: 600 }}>Protéger Page Cloud & Purge CDN</Typography>}
+                  />
+                </Box>
+              </Box>
+
+              <Box sx={{ mt: 2.5 }}>
+                <RecaptchaTester
+                  actionName="super_admin_saas_diagnostic"
+                  title="Test du Score reCAPTCHA v3 Plateforme"
+                  subtitle="Vérifie la génération du jeton client et la validation par le serveur d'API."
+                  customSiteKey={settings.recaptchaV3SiteKey}
                 />
               </Box>
             </Box>

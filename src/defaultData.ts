@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Compte, EnterpriseInfo, Facture, Ecriture, SubscriptionPlan, SaaSPlatformSettings, UserSubscription } from './types.js';
+import { Compte, EnterpriseInfo, Facture, Ecriture, SubscriptionPlan, SaaSPlatformSettings, UserSubscription, BonMagasin } from './types.js';
 
 export const DEFAULT_COMPTES: Compte[] = [
   // Classe 1: Capitaux (Comptes de capitaux)
@@ -239,6 +239,69 @@ export const DEFAULT_FACTURES: Facture[] = [
   }
 ];
 
+export const DEFAULT_BONS_MAGASIN: BonMagasin[] = [
+  {
+    id: 'bon-1',
+    numero: 'BL-2026-001',
+    type: 'BL_ACHAT',
+    date: '2026-06-10',
+    tiersNom: 'Grossiste Algiers Tech Spares',
+    tiersNIF: '000516098112233',
+    depotNom: 'Magasin Central Alger',
+    magasinier: 'Ahmed K.',
+    motif: 'Réception marchandises facture FACT-2026-002',
+    items: [
+      {
+        id: 'bmi-1',
+        description: 'Composants électroniques divers',
+        quantity: 200,
+        unitPrice: 3500,
+        compteStock: '30',
+        compteContrepartie: '380'
+      }
+    ],
+    totalQuantite: 200,
+    totalHT: 700000,
+    isAccounted: false,
+    factureId: 'f-2',
+    factureNumero: 'FACT-2026-002'
+  },
+  {
+    id: 'bon-2',
+    numero: 'BS-2026-001',
+    type: 'BS_VENTE',
+    date: '2026-06-15',
+    tiersNom: 'EURL Boumerdes Distribution',
+    tiersNIF: '001213098765432',
+    depotNom: 'Magasin Central Alger',
+    magasinier: 'Ahmed K.',
+    motif: 'Livraison commande facture FACT-2026-001',
+    items: [
+      {
+        id: 'bmi-2',
+        description: 'Lot de téléphones mobiles',
+        quantity: 50,
+        unitPrice: 25000,
+        compteStock: '30',
+        compteContrepartie: '600'
+      },
+      {
+        id: 'bmi-3',
+        description: 'Accessoires de protection (coques, vitres)',
+        quantity: 100,
+        unitPrice: 1200,
+        compteStock: '30',
+        compteContrepartie: '600'
+      }
+    ],
+    totalQuantite: 150,
+    totalHT: 1370000,
+    isAccounted: false,
+    factureId: 'f-1',
+    factureNumero: 'FACT-2026-001'
+  }
+];
+
 export const DEFAULT_ECRITURES: Ecriture[] = [
   // Capital investment
   {
@@ -455,6 +518,10 @@ export const DEFAULT_CLOUDFLARE_CONFIG = {
   turnstileEnabled: true,
   turnstileSiteKey: '0x4AAAAAAAx_demo_turnstile_sitekey_algeria',
   turnstileSecretKey: '0x4AAAAAAAx_demo_turnstile_secret_scf',
+  recaptchaV3Enabled: true,
+  recaptchaV3SiteKey: '6Ld_demo_recaptcha_v3_site_key_dz_scf',
+  recaptchaV3SecretKey: '6Ld_demo_recaptcha_v3_secret_key_dz_scf',
+  recaptchaV3MinScore: 0.5,
   r2StorageEnabled: true,
   r2BucketName: 'scf-compta-backups',
   r2AccessKeyId: 'r2_key_dz_scf_storage_user',

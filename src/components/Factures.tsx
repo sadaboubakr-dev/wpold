@@ -4,24 +4,45 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Facture, FactureItem, Compte } from '../types';
-import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter } from 'lucide-react';
+import { Facture, FactureItem, Compte, BonMagasin, EcritureLigne, EnterpriseInfo } from '../types';
+import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter, Package, Truck } from 'lucide-react';
 import { parseJsonSafe } from '../utils/apiUtils';
 import { GuideCategoriesAchatModal } from './GuideCategoriesAchatModal';
 import { CategorieAchatSelector } from './CategorieAchatSelector';
 import { ConfirmationComptabilisationModal } from './ConfirmationComptabilisationModal';
+import { BonsMagasin } from './BonsMagasin';
 import { getCategorieAchat, CATEGORIES_FACTURE_ACHAT, GROUPES_CATEGORIES_ACHAT } from '../data/categoriesFactureAchat';
 
 interface FacturesProps {
   factures: Facture[];
   comptes: Compte[];
-  onAddOrUpdateFacture: (facture: Facture) => Promise<boolean>;
+  bonsMagasin?: BonMagasin[];
+  enterprise?: EnterpriseInfo;
+  onAddOrUpdateFacture: (facture: Facture, options?: { generateBonMagasin?: boolean; depotNom?: string; magasinier?: string }) => Promise<boolean>;
   onComptabiliserFacture: (id: string) => Promise<boolean>;
   onDeleteFacture: (id: string) => Promise<boolean>;
+  onAddOrUpdateBonMagasin?: (bon: BonMagasin, generateFacture?: boolean) => Promise<boolean>;
+  onDeleteBonMagasin?: (id: string) => Promise<boolean>;
+  onComptabiliserBonMagasin?: (id: string, customLignes?: EcritureLigne[]) => Promise<boolean>;
+  onGenerateFactureFromBon?: (bonId: string) => Promise<boolean>;
+  onGenerateBonFromFacture?: (factureId: string) => Promise<boolean>;
 }
 
-export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFacture, onComptabiliserFacture, onDeleteFacture }: FacturesProps) {
-  const [activeTab, setActiveTab] = useState<'VENTE' | 'ACHAT'>('VENTE');
+export default React.memo(function Factures({
+  factures,
+  comptes,
+  bonsMagasin = [],
+  enterprise,
+  onAddOrUpdateFacture,
+  onComptabiliserFacture,
+  onDeleteFacture,
+  onAddOrUpdateBonMagasin,
+  onDeleteBonMagasin,
+  onComptabiliserBonMagasin,
+  onGenerateFactureFromBon,
+  onGenerateBonFromFacture
+}: FacturesProps) {
+  const [activeTab, setActiveTab] = useState<'VENTE' | 'BS_VENTE' | 'ACHAT' | 'BL_ACHAT'>('VENTE');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedFacture, setSelectedFacture] = useState<Facture | null>(null);
 
@@ -45,6 +66,12 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isProcessingComptabiliser, setIsProcessingComptabiliser] = useState<string | null>(null);
   const [factureToComptabilise, setFactureToComptabilise] = useState<Facture | null>(null);
+
+  // Bon Magasin options in Facture Form
+  const [autoGenerateBon, setAutoGenerateBon] = useState(true);
+  const [bonDepotNom, setBonDepotNom] = useState('Magasin Central');
+  const [bonMagasinier, setBonMagasinier] = useState('');
+  const [generatingBonForFactureId, setGeneratingBonForFactureId] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
     title: string;
@@ -254,7 +281,8 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
   }, [items, paymentMethod]);
 
   const handleOpenNew = () => {
-    setNumero(`FAC-${activeTab}-${new Date().getFullYear()}-${String(factures.length + 1).padStart(3, '0')}`);
+    const tabType = activeTab === 'ACHAT' || activeTab === 'BL_ACHAT' ? 'ACHAT' : 'VENTE';
+    setNumero(`FAC-${tabType}-${new Date().getFullYear()}-${String(factures.length + 1).padStart(3, '0')}`);
     setDate(new Date().toISOString().split('T')[0]);
     setTiersNom('');
     setTiersNIF('');
@@ -268,6 +296,9 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
     setErrorMsg('');
     setSuccessMsg('');
     setIsAccountedForm(false);
+    setAutoGenerateBon(true);
+    setBonDepotNom('Magasin Central');
+    setBonMagasinier('');
     setIsFormOpen(true);
     setSelectedFacture(null);
   };
@@ -288,6 +319,9 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
     setItems(facture.items);
     setErrorMsg('');
     setSuccessMsg('');
+    setAutoGenerateBon(false);
+    setBonDepotNom('Magasin Central');
+    setBonMagasinier('');
     setIsAccountedForm(facture.isAccounted);
     setIsFormOpen(true);
   };
@@ -348,10 +382,11 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
     }
 
     setIsSubmitting(true);
+    const invoiceType = (activeTab === 'ACHAT' || activeTab === 'BL_ACHAT') ? 'ACHAT' : 'VENTE';
     const newFacture: Facture = {
       id: selectedFacture ? selectedFacture.id : 'f-' + Date.now(),
       numero: numero.trim(),
-      type: activeTab,
+      type: invoiceType,
       date,
       tiersNom: tiersNom.trim(),
       tiersNIF: tiersNIF.trim() || undefined,
@@ -366,20 +401,27 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
       totalTTC,
       isAccounted: isAccountedForm,
       journalEntryId: selectedFacture ? selectedFacture.journalEntryId : undefined,
-      categorieAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
-      compteAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
+      categorieAchat: invoiceType === 'ACHAT' ? categorieAchat : undefined,
+      compteAchat: invoiceType === 'ACHAT' ? categorieAchat : undefined,
     };
 
     try {
-      const success = await onAddOrUpdateFacture(newFacture);
+      const success = await onAddOrUpdateFacture(newFacture, {
+        generateBonMagasin: !selectedFacture ? autoGenerateBon : false,
+        depotNom: bonDepotNom,
+        magasinier: bonMagasinier
+      });
       if (success) {
-        setSuccessMsg('Facture enregistrée avec succès !');
+        const bonGeneratedNotice = (!selectedFacture && autoGenerateBon)
+          ? (invoiceType === 'ACHAT' ? ' (Bon de Livraison BL généré)' : ' (Bon de Sortie BS généré)')
+          : '';
+        setSuccessMsg(`Facture enregistrée avec succès${bonGeneratedNotice} !`);
         setTimeout(() => {
           setIsFormOpen(false);
           setSuccessMsg('');
           setSelectedFacture(null);
           setIsSubmitting(false);
-        }, 1000);
+        }, 1200);
       } else {
         setErrorMsg('Erreur lors de l\'enregistrement de la facture.');
         setIsSubmitting(false);
@@ -452,14 +494,17 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
     });
   };
 
-  const filteredFactures = factures.filter(f => {
-    if (f.type !== activeTab) return false;
-    if (activeTab === 'ACHAT' && categoryFilter !== 'ALL') {
-      const cat = getCategorieAchat(f.categorieAchat || f.compteAchat || '380');
-      if (cat?.groupeId !== categoryFilter) return false;
-    }
-    return true;
-  });
+  const currentFactureType = (activeTab === 'ACHAT' || activeTab === 'BL_ACHAT') ? 'ACHAT' : 'VENTE';
+  const filteredFactures = (activeTab === 'VENTE' || activeTab === 'ACHAT')
+    ? factures.filter(f => {
+        if (f.type !== currentFactureType) return false;
+        if (currentFactureType === 'ACHAT' && categoryFilter !== 'ALL') {
+          const cat = getCategorieAchat(f.categorieAchat || f.compteAchat || '380');
+          if (cat?.groupeId !== categoryFilter) return false;
+        }
+        return true;
+      })
+    : [];
 
   return (
     <div className="space-y-6">
@@ -510,26 +555,63 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/60 w-fit">
+        <div className="flex flex-wrap bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/60 gap-1.5">
           <button
             onClick={() => { setActiveTab('VENTE'); setIsFormOpen(false); }}
-            className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+            className={`px-4 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-2 ${
               activeTab === 'VENTE'
-                ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
+                ? 'bg-zinc-900 text-emerald-400 shadow-lg border border-zinc-800/80 shadow-emerald-500/5'
                 : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
-            Factures de Vente (Clients)
+            <span>Factures de Vente</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-zinc-800 text-zinc-300 font-mono">
+              {factures.filter(f => f.type === 'VENTE').length}
+            </span>
           </button>
+
+          <button
+            onClick={() => { setActiveTab('BS_VENTE'); setIsFormOpen(false); }}
+            className={`px-4 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'BS_VENTE'
+                ? 'bg-zinc-900 text-amber-400 shadow-lg border border-zinc-800/80 shadow-amber-500/5'
+                : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <Truck className="w-3.5 h-3.5 text-amber-400" />
+            <span>Bons de Sortie (BS Vente)</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-zinc-800 text-zinc-300 font-mono">
+              {bonsMagasin.filter(b => b.type === 'BS_VENTE').length}
+            </span>
+          </button>
+
           <button
             onClick={() => { setActiveTab('ACHAT'); setIsFormOpen(false); }}
-            className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+            className={`px-4 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-2 ${
               activeTab === 'ACHAT'
                 ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
                 : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
-            Factures d'Achat (Fournisseurs)
+            <span>Factures d'Achat</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-zinc-800 text-zinc-300 font-mono">
+              {factures.filter(f => f.type === 'ACHAT').length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => { setActiveTab('BL_ACHAT'); setIsFormOpen(false); }}
+            className={`px-4 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'BL_ACHAT'
+                ? 'bg-zinc-900 text-emerald-400 shadow-lg border border-zinc-800/80 shadow-emerald-500/5'
+                : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <Package className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Bons de Livraison (BL Achat)</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-zinc-800 text-zinc-300 font-mono">
+              {bonsMagasin.filter(b => b.type === 'BL_ACHAT').length}
+            </span>
           </button>
         </div>
 
@@ -587,6 +669,53 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
           </div>
         )}
       </div>
+
+      {/* Bons de Magasin Views */}
+      {activeTab === 'BL_ACHAT' && (
+        <BonsMagasin
+          type="BL_ACHAT"
+          bonsMagasin={bonsMagasin}
+          factures={factures}
+          comptes={comptes}
+          enterprise={enterprise}
+          onAddOrUpdateBonMagasin={onAddOrUpdateBonMagasin || (async () => false)}
+          onDeleteBonMagasin={onDeleteBonMagasin || (async () => false)}
+          onComptabiliserBonMagasin={onComptabiliserBonMagasin || (async () => false)}
+          onGenerateFactureFromBon={onGenerateFactureFromBon}
+          onViewFacture={(factureId) => {
+            const targetFacture = factures.find(f => f.id === factureId);
+            if (targetFacture) {
+              setActiveTab(targetFacture.type);
+              setSelectedFacture(targetFacture);
+            }
+          }}
+        />
+      )}
+
+      {activeTab === 'BS_VENTE' && (
+        <BonsMagasin
+          type="BS_VENTE"
+          bonsMagasin={bonsMagasin}
+          factures={factures}
+          comptes={comptes}
+          enterprise={enterprise}
+          onAddOrUpdateBonMagasin={onAddOrUpdateBonMagasin || (async () => false)}
+          onDeleteBonMagasin={onDeleteBonMagasin || (async () => false)}
+          onComptabiliserBonMagasin={onComptabiliserBonMagasin || (async () => false)}
+          onGenerateFactureFromBon={onGenerateFactureFromBon}
+          onViewFacture={(factureId) => {
+            const targetFacture = factures.find(f => f.id === factureId);
+            if (targetFacture) {
+              setActiveTab(targetFacture.type);
+              setSelectedFacture(targetFacture);
+            }
+          }}
+        />
+      )}
+
+      {/* Invoices View (Ventes & Achats) */}
+      {(activeTab === 'VENTE' || activeTab === 'ACHAT') && (
+        <>
 
       {/* New Invoice Form */}
       {isFormOpen && (
@@ -1290,6 +1419,73 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
               </div>
             </div>
 
+            {/* Option de Génération Automatique de Bon de Magasin (BL / BS) */}
+            {!selectedFacture && (
+              <div className="p-4 bg-zinc-950/80 rounded-2xl border border-zinc-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2 rounded-xl border ${
+                      activeTab === 'ACHAT'
+                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                        : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
+                    }`}>
+                      <Package className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-black text-white block">
+                        {activeTab === 'ACHAT'
+                          ? "Générer automatiquement le Bon de Livraison (BL d'Entrée en Stock)"
+                          : "Générer automatiquement le Bon de Sortie (BS de Déstockage Vente)"}
+                      </span>
+                      <span className="text-[11px] text-zinc-400">
+                        {activeTab === 'ACHAT'
+                          ? "Crée immédiatement le document de réception magasin lié à cette facture d'achat."
+                          : "Crée immédiatement le document de déstockage / expédition client lié à cette facture de vente."}
+                      </span>
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoGenerateBon}
+                      onChange={(e) => setAutoGenerateBon(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
+                </div>
+
+                {autoGenerateBon && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-zinc-850">
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-400 uppercase mb-1">
+                        Dépôt / Magasin de Stockage
+                      </label>
+                      <input
+                        type="text"
+                        value={bonDepotNom}
+                        onChange={(e) => setBonDepotNom(e.target.value)}
+                        placeholder="Ex: Magasin Central, Entrepôt Alger"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-primary-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-400 uppercase mb-1">
+                        Magasinier / Responsable Stock (Optionnel)
+                      </label>
+                      <input
+                        type="text"
+                        value={bonMagasinier}
+                        onChange={(e) => setBonMagasinier(e.target.value)}
+                        placeholder="Ex: Responsable Magasin"
+                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-primary-500"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Form actions */}
             <div className="flex justify-end gap-3 pt-5 border-t border-zinc-800">
               <button
@@ -1470,7 +1666,7 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
           </div>
 
           <div className="flex justify-between items-center pt-4 border-t border-zinc-800/60 print:hidden">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => window.print()}
                 className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
@@ -1478,6 +1674,43 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                 <FileSpreadsheet className="w-4 h-4" />
                 Imprimer
               </button>
+
+              {selectedFacture.bonMagasinNumero ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(selectedFacture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE');
+                  }}
+                  className="px-4 py-2 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-400 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                  title="Ouvrir le Bon de Magasin"
+                >
+                  <Package className="w-4 h-4" />
+                  <span>{selectedFacture.type === 'ACHAT' ? 'BL' : 'BS'} : {selectedFacture.bonMagasinNumero}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (onGenerateBonFromFacture) {
+                      setGeneratingBonForFactureId(selectedFacture.id);
+                      try {
+                        await onGenerateBonFromFacture(selectedFacture.id);
+                        setSuccessMsg(`Bon de magasin généré avec succès !`);
+                        setTimeout(() => setSuccessMsg(''), 3000);
+                      } finally {
+                        setGeneratingBonForFactureId(null);
+                      }
+                    }
+                  }}
+                  disabled={generatingBonForFactureId === selectedFacture.id}
+                  className="px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+                  title={selectedFacture.type === 'ACHAT' ? "Créer le Bon de Livraison d'Entrée" : "Créer le Bon de Sortie Déstockage"}
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>{generatingBonForFactureId === selectedFacture.id ? 'Génération...' : (selectedFacture.type === 'ACHAT' ? 'Générer Bon de Livraison (BL)' : 'Générer Bon de Sortie (BS)')}</span>
+                </button>
+              )}
+
               <button
                 onClick={() => handleDelete(selectedFacture.id)}
                 className="px-4 py-2 bg-danger/10 hover:bg-danger/20 border border-danger/20 text-danger rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
@@ -1580,6 +1813,44 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                   );
                 })()}
 
+                {/* Linked Bon Magasin (BL / BS) */}
+                <div className="flex items-center justify-between bg-zinc-950/50 p-2.5 rounded-xl border border-zinc-850 text-xs">
+                  <span className="text-zinc-500 font-bold text-[10px] uppercase">
+                    {facture.type === 'ACHAT' ? "Bon de Livraison (BL)" : "Bon de Sortie (BS)"} :
+                  </span>
+                  {facture.bonMagasinNumero ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(facture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE')}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 transition-colors cursor-pointer"
+                    >
+                      <Package className="w-3.5 h-3.5" />
+                      <span>{facture.bonMagasinNumero}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (onGenerateBonFromFacture) {
+                          setGeneratingBonForFactureId(facture.id);
+                          try {
+                            await onGenerateBonFromFacture(facture.id);
+                            setSuccessMsg(`Bon généré avec succès !`);
+                            setTimeout(() => setSuccessMsg(''), 3000);
+                          } finally {
+                            setGeneratingBonForFactureId(null);
+                          }
+                        }
+                      }}
+                      disabled={generatingBonForFactureId === facture.id}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20 cursor-pointer disabled:opacity-60 transition-colors"
+                    >
+                      <PlusCircle className="w-3 h-3" />
+                      <span>{generatingBonForFactureId === facture.id ? 'Génération...' : (facture.type === 'ACHAT' ? '+ Générer BL' : '+ Générer BS')}</span>
+                    </button>
+                  )}
+                </div>
+
                 <div className="flex justify-between items-center bg-zinc-950/60 p-3 rounded-xl border border-zinc-850">
                   <div>
                     <span className="text-zinc-500 text-[10px] uppercase font-bold block">Total TTC</span>
@@ -1653,6 +1924,7 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                 <th scope="col" className="px-6 py-4 text-end">Total TTC</th>
                 <th scope="col" className="px-6 py-4 text-center">Règlement</th>
                 <th scope="col" className="px-6 py-4 text-center">Statut</th>
+                <th scope="col" className="px-6 py-4 text-center">Bon Magasin</th>
                 <th scope="col" className="px-6 py-4 text-end">Actions</th>
               </tr>
             </thead>
@@ -1707,6 +1979,43 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                         )}
                       </div>
                     </td>
+                    <td className="px-6 py-4 text-center">
+                      {facture.bonMagasinNumero ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(facture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 transition-colors cursor-pointer"
+                          title="Consulter le bon de magasin associé"
+                        >
+                          <Package className="w-3.5 h-3.5" />
+                          <span>{facture.bonMagasinNumero}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (onGenerateBonFromFacture) {
+                              setGeneratingBonForFactureId(facture.id);
+                              try {
+                                await onGenerateBonFromFacture(facture.id);
+                                setSuccessMsg(`Bon généré avec succès pour la facture ${facture.numero} !`);
+                                setTimeout(() => setSuccessMsg(''), 3000);
+                              } finally {
+                                setGeneratingBonForFactureId(null);
+                              }
+                            }
+                          }}
+                          disabled={generatingBonForFactureId === facture.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-zinc-850 hover:bg-zinc-800 text-zinc-300 border border-zinc-750 hover:text-white transition-colors cursor-pointer disabled:opacity-60"
+                          title={facture.type === 'ACHAT' ? "Générer le Bon de Livraison (BL d'Entrée en Stock)" : "Générer le Bon de Sortie (BS de Vente Déstockage)"}
+                        >
+                          <PlusCircle className="w-3 h-3 text-emerald-400" />
+                          <span>{generatingBonForFactureId === facture.id ? '...' : (facture.type === 'ACHAT' ? '+ BL' : '+ BS')}</span>
+                        </button>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-end">
                       <div className="flex justify-end gap-1.5">
                         <button
@@ -1757,7 +2066,7 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-zinc-500 font-bold">
+                  <td colSpan={activeTab === 'ACHAT' ? 10 : 9} className="px-6 py-12 text-center text-zinc-500 font-bold">
                     Aucune facture enregistrée dans cette catégorie.
                   </td>
                 </tr>
@@ -1766,6 +2075,8 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
           </table>
         </div>
       </div>
+      </>
+      )}
 
       {confirmState.isOpen && (
         <div className="p-4 sm:p-6 bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">

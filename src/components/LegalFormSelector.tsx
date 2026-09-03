@@ -156,8 +156,8 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
           },
           '&:focus-visible': {
             outline: 'none',
-            borderColor: '#007A3D',
-            boxShadow: '0 0 0 3px rgba(0, 122, 61, 0.25)'
+            borderColor: 'primary.main',
+            boxShadow: '0 0 0 3px color-mix(in srgb, var(--color-primary) 25%, transparent)'
           },
           '&.Mui-disabled': {
             opacity: 0.5,
@@ -176,9 +176,9 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
               letterSpacing: '0.04em',
               borderRadius: '6px',
               height: '26px',
-              backgroundColor: 'rgba(0, 122, 61, 0.1)',
-              color: '#059669',
-              border: '1px solid rgba(0, 122, 61, 0.2)',
+              backgroundColor: 'color-mix(in srgb, var(--color-primary) 12%, transparent)',
+              color: 'primary.main',
+              border: '1px solid color-mix(in srgb, var(--color-primary) 25%, transparent)',
               flexShrink: 0
             }}
           />
@@ -202,7 +202,7 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                 dir="rtl"
                 noWrap
                 sx={{ 
-                  color: '#007A3D', 
+                  color: 'primary.main', 
                   fontWeight: 700, 
                   fontSize: '0.78rem',
                   fontFamily: 'system-ui, -apple-system, sans-serif'
@@ -256,7 +256,7 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
             gap: 1.25
           }}
         >
-          <InfoOutlinedIcon sx={{ color: '#007A3D', fontSize: 18, mt: 0.25, flexShrink: 0 }} />
+          <InfoOutlinedIcon sx={{ color: 'primary.main', fontSize: 18, mt: 0.25, flexShrink: 0 }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="caption" sx={{ color: '#3f3f46', fontSize: '0.75rem', lineHeight: 1.4, display: 'block' }}>
               <Box component="span" sx={{ fontWeight: 700, color: '#18181b' }}>{selectedForm.label}</Box> : {selectedForm.description}
@@ -334,12 +334,12 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                 width: 40, 
                 height: 40, 
                 borderRadius: '10px', 
-                bgcolor: 'rgba(0, 122, 61, 0.1)', 
-                border: '1px solid rgba(0, 122, 61, 0.2)', 
+                bgcolor: 'color-mix(in srgb, var(--color-primary) 12%, transparent)', 
+                border: '1px solid color-mix(in srgb, var(--color-primary) 25%, transparent)', 
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'center', 
-                color: '#059669' 
+                color: 'primary.main' 
               }}
             >
               <BusinessRoundedIcon sx={{ fontSize: 22 }} />
@@ -349,7 +349,7 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                 <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#09090b', fontSize: '1rem' }}>
                   Forme Juridique
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700, color: '#007A3D', fontFamily: 'system-ui' }} dir="rtl">
+                <Typography variant="body2" sx={{ fontWeight: 700, color: 'primary.main', fontFamily: 'system-ui' }} dir="rtl">
                   (الشكل القانوني)
                 </Typography>
               </Stack>
@@ -403,7 +403,7 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
               fontSize: '0.85rem',
               '& fieldset': { borderColor: '#e4e4e7' },
               '&:hover fieldset': { borderColor: '#d4d4d8' },
-              '&.Mui-focused fieldset': { borderColor: '#007A3D' }
+              '&.Mui-focused fieldset': { borderColor: 'primary.main' }
             }}
           />
 
@@ -429,10 +429,10 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                 fontSize: '0.75rem',
                 borderRadius: '8px',
                 height: '30px',
-                bgcolor: selectedCategory === 'ALL' ? '#007A3D' : '#ffffff',
+                bgcolor: selectedCategory === 'ALL' ? 'primary.main' : '#ffffff',
                 border: selectedCategory === 'ALL' ? 'none' : '1px solid #e4e4e7',
                 color: selectedCategory === 'ALL' ? '#ffffff' : '#3f3f46',
-                '&:hover': { bgcolor: selectedCategory === 'ALL' ? '#005f30' : '#f4f4f5' }
+                '&:hover': { bgcolor: selectedCategory === 'ALL' ? 'primary.dark' : '#f4f4f5' }
               }}
             />
 
@@ -451,10 +451,10 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                     fontSize: '0.75rem',
                     borderRadius: '8px',
                     height: '30px',
-                    bgcolor: isActive ? '#007A3D' : '#ffffff',
+                    bgcolor: isActive ? 'primary.main' : '#ffffff',
                     border: isActive ? 'none' : '1px solid #e4e4e7',
                     color: isActive ? '#ffffff' : '#3f3f46',
-                    '&:hover': { bgcolor: isActive ? '#005f30' : '#f4f4f5' }
+                    '&:hover': { bgcolor: isActive ? 'primary.dark' : '#f4f4f5' }
                   }}
                 />
               );
@@ -507,16 +507,16 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                       sx={{
                         p: { xs: 1.5, sm: 2 },
                         borderRadius: '12px',
-                        backgroundColor: isSelected ? 'rgba(0, 122, 61, 0.08)' : '#fafafa',
-                        border: isSelected ? '1px solid #007A3D' : '1px solid #e4e4e7',
-                        boxShadow: isSelected ? '0 0 0 1px #007A3D' : 'none',
+                        backgroundColor: isSelected ? 'color-mix(in srgb, var(--color-primary) 10%, transparent)' : '#fafafa',
+                        border: isSelected ? '1px solid var(--color-primary)' : '1px solid #e4e4e7',
+                        boxShadow: isSelected ? '0 0 0 1px var(--color-primary)' : 'none',
                         display: 'flex',
                         alignItems: 'flex-start',
                         gap: 1.5,
                         transition: 'all 0.15s ease',
                         '&:hover': {
-                          backgroundColor: isSelected ? 'rgba(0, 122, 61, 0.12)' : '#f4f4f5',
-                          borderColor: isSelected ? '#007A3D' : '#d4d4d8'
+                          backgroundColor: isSelected ? 'color-mix(in srgb, var(--color-primary) 15%, transparent)' : '#f4f4f5',
+                          borderColor: isSelected ? 'var(--color-primary)' : '#d4d4d8'
                         }
                       }}
                     >
@@ -531,9 +531,9 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                           height: '24px',
                           mt: 0.25,
                           flexShrink: 0,
-                          backgroundColor: isSelected ? 'rgba(0, 122, 61, 0.15)' : '#f4f4f5',
-                          color: isSelected ? '#059669' : '#3f3f46',
-                          border: isSelected ? '1px solid rgba(0,122,61,0.3)' : '1px solid #e4e4e7'
+                          backgroundColor: isSelected ? 'color-mix(in srgb, var(--color-primary) 18%, transparent)' : '#f4f4f5',
+                          color: isSelected ? 'primary.main' : '#3f3f46',
+                          border: isSelected ? '1px solid color-mix(in srgb, var(--color-primary) 35%, transparent)' : '1px solid #e4e4e7'
                         }}
                       />
 
@@ -544,7 +544,7 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                             variant="body2" 
                             sx={{ 
                               fontWeight: 700, 
-                              color: isSelected ? '#059669' : '#18181b',
+                              color: isSelected ? 'primary.main' : '#18181b',
                               fontSize: '0.85rem'
                             }}
                           >
@@ -555,7 +555,7 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                             dir="rtl"
                             sx={{ 
                               fontWeight: 700, 
-                              color: '#007A3D', 
+                              color: 'primary.main', 
                               fontSize: '0.78rem',
                               fontFamily: 'system-ui'
                             }}
@@ -601,12 +601,12 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                               width: 24, 
                               height: 24, 
                               borderRadius: 99, 
-                              bgcolor: '#007A3D', 
+                              bgcolor: 'primary.main', 
                               color: '#ffffff', 
                               display: 'flex', 
                               alignItems: 'center', 
                               justifyContent: 'center',
-                              boxShadow: '0 2px 4px rgba(0, 122, 61, 0.4)'
+                              boxShadow: '0 2px 4px color-mix(in srgb, var(--color-primary) 40%, transparent)'
                             }}
                           >
                             <CheckRoundedIcon sx={{ fontSize: 16 }} />
@@ -617,7 +617,7 @@ export const LegalFormSelector: React.FC<LegalFormSelectorProps> = ({
                               width: 24, 
                               height: 24, 
                               borderRadius: 99, 
-                              border: '1px solid #d4d4d8',
+                              border: '1px solid #d4d4d8', 
                               bgcolor: '#ffffff'
                             }} 
                           />

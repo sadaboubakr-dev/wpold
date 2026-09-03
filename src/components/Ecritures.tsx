@@ -41,7 +41,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [pieceRef, setPieceRef] = useState('');
   const [libelle, setLibelle] = useState('');
-  const [journal, setJournal] = useState<'ACHAT' | 'VENTE' | 'BANQUE' | 'CAISSE' | 'OD'>('OD');
+  const [journal, setJournal] = useState<'ACHAT' | 'VENTE' | 'BANQUE' | 'CAISSE' | 'OD' | 'STOCKS'>('OD');
   const [lignes, setLignes] = useState<EcritureLigne[]>([
     { compteNumero: '', debit: 0, credit: 0 },
     { compteNumero: '', debit: 0, credit: 0 }
@@ -278,6 +278,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
                   <option value="VENTE" className="font-semibold text-zinc-900">VENTE - Journal des Ventes</option>
                   <option value="BANQUE" className="font-semibold text-zinc-900">BANQUE - Journal de Banque</option>
                   <option value="CAISSE" className="font-semibold text-zinc-900">CAISSE - Journal de Caisse</option>
+                  <option value="STOCKS" className="font-semibold text-zinc-900">STOCKS - Journal des Stocks & Magasins</option>
                 </select>
               </div>
               <div>
@@ -453,7 +454,7 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
             >
               Tous Journaux
             </button>
-            {['OD', 'ACHAT', 'VENTE', 'BANQUE', 'CAISSE'].map((j) => (
+            {['OD', 'ACHAT', 'VENTE', 'BANQUE', 'CAISSE', 'STOCKS'].map((j) => (
               <button
                 key={j}
                 onClick={() => setSelectedJournal(j)}
