@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 // @ts-ignore
 import { supabase } from '../../supabaseClient';
 import { parseJsonSafe } from '../../utils/apiUtils';
+import { normalizeLogoScale, getCleanLogoUrl } from '../../utils/logoUtils';
 
 interface LoginProps {
   initialIsSignUp?: boolean;
@@ -28,7 +29,8 @@ export function Login({
   const [allowSignUp, setAllowSignUp] = useState(true);
   const [appLogo, setAppLogo] = useState<string | undefined>(() => {
     try {
-      return localStorage.getItem('app_logo') || undefined;
+      const stored = localStorage.getItem('app_logo');
+      return stored && stored !== 'undefined' && stored !== 'null' && stored.trim() !== '' ? stored : undefined;
     } catch {
       return undefined;
     }
@@ -36,7 +38,7 @@ export function Login({
   const [logoScaleLogin, setLogoScaleLogin] = useState<number>(() => {
     try {
       const stored = localStorage.getItem('app_logo_scale_login');
-      return stored ? Number(stored) || 100 : 100;
+      return normalizeLogoScale(stored, 100);
     } catch {
       return 100;
     }
@@ -101,8 +103,9 @@ export function Login({
             try { localStorage.setItem('app_logo', data.logo); } catch {}
           }
           if (data.logoScaleLogin) {
-            setLogoScaleLogin(data.logoScaleLogin);
-            try { localStorage.setItem('app_logo_scale_login', String(data.logoScaleLogin)); } catch {}
+            const normalized = normalizeLogoScale(data.logoScaleLogin, 100);
+            setLogoScaleLogin(normalized);
+            try { localStorage.setItem('app_logo_scale_login', String(normalized)); } catch {}
           }
         }
       })
@@ -383,29 +386,31 @@ export function Login({
       </div>
 
       <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Brand Logo with Dashboard Emerald Gradient */}
+        {/* Brand Logo */}
         <motion.div
           initial={{ scale: 0.85, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="flex justify-center"
         >
-          <div className="relative group">
-            <div className="absolute -inset-2 bg-gradient-to-r from-primary-400 via-primary to-primary-500 rounded-3xl blur-lg opacity-40 group-hover:opacity-65 transition duration-500" />
-            <div className="relative w-24 h-24 bg-white border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-primary/35 p-2 overflow-hidden">
-              <img 
-                src={appLogo || "/logo.svg"} 
-                alt="Logo" 
-                className="object-contain drop-shadow-md rounded-lg max-w-full max-h-full" 
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  if (target.src !== window.location.origin + '/logo.svg' && target.src !== '/logo.svg') {
-                    target.src = '/logo.svg';
-                  }
-                }}
-                style={{ width: `${(logoScaleLogin / 100) * 4.5}rem`, height: `${(logoScaleLogin / 100) * 4.5}rem` }} 
-              />
-            </div>
+          <div className="relative group flex items-center justify-center">
+            <img 
+              src={getCleanLogoUrl(appLogo)} 
+              alt="Logo" 
+              className="object-contain drop-shadow-sm max-w-full max-h-full" 
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (!target.src.includes('/pwa-logo.svg')) {
+                  target.src = '/pwa-logo.svg';
+                }
+              }}
+              style={{ 
+                width: `${(normalizeLogoScale(logoScaleLogin, 100) / 100) * 5}rem`, 
+                height: `${(normalizeLogoScale(logoScaleLogin, 100) / 100) * 5}rem`,
+                maxHeight: '120px',
+                maxWidth: '120px'
+              }} 
+            />
           </div>
         </motion.div>
 

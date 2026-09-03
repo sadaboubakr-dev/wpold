@@ -27,10 +27,12 @@ const InstallPWA = lazy(() => import('./components/InstallPWA'));
 const SupportTicketsDialog = lazy(() => import('./components/SupportTicketsDialog'));
 const MarketingLanding = lazy(() => import('./components/MarketingLanding').then(module => ({ default: module.MarketingLanding })));
 import { Building2 } from 'lucide-react';
+import UpgradePlanModal from './components/UpgradePlanModal';
 import { useI18n } from './i18n';
 import { useAuth } from './contexts/AuthContext';
 import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './defaultData';
 import { parseJsonSafe } from './utils/apiUtils';
+import { normalizeLogoScale, getCleanLogoUrl } from './utils/logoUtils';
 
 // Emotion / RTL Imports
 import { CacheProvider } from '@emotion/react';
@@ -600,6 +602,8 @@ export default function App() {
     }
   };
 
+  const [db, setDb] = useState<DatabaseState | null>(null);
+
   const fetchWithAuth = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const urlStr = typeof input === 'string' ? input : (input as any).url || '';
     if (token === 'demo-token-12345') {
@@ -612,6 +616,9 @@ export default function App() {
     }
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
+    }
+    if (db?.activeCompanyId && !headers.has('X-Company-Id')) {
+      headers.set('X-Company-Id', db.activeCompanyId);
     }
 
     try {
@@ -626,6 +633,15 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' }
           });
         }
+      }
+
+      if (response.status === 403) {
+        const cloned = response.clone();
+        cloned.json().then(data => {
+           if (data?.upgradeRequired) {
+              window.dispatchEvent(new CustomEvent("upgrade-required", { detail: data }));
+           }
+        }).catch(() => {});
       }
 
       if (response.status === 401) {
@@ -646,18 +662,45 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<string>('DASHBOARD');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
-  const [db, setDb] = useState<DatabaseState | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
 
+  const [upgradeAlert, setUpgradeAlert] = useState<{
+    show: boolean;
+    message?: string;
+    limitType?: string;
+    currentLimit?: number;
+    currentPlanName?: string;
+  }>({ show: false, message: "" });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
 
   const [companyMenuAnchor, setCompanyMenuAnchor] = useState<null | HTMLElement>(null);
   const isCompanyMenuOpen = Boolean(companyMenuAnchor);
+  useEffect(() => {
+    const handleUpgradeRequired = (e: any) => {
+      const detail = e.detail;
+      if (typeof detail === 'string') {
+        setUpgradeAlert({ show: true, message: detail });
+      } else if (detail && typeof detail === 'object') {
+        setUpgradeAlert({
+          show: true,
+          message: detail.error || detail.message || '',
+          limitType: detail.limitType,
+          currentLimit: detail.currentLimit,
+          currentPlanName: detail.currentPlan || detail.currentPlanName
+        });
+      } else {
+        setUpgradeAlert({ show: true, message: "Limite de votre abonnement atteinte." });
+      }
+    };
+    window.addEventListener("upgrade-required", handleUpgradeRequired);
+    return () => window.removeEventListener("upgrade-required", handleUpgradeRequired);
+  }, []);
+
   const handleOpenCompanyMenu = (event: React.MouseEvent<HTMLElement>) => {
     setCompanyMenuAnchor(event.currentTarget);
   };
@@ -691,6 +734,7 @@ export default function App() {
   // High-performance cache for the stringified DB representation to skip redundant JSON serialization
   const dbStringCache = React.useRef<string>('');
 
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -720,6 +764,7 @@ export default function App() {
       }
     }
   }, [token]);
+
 
 
   useEffect(() => {
@@ -831,11 +876,13 @@ export default function App() {
     }
   };
 
+
   useEffect(() => {
     fetchDB();
   }, []);
 
   // Set up Server-Sent Events (SSE) for live synchronization
+
   useEffect(() => {
     if (!token) return;
 
@@ -945,8 +992,15 @@ export default function App() {
       });
       if (response.ok) {
         const data = await parseJsonSafe<any>(response);
-        if (db && data && data.factures) {
-          setDb({ ...db, factures: data.factures, ecritures: data.ecritures });
+        if (db && data) {
+          if (data.factures) {
+            setDb({ ...db, factures: data.factures, ecritures: data.ecritures || db.ecritures });
+          } else if (data.facture) {
+            setDb({
+              ...db,
+              factures: db.factures.map(f => f.id === id ? { ...f, isAccounted: true, ...data.facture } : f)
+            });
+          }
         }
         return true;
       }
@@ -1072,24 +1126,27 @@ export default function App() {
     return false;
   };
 
-  const handleCreateCompany = async (data: any): Promise<boolean> => {
+  const handleCreateCompany = async (data: any): Promise<{success: boolean; error?: string}> => {
     try {
-      const response = await fetchWithAuth('/api/companies', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetchWithAuth("/api/companies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
       });
       if (response.ok) {
         const resData = await parseJsonSafe<DatabaseState>(response);
         if (resData) {
           setDb(prev => prev ? { ...prev, ...resData, noCompany: false } : resData);
-          return true;
+          return { success: true };
         }
+      } else {
+        const errData = await response.json().catch(() => null);
+        return { success: false, error: errData?.error || "Erreur serveur" };
       }
-    } catch (err) {
-      console.warn('handleCreateCompany error:', err);
+    } catch (err: any) {
+      return { success: false, error: err.message || "Erreur réseau" };
     }
-    return false;
+    return { success: false, error: "Erreur inconnue" };
   };
 
   const handleCreateNewExercice = async (data: { sourceCompanyId: string; newExercice: string; carryOverBalances: boolean }): Promise<{ success: boolean; error?: string }> => {
@@ -1129,6 +1186,7 @@ export default function App() {
     }
     return false;
   };
+
 
   useEffect(() => {
     if (db?.noCompany && activeTab !== 'COMPANIES') {
@@ -1196,10 +1254,21 @@ export default function App() {
             currentUserId={user?.id}
             currentUserRole={user?.role}
             activeCompanyId={db?.activeCompanyId || 'default'}
+            subscription={db?.activeUserSubscription}
+            saasSettings={db?.saasSettings}
             onSelectCompany={handleSelectCompany}
             onCreateCompany={handleCreateCompany}
             onDeleteCompany={handleDeleteCompany}
             onCreateNewExercice={handleCreateNewExercice}
+            onCompaniesUpdate={(newList) => setDb(prev => prev ? ({ ...prev, companiesList: newList }) : prev)}
+            onOpenUpgradeModal={(msg?: string) => {
+              setUpgradeAlert({
+                show: true,
+                message: msg || "Vous avez atteint la limite de sociétés de votre forfait.",
+                limitType: 'companies',
+                currentPlanName: db?.activeUserSubscription?.planName
+              });
+            }}
           />
         );
       case 'SUBSCRIPTION':
@@ -1258,7 +1327,20 @@ export default function App() {
       case 'AUDIT':
         return <AuditLogView />;
       case 'USERS':
-        return <Users />;
+        return (
+          <Users
+            subscription={db?.activeUserSubscription}
+            saasSettings={db?.saasSettings}
+            onOpenUpgradeModal={(msg?: string) => {
+              setUpgradeAlert({
+                show: true,
+                message: msg || "Vous avez atteint la limite d'utilisateurs de votre forfait.",
+                limitType: 'users',
+                currentPlanName: db?.activeUserSubscription?.planName
+              });
+            }}
+          />
+        );
       default:
         return <Dashboard factures={db?.factures || []} ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} onSetTab={setActiveTab} />;
     }
@@ -1317,21 +1399,21 @@ export default function App() {
               flexShrink: 0
             }}>
               <img 
-                src={db?.enterprise?.logo || "/logo.svg"} 
+                src={getCleanLogoUrl(db?.enterprise?.logo)} 
                 alt="Logo" 
                 className="object-contain" 
                 onError={(e) => {
                   const target = e.currentTarget;
-                  if (target.src !== window.location.origin + '/logo.svg' && target.src !== '/logo.svg') {
-                    target.src = '/logo.svg';
+                  if (!target.src.includes('/pwa-logo.svg')) {
+                    target.src = '/pwa-logo.svg';
                   }
                 }}
                 style={{ 
-                  width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`, 
-                  height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.5}rem`,
+                  width: `${(normalizeLogoScale(db?.enterprise?.logoScaleSidebar, 100) / 100) * 2.5}rem`, 
+                  height: `${(normalizeLogoScale(db?.enterprise?.logoScaleSidebar, 100) / 100) * 2.5}rem`,
                   maxHeight: '44px',
                   maxWidth: '44px'
-                }} 
+                }}
               />
             </Box>
             <Box sx={{ minWidth: 0 }}>
@@ -1366,8 +1448,7 @@ export default function App() {
                     color: 'primary.main',
                     bgcolor: 'color-mix(in srgb, var(--color-primary) 8%, transparent)'
                   } 
-                }}
-                title={lang === 'ar' ? 'الصفحة الرئيسية والتقديم' : 'Page d\'accueil (Présentation)'}
+                }}                title={lang === 'ar' ? 'الصفحة الرئيسية والتقديم' : 'Page d\'accueil (Présentation)'}
               >
                 <HomeIcon fontSize="small" />
               </IconButton>
@@ -1388,8 +1469,7 @@ export default function App() {
                     color: 'primary.main',
                     bgcolor: 'color-mix(in srgb, var(--color-primary) 8%, transparent)'
                   } 
-                }}
-                title={lang === 'fr' ? 'Changer de langue (Français)' : 'تغيير اللغة (العربية)'}
+                }}                title={lang === 'fr' ? 'Changer de langue (Français)' : 'تغيير اللغة (العربية)'}
               >
                 <LanguageIcon fontSize="small" />
               </IconButton>
@@ -1406,8 +1486,7 @@ export default function App() {
                   borderRadius: 2,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
                   '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.15)' }
-                }} 
-                title="Se déconnecter"
+                }}                title="Se déconnecter"
               >
                 <LogoutIcon fontSize="small" />
               </IconButton>
@@ -1424,8 +1503,7 @@ export default function App() {
                   borderRadius: 2,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)',
                   '&:hover': { bgcolor: 'action.hover' }
-                }} 
-                title="Masquer le menu"
+                }}                title="Masquer le menu"
               >
                 <ChevronLeftIcon fontSize="small" sx={{ color: theme === 'dark' ? '#ffffff' : 'inherit' }} />
               </IconButton>
@@ -1437,8 +1515,7 @@ export default function App() {
                 onClick={() => {
                   setActiveTab(activeTab === 'PRESENTATION' ? 'DASHBOARD' : 'PRESENTATION');
                   setIsMobileMenuOpen(false);
-                }}
-                size="small" 
+                }}                size="small" 
                 sx={{ 
                   border: 1, 
                   borderColor: activeTab === 'PRESENTATION' ? 'primary.main' : (theme === 'dark' ? 'rgba(255, 255, 255, 0.2)' : 'rgba(226, 232, 240, 0.9)'), 
@@ -1447,8 +1524,7 @@ export default function App() {
                   color: activeTab === 'PRESENTATION' ? 'primary.main' : (theme === 'dark' ? '#ffffff' : 'text.primary'),
                   borderRadius: 2,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
-                }}
-                title={lang === 'ar' ? 'الصفحة الرئيسية والتقديم' : 'Page d\'accueil (Présentation)'}
+                }}                title={lang === 'ar' ? 'الصفحة الرئيسية والتقديم' : 'Page d\'accueil (Présentation)'}
               >
                 <HomeIcon fontSize="small" />
               </IconButton>
@@ -1464,8 +1540,7 @@ export default function App() {
                   color: theme === 'dark' ? '#ffffff' : 'text.primary',
                   borderRadius: 2,
                   boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
-                }}
-                title={lang === 'fr' ? 'Changer de langue (Français)' : 'تغيير اللغة (العربية)'}
+                }}                title={lang === 'fr' ? 'Changer de langue (Français)' : 'تغيير اللغة (العربية)'}
               >
                 <LanguageIcon fontSize="small" />
               </IconButton>
@@ -1503,8 +1578,7 @@ export default function App() {
                         setActiveTab(item.id);
                         if (isMobile) setIsMobileMenuOpen(false);
                       }
-                    }}
-                    sx={{
+                }}                    sx={{
                       borderRadius: 3,
                       py: 1.2,
                       px: 2,
@@ -1537,8 +1611,7 @@ export default function App() {
                           ? '0 6px 20px color-mix(in srgb, var(--color-primary) 45%, transparent), inset 0 1px 0 0 rgba(255, 255, 255, 0.35)' 
                           : theme === 'dark' ? 'inset 0 1px 0 0 rgba(255,255,255,0.06)' : 'inset 0 1px 0 0 rgba(255,255,255,0.8)',
                       },
-                    }}
-                  >
+                }}                  >
                     <ListItemIcon sx={{ minWidth: 36, color: isActive ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.85)' : 'inherit' }}>
                       <Icon fontSize="small" />
                     </ListItemIcon>
@@ -1576,12 +1649,10 @@ export default function App() {
                             bgcolor: activeTab === 'SETTINGS' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
                             color: activeTab === 'SETTINGS' ? '#ffffff' : 'text.primary',
                           }
-                        }}
-                        onClick={() => {
+                }}                        onClick={() => {
                           setActiveTab('SETTINGS');
                           if (isMobile) setIsMobileMenuOpen(false);
-                        }}
-                      >
+                }}                      >
                         <ListItemIcon sx={{ minWidth: 32, color: activeTab === 'SETTINGS' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.8)' : 'inherit' }}>
                           <SettingsIcon fontSize="small" />
                         </ListItemIcon>
@@ -1603,12 +1674,10 @@ export default function App() {
                             bgcolor: activeTab === 'THEMES' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
                             color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
                           }
-                        }}
-                        onClick={() => {
+                }}                        onClick={() => {
                           setActiveTab('THEMES');
                           if (isMobile) setIsMobileMenuOpen(false);
-                        }}
-                      >
+                }}                      >
                         <ListItemIcon sx={{ minWidth: 32, color: activeTab === 'THEMES' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.8)' : 'inherit' }}>
                           <PaletteIcon fontSize="small" />
                         </ListItemIcon>
@@ -1630,12 +1699,10 @@ export default function App() {
                             bgcolor: activeTab === 'AUDIT' ? 'primary.dark' : theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
                             color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? '#ffffff' : 'text.primary',
                           }
-                        }}
-                        onClick={() => {
+                }}                        onClick={() => {
                           setActiveTab('AUDIT');
                           if (isMobile) setIsMobileMenuOpen(false);
-                        }}
-                      >
+                }}                      >
                         <ListItemIcon sx={{ minWidth: 32, color: activeTab === 'AUDIT' ? '#ffffff' : theme === 'dark' ? 'rgba(255, 255, 255, 0.8)' : 'inherit' }}>
                           <HistoryIcon fontSize="small" />
                         </ListItemIcon>
@@ -1657,42 +1724,6 @@ export default function App() {
         borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.07)' : 'rgba(226, 232, 240, 0.8)',
         background: theme === 'dark' ? 'rgba(255, 255, 255, 0.015)' : 'rgba(255, 255, 255, 0.4)'
       }}>
-        
-        {/* Support Tickets */}
-        <Box sx={{ mb: 1.5, display: { xs: 'flex', md: 'none' }, borderBottom: 1, borderColor: 'divider', pb: 1.5 }}>
-           <MuiButton 
-             fullWidth 
-             variant="outlined" 
-             startIcon={<HelpIcon />} 
-             onClick={() => setSupportOpen(true)}
-             sx={{ 
-               borderRadius: 2, 
-               textTransform: 'none', 
-               fontWeight: 'bold',
-               justifyContent: 'flex-start',
-               px: 2
-             }}
-           >
-             {lang === 'fr' ? 'Support & Aide' : 'الدعم والمساعدة'}
-           </MuiButton>
-        </Box>
-        <Box sx={{ mb: 1.5, display: { xs: 'none', md: 'flex' }, borderBottom: 1, borderColor: 'divider', pb: 1.5 }}>
-           <MuiButton 
-             fullWidth 
-             variant="outlined" 
-             startIcon={<HelpIcon />} 
-             onClick={() => setSupportOpen(true)}
-             sx={{ 
-               borderRadius: 2, 
-               textTransform: 'none', 
-               fontWeight: 'bold',
-               justifyContent: 'flex-start',
-               px: 2
-             }}
-           >
-             {lang === 'fr' ? 'Support & Aide' : 'الدعم والمساعدة'}
-           </MuiButton>
-        </Box>
 
         {/* Profile Section */}
         <Box 
@@ -1733,31 +1764,31 @@ export default function App() {
           display: 'flex', 
           alignItems: 'center', 
           justifyContent: 'space-between',
-          p: 1.25,
-          borderRadius: 2.5,
+          p: 0.75,
+          px: 1,
+          borderRadius: 2,
           bgcolor: theme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(255, 255, 255, 0.7)',
           border: 1,
           borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(226, 232, 240, 0.8)',
           backdropFilter: 'blur(8px)',
           boxShadow: 'inset 0 1px 0 0 rgba(255,255,255,0.1)'
         }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box 
               sx={{ 
-                width: 8, 
-                height: 8, 
+                width: 6, 
+                height: 6, 
                 borderRadius: '50%', 
                 bgcolor: syncStatus === 'synced' ? '#10b981' : syncStatus === 'syncing' ? '#3b82f6' : '#ef4444',
-                boxShadow: syncStatus === 'synced' ? '0 0 8px #10b981' : syncStatus === 'syncing' ? '0 0 8px #3b82f6' : '0 0 8px #ef4444',
+                boxShadow: syncStatus === 'synced' ? '0 0 6px #10b981' : syncStatus === 'syncing' ? '0 0 6px #3b82f6' : '0 0 6px #ef4444',
                 animation: syncStatus === 'syncing' ? 'pulse 1.5s infinite' : 'none',
                 '@keyframes pulse': {
                   '0%': { opacity: 0.4 },
                   '50%': { opacity: 1 },
                   '100%': { opacity: 0.4 },
-                }
-              }} 
+                }}} 
             />
-            <Typography variant="caption" sx={{ fontWeight: 700, color: syncStatus === 'error' ? 'error.main' : 'text.secondary', fontSize: '11px' }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: syncStatus === 'error' ? 'error.main' : 'text.secondary', fontSize: '9px' }}>
               {syncStatus === 'synced' 
                 ? `${t('app.synced')} (${lastSyncedAt})` 
                 : syncStatus === 'syncing' 
@@ -1769,6 +1800,7 @@ export default function App() {
             onClick={() => syncDB(false)} 
             size="small" 
             sx={{ 
+              p: 0.5,
               color: syncStatus === 'synced' ? 'success.main' : 'text.secondary',
               animation: syncStatus === 'syncing' ? 'spin 1.5s linear infinite' : 'none',
               '@keyframes spin': {
@@ -1779,7 +1811,7 @@ export default function App() {
             }}
             title="Synchroniser"
           >
-            <SyncIcon fontSize="small" />
+            <SyncIcon sx={{ fontSize: 14 }} />
           </IconButton>
         </Box>
       </Box>
@@ -1826,7 +1858,7 @@ export default function App() {
               </MuiButton>
             </Paper>
           </Box>
-        </ThemeProvider>
+    </ThemeProvider>
       </CacheProvider>
     );
   }
@@ -1838,7 +1870,12 @@ export default function App() {
           <CssBaseline />
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', bgcolor: 'background.default', p: 3 }}>
             <Box className="animate-pulse" sx={{ mb: 4, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <img src="/logo.svg" alt="Logo" style={{ width: '80px', height: '80px', objectFit: 'contain' }} />
+              <img 
+                src={getCleanLogoUrl(db?.enterprise?.logo)} 
+                alt="Logo" 
+                style={{ width: '80px', height: '80px', objectFit: 'contain' }} 
+                onError={(e) => { e.currentTarget.src = '/pwa-logo.svg'; }}
+              />
             </Box>
             <Box sx={{ width: '200px' }}>
               <LinearProgress sx={{ borderRadius: 2, height: 6, bgcolor: 'divider', '& .MuiLinearProgress-bar': { borderRadius: 2 } }} />
@@ -1877,21 +1914,21 @@ export default function App() {
                   flexShrink: 0
                 }}>
                   <img 
-                    src={db?.enterprise?.logo || "/logo.svg"} 
+                    src={getCleanLogoUrl(db?.enterprise?.logo)} 
                     alt="Logo" 
                     className="object-contain" 
                     onError={(e) => {
                       const target = e.currentTarget;
-                      if (target.src !== window.location.origin + '/logo.svg' && target.src !== '/logo.svg') {
-                        target.src = '/logo.svg';
+                      if (!target.src.includes('/pwa-logo.svg')) {
+                        target.src = '/pwa-logo.svg';
                       }
                     }}
                     style={{ 
-                      width: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.25}rem`, 
-                      height: `${((db?.enterprise?.logoScaleSidebar || 100) / 100) * 2.25}rem`,
+                      width: `${(normalizeLogoScale(db?.enterprise?.logoScaleSidebar, 100) / 100) * 2.25}rem`, 
+                      height: `${(normalizeLogoScale(db?.enterprise?.logoScaleSidebar, 100) / 100) * 2.25}rem`,
                       maxHeight: '38px',
                       maxWidth: '38px'
-                    }} 
+                    }}
                   />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
@@ -1920,8 +1957,7 @@ export default function App() {
                       '0%': { transform: 'rotate(0deg)' },
                       '100%': { transform: 'rotate(360deg)' }
                     }
-                  }}
-                  title={syncStatus === 'synced' ? `Synchronisé à ${lastSyncedAt}` : 'Synchroniser'}
+                }}                  title={syncStatus === 'synced' ? `Synchronisé à ${lastSyncedAt}` : 'Synchroniser'}
                 >
                   <SyncIcon fontSize="small" sx={{ color: syncStatus === 'synced' ? '#10b981' : syncStatus === 'error' ? '#ef4444' : 'inherit' }} />
                 </IconButton>
@@ -1965,8 +2001,7 @@ export default function App() {
                     backgroundImage: 'none',
                     boxShadow: '0 20px 40px rgba(0, 0, 0, 0.5)'
                   },
-                }}
-              >
+                }}              >
                 {drawerContent}
               </MuiDrawer>
             ) : (
@@ -1981,8 +2016,7 @@ export default function App() {
                     bgcolor: 'transparent',
                     backgroundImage: 'none',
                   },
-                }}
-                open={isSidebarOpen}
+                }}                open={isSidebarOpen}
               >
                 {drawerContent}
               </MuiDrawer>
@@ -2032,8 +2066,7 @@ export default function App() {
                       borderRadius: 1.5, 
                       bgcolor: 'background.paper',
                       '&:hover': { bgcolor: 'action.hover' }
-                    }}
-                    title="Afficher le menu"
+                }}                    title="Afficher le menu"
                   >
                     <ChevronRightIcon fontSize="small" />
                   </IconButton>
@@ -2091,8 +2124,7 @@ export default function App() {
                       '&:hover': {
                         bgcolor: 'action.hover'
                       }
-                    }}
-                  >
+                }}                  >
                     {t('app.switchFolder')}
                   </MuiButton>
 
@@ -2116,8 +2148,7 @@ export default function App() {
                       '&:hover': {
                         bgcolor: 'action.hover'
                       }
-                    }}
-                  >
+                }}                  >
                     {lang === 'fr' ? 'Exercice' : 'سنة'} : {db.enterprise.exercice}
                   </MuiButton>
                 </Box>
@@ -2144,8 +2175,7 @@ export default function App() {
                       color: 'primary.main',
                       bgcolor: 'action.hover'
                     }
-                  }}
-                >
+                }}                >
                   {lang === 'fr' ? 'Support' : 'المساعدة'}
                 </MuiButton>
                 <Box 
@@ -2210,13 +2240,13 @@ export default function App() {
                   overflow: 'hidden'
                 }}>
                   <img 
-                    src={db?.enterprise?.logo || "/logo.svg"} 
+                    src={getCleanLogoUrl(db?.enterprise?.logo)} 
                     alt="Logo" 
-                    className="object-contain w-full h-full"
+                    className="object-contain w-full h-full" 
                     onError={(e) => {
                       const target = e.currentTarget;
-                      if (target.src !== window.location.origin + '/logo.svg' && target.src !== '/logo.svg') {
-                        target.src = '/logo.svg';
+                      if (!target.src.includes('/pwa-logo.svg')) {
+                        target.src = '/pwa-logo.svg';
                       }
                     }}
                   />
@@ -2249,8 +2279,7 @@ export default function App() {
                   fontSize: '11px',
                   textTransform: 'none',
                   minWidth: 'auto'
-                }}
-              >
+                }}              >
                 {t('app.switchFolder')}
               </MuiButton>
             </Box>
@@ -2271,7 +2300,6 @@ export default function App() {
             </Suspense>
           </Box>
         </Box>
-      </Box>
 
       {/* Global Company Switcher Dropdown Menu */}
         {!(db?.noCompany) && (
@@ -2318,8 +2346,7 @@ export default function App() {
                 }
                 if (targetCompany) {
                   await handleSelectCompany(targetCompany.id);
-                }
-              }}
+                }}}
               selected={isSelected}
               sx={{
                 borderRadius: 2.5,
@@ -2333,9 +2360,7 @@ export default function App() {
                 bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 5%, transparent)' : 'transparent',
                 '&:hover': {
                   bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 8%, transparent)' : 'action.hover'
-                }
-              }}
-            >
+                }}}            >
               <Typography variant="body2" sx={{ fontWeight: isSelected ? 800 : 600, color: isSelected ? 'primary.main' : 'text.primary', lineClamp: 1, textOverflow: 'ellipsis', overflow: 'hidden', width: '100%' }}>
                 {c.nom}
               </Typography>
@@ -2414,9 +2439,7 @@ export default function App() {
                 const targetCompany = (db?.companiesList || []).find(item => item.nom === db?.enterprise?.nom && item.exercice === ex);
                 if (targetCompany) {
                   await handleSelectCompany(targetCompany.id);
-                }
-              }}
-              selected={isSelected}
+                }}}              selected={isSelected}
               sx={{
                 borderRadius: 2,
                 py: 1,
@@ -2427,9 +2450,7 @@ export default function App() {
                 bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 5%, transparent)' : 'transparent',
                 '&:hover': {
                   bgcolor: isSelected ? 'color-mix(in srgb, var(--color-primary) 8%, transparent)' : 'action.hover'
-                }
-              }}
-            >
+                }}}            >
               <Typography variant="body2" sx={{ fontWeight: isSelected ? 800 : 600, fontFamily: 'monospace' }}>
                 {ex}
               </Typography>
@@ -2529,6 +2550,23 @@ export default function App() {
         </MenuItem>
       </Menu>
 
+      {/* Dialogue de mise à niveau enrichi avec sélection directe de forfaits */}
+      <UpgradePlanModal
+        open={upgradeAlert.show}
+        onClose={() => setUpgradeAlert({ show: false, message: "" })}
+        message={upgradeAlert.message}
+        limitType={upgradeAlert.limitType}
+        currentLimit={upgradeAlert.currentLimit}
+        currentPlanName={upgradeAlert.currentPlanName || db?.activeUserSubscription?.planName}
+        subscription={db?.activeUserSubscription}
+        saasSettings={db?.saasSettings}
+        onSubscriptionUpdated={(newSub) => {
+          setDb(prev => prev ? ({ ...prev, activeUserSubscription: newSub }) : prev);
+          fetchDB();
+        }}
+        onNavigateToFullPlans={() => setActiveTab('SUBSCRIPTION')}
+      />
+
       {/* Dialogue de déconnexion */}
       <Dialog
         open={isLogoutDialogOpen}
@@ -2536,24 +2574,28 @@ export default function App() {
         aria-labelledby="logout-dialog-title"
         aria-describedby="logout-dialog-description"
         sx={{
-          '& .MuiPaper-root': {
+          "& .MuiPaper-root": {
             borderRadius: 3,
             p: 1,
-            bgcolor: 'background.paper',
-            backgroundImage: 'none',
+            bgcolor: "background.paper",
+            backgroundImage: "none",
           }
         }}
       >
+
         <DialogTitle id="logout-dialog-title" sx={{ fontWeight: 800, pb: 1 }}>
           {lang === 'ar' ? 'تسجيل الخروج' : 'Se déconnecter'}
         </DialogTitle>
+
         <DialogContent>
+
           <DialogContentText id="logout-dialog-description" sx={{ color: 'text.secondary', fontSize: '0.9rem' }}>
             {lang === 'ar' 
               ? 'هل أنت متأكد أنك تريد تسجيل الخروج؟' 
               : 'Voulez-vous vraiment vous déconnecter de votre compte ?'}
           </DialogContentText>
         </DialogContent>
+
         <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
           <MuiButton 
             onClick={() => setIsLogoutDialogOpen(false)} 
@@ -2584,6 +2626,7 @@ export default function App() {
         token={token}
       />
 
+      </Box>
     </ThemeProvider>
     </CacheProvider>
   );

@@ -8,6 +8,7 @@ export const LoadingScreen = () => {
           src="/logo.svg" 
           alt="Logo" 
           className="w-24 h-24 object-contain drop-shadow-lg" 
+          onError={(e) => { e.currentTarget.src = '/pwa-logo.svg'; }}
         />
       </div>
       <div className="w-48 h-1.5 bg-zinc-100 rounded-full overflow-hidden relative">

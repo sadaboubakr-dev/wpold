@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { EnterpriseInfo } from '../types';
 import { DEFAULT_ENTERPRISE } from '../defaultData';
 import { Palette, Upload, Image as ImageIcon, Trash2, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { normalizeLogoScale, getCleanLogoUrl } from '../utils/logoUtils';
 
 interface ThemesSettingsProps {
   enterprise?: EnterpriseInfo;
@@ -11,8 +12,8 @@ interface ThemesSettingsProps {
 export default function ThemesSettings({ enterprise, onUpdateEnterprise }: ThemesSettingsProps) {
   const ent = enterprise || DEFAULT_ENTERPRISE;
   const [logo, setLogo] = useState<string | undefined>(ent.logo);
-  const [logoScaleLogin, setLogoScaleLogin] = useState<number>(ent.logoScaleLogin || 100);
-  const [logoScaleSidebar, setLogoScaleSidebar] = useState<number>(ent.logoScaleSidebar || 100);
+  const [logoScaleLogin, setLogoScaleLogin] = useState<number>(normalizeLogoScale(ent.logoScaleLogin, 100));
+  const [logoScaleSidebar, setLogoScaleSidebar] = useState<number>(normalizeLogoScale(ent.logoScaleSidebar, 100));
   const [themeColor, setThemeColor] = useState<string>(ent.themeColor || 'GREEN');
 
   const [isSaving, setIsSaving] = useState(false);
@@ -177,11 +178,19 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
               <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Page de connexion</span>
               
               {/* Exact replica of the login logo container */}
-              <div className="relative group">
-                <div className="absolute -inset-2 bg-gradient-to-r from-primary-400 via-primary to-primary-500 rounded-3xl blur-lg opacity-40 transition duration-500" />
-                <div className="relative w-24 h-24 bg-white border border-white/25 rounded-2xl flex items-center justify-center shadow-xl shadow-primary/35">
-                  <img src={logo || "/logo.svg"} alt="Logo" className="object-contain drop-shadow-md rounded-lg" style={{ width: `${(logoScaleLogin / 100) * 4}rem`, height: `${(logoScaleLogin / 100) * 4}rem` }} />
-                </div>
+              <div className="relative group flex items-center justify-center min-h-[6rem]">
+                <img 
+                  src={getCleanLogoUrl(logo)} 
+                  alt="Logo" 
+                  className="object-contain drop-shadow-sm max-w-full max-h-full" 
+                  onError={(e) => { e.currentTarget.src = '/pwa-logo.svg'; }}
+                  style={{ 
+                    width: `${(normalizeLogoScale(logoScaleLogin, 100) / 100) * 5}rem`, 
+                    height: `${(normalizeLogoScale(logoScaleLogin, 100) / 100) * 5}rem`,
+                    maxHeight: '120px',
+                    maxWidth: '120px'
+                  }} 
+                />
               </div>
               
               <div className="w-full pt-4 mt-2 border-t border-zinc-200 dark:border-zinc-800">
@@ -213,7 +222,13 @@ export default function ThemesSettings({ enterprise, onUpdateEnterprise }: Theme
                   justifyContent: 'center',
                   flexShrink: 0
                 }}>
-                  <img src={logo || "/logo.svg"} alt="Logo" className="object-contain" style={{ width: `${(logoScaleSidebar / 100) * 2.5}rem`, height: `${(logoScaleSidebar / 100) * 2.5}rem`, maxHeight: '44px' }} />
+                  <img 
+                    src={getCleanLogoUrl(logo)} 
+                    alt="Logo" 
+                    className="object-contain" 
+                    onError={(e) => { e.currentTarget.src = '/pwa-logo.svg'; }}
+                    style={{ width: `${(normalizeLogoScale(logoScaleSidebar, 100) / 100) * 2.5}rem`, height: `${(normalizeLogoScale(logoScaleSidebar, 100) / 100) * 2.5}rem`, maxHeight: '44px' }} 
+                  />
                 </div>
                 <div>
                   <div className="font-black text-sm uppercase tracking-widest text-zinc-900 dark:text-white">

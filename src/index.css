@@ -1,5 +1,4 @@
 @import "tailwindcss";
-
 :root {
   --app-font-sans: "Cairo", ui-sans-serif, system-ui, sans-serif;
   --background: #f8fafc;
@@ -834,5 +833,173 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 
 .sparkle-animated {
   animation: sparkle-float 2.5s ease-in-out infinite;
+}
+
+
+/* Force desktop layout in PDF export mode */
+.pdf-export-mode #g50-print-container {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 1123px !important;
+  min-width: 1123px !important;
+  max-width: 1123px !important;
+  z-index: -9999 !important;
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: scale(1) !important;
+  background-color: #ffffff !important;
+}
+
+
+.pdf-export-mode [id^="g50-page-"] {
+  width: 1123px !important;
+  max-width: 1123px !important;
+  margin: 0 auto !important;
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+.pdf-export-mode .md\:grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.pdf-export-mode .md\:grid-cols-12 {
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+}
+.pdf-export-mode .md\:col-span-3 {
+  grid-column: span 3 / span 3 !important;
+}
+.pdf-export-mode .md\:col-span-4 {
+  grid-column: span 4 / span 4 !important;
+}
+.pdf-export-mode .md\:col-span-5 {
+  grid-column: span 5 / span 5 !important;
+}
+.pdf-export-mode .md\:col-span-8 {
+  grid-column: span 8 / span 8 !important;
+}
+.pdf-export-mode .md\:col-span-9 {
+  grid-column: span 9 / span 9 !important;
+}
+.pdf-export-mode .md\:w-1\/2 {
+  width: 50% !important;
+}
+.pdf-export-mode .md\:w-1\/3 {
+  width: 33.333333% !important;
+}
+.pdf-export-mode .md\:w-2\/3 {
+  width: 66.666667% !important;
+}
+.pdf-export-mode .md\:flex-row {
+  flex-direction: row !important;
+}
+.pdf-export-mode .md\:items-center {
+  align-items: center !important;
+}
+.pdf-export-mode .md\:justify-between {
+  justify-content: space-between !important;
+}
+.pdf-export-mode .md\:min-w-0 {
+  min-width: 0 !important;
+}
+
+/* Force light mode styles in PDF export */
+.pdf-export-mode .text-zinc-400,
+.pdf-export-mode .text-zinc-500,
+.pdf-export-mode .text-zinc-350 {
+  color: #4b5563 !important; /* text-gray-600 */
+}
+.pdf-export-mode .text-zinc-300,
+.pdf-export-mode .text-zinc-200,
+.pdf-export-mode .text-zinc-100,
+.pdf-export-mode .text-white {
+  color: #000000 !important;
+}
+.pdf-export-mode .bg-zinc-950,
+.pdf-export-mode .bg-zinc-900\/40,
+.pdf-export-mode .bg-zinc-950\/40,
+.pdf-export-mode .bg-zinc-950\/20,
+.pdf-export-mode .bg-zinc-850\/10,
+.pdf-export-mode .bg-zinc-950\/30 {
+  background-color: transparent !important;
+}
+.pdf-export-mode .border-zinc-850,
+.pdf-export-mode .border-zinc-800,
+.pdf-export-mode .border-zinc-700,
+.pdf-export-mode .border-zinc-800\/60,
+.pdf-export-mode .border-zinc-800\/80,
+.pdf-export-mode .border-zinc-800\/30 {
+  border-color: #000000 !important;
+}
+
+/* Force tablet/desktop layouts for SM breakpoints in PDF export */
+.pdf-export-mode .sm\:grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.pdf-export-mode .sm\:grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.pdf-export-mode .sm\:flex-row {
+  flex-direction: row !important;
+}
+.pdf-export-mode .sm\:items-center {
+  align-items: center !important;
+}
+.pdf-export-mode .sm\:inline {
+  display: inline !important;
+}
+
+/* Refine page container in PDF export */
+.pdf-export-mode [id^="g50-page-"] {
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Use official blue color for borders and text where applicable */
+.pdf-export-mode .border-zinc-850,
+.pdf-export-mode .border-zinc-800,
+.pdf-export-mode .border-zinc-700,
+.pdf-export-mode .border-zinc-800\/60,
+.pdf-export-mode .border-zinc-800\/80,
+.pdf-export-mode .border-zinc-800\/30 {
+  border-color: #164e8c !important;
+}
+.pdf-export-mode .text-zinc-400,
+.pdf-export-mode .text-zinc-500,
+.pdf-export-mode .text-zinc-350 {
+  color: #164e8c !important;
+}
+
+/* Force 100% width on elements that might collapse */
+.pdf-export-mode [class*="min-w-[600px]"] {
+  min-width: 100% !important;
+  width: 100% !important;
+}
+
+/* Force standard desktop table spacing and fonts */
+.pdf-export-mode table th,
+.pdf-export-mode table td {
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+.pdf-export-mode table th {
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+}
+
+/* Hide horizontal scroll wrappers */
+.pdf-export-mode .overflow-x-auto {
+  overflow: visible !important;
+}
+
+/* Fix flex direction for some items */
+.pdf-export-mode .flex-col {
+  flex-direction: row !important;
+}
+.pdf-export-mode .flex-col.print\:flex-col {
+  flex-direction: column !important;
 }
 

@@ -23,11 +23,17 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
     isOpen: boolean;
     title: string;
     message: string;
+    confirmText?: string;
+    confirmBtnClass?: string;
+    icon?: 'danger' | 'warning' | 'primary';
     onConfirm: () => void;
   }>({
     isOpen: false,
     title: '',
     message: '',
+    confirmText: 'Confirmer',
+    confirmBtnClass: 'bg-danger hover:bg-danger/90 text-white shadow-danger/15',
+    icon: 'danger',
     onConfirm: () => {},
   });
 
@@ -97,19 +103,32 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
   };
 
   const handleEditClick = (ecr: Ecriture) => {
-    setEditingEcriture(ecr);
-    setDate(ecr.date);
-    setPieceRef(ecr.pieceRef || '');
-    setLibelle(ecr.libelle);
-    setJournal(ecr.journal);
-    setLignes(ecr.lignes.map(l => ({
-      compteNumero: l.compteNumero,
-      debit: l.debit,
-      credit: l.credit
-    })));
-    setErrorMsg('');
-    setSuccessMsg('');
-    setIsFormOpen(true);
+    const totalEcriture = ecr.lignes?.reduce((acc, l) => acc + (Number(l.debit) || 0), 0) || 0;
+
+    setConfirmState({
+      isOpen: true,
+      title: "Confirmation de modification d'écriture",
+      message: `Êtes-vous sûr de vouloir modifier l'écriture comptable « ${ecr.libelle} » (${ecr.pieceRef ? 'Réf: ' + ecr.pieceRef + ' • ' : ''}Journal: ${ecr.journal} • Date: ${ecr.date} • Total: ${totalEcriture.toLocaleString()} DA) ?\n\nCette action vous permettra d'éditer les imputations comptables. Les modifications enregistrées auront un impact direct sur le Grand Livre, la Balance, le Bilan et le TCR.`,
+      confirmText: 'Confirmer et Modifier',
+      confirmBtnClass: 'bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20',
+      icon: 'primary',
+      onConfirm: () => {
+        setEditingEcriture(ecr);
+        setDate(ecr.date);
+        setPieceRef(ecr.pieceRef || '');
+        setLibelle(ecr.libelle);
+        setJournal(ecr.journal);
+        setLignes(ecr.lignes.map(l => ({
+          compteNumero: l.compteNumero,
+          debit: l.debit,
+          credit: l.credit
+        })));
+        setErrorMsg('');
+        setSuccessMsg('');
+        setIsFormOpen(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -161,6 +180,9 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
       isOpen: true,
       title: 'Supprimer l\'écriture comptable',
       message: 'Êtes-vous sûr de vouloir supprimer cette écriture ? Cela aura un impact immédiat sur le Grand Livre, le Bilan et le TCR.',
+      confirmText: 'Supprimer',
+      confirmBtnClass: 'bg-danger hover:bg-danger/90 text-white shadow-lg shadow-danger/15',
+      icon: 'danger',
       onConfirm: async () => {
         setErrorMsg('');
         const success = await onDeleteEcriture(id);
@@ -552,12 +574,20 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
           <div className="bg-zinc-900 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 border border-zinc-800/80 max-w-md w-full overflow-hidden animate-scale-in">
             <div className="p-6">
               <div className="flex items-start gap-4">
-                <div className="p-3 bg-danger/10 rounded-xl text-danger shrink-0 border border-danger/20">
-                  <AlertTriangle className="w-6 h-6 animate-pulse" />
+                <div className={`p-3 rounded-xl shrink-0 border ${
+                  confirmState.icon === 'primary'
+                    ? 'bg-primary/10 text-primary border-primary/20'
+                    : 'bg-danger/10 text-danger border-danger/20'
+                }`}>
+                  {confirmState.icon === 'primary' ? (
+                    <Pencil className="w-6 h-6 animate-pulse" />
+                  ) : (
+                    <AlertTriangle className="w-6 h-6 animate-pulse" />
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <h3 className="text-base font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider">{confirmState.title}</h3>
-                  <p className="text-xs text-zinc-400 font-medium leading-relaxed">{confirmState.message}</p>
+                  <p className="text-xs text-zinc-400 font-medium leading-relaxed whitespace-pre-line">{confirmState.message}</p>
                 </div>
               </div>
             </div>
@@ -575,9 +605,11 @@ export default function Ecritures({ ecritures, comptes, onAddOrUpdateEcriture, o
                   setConfirmState(prev => ({ ...prev, isOpen: false }));
                   confirmState.onConfirm();
                 }}
-                className="px-4.5 py-2.5 bg-danger hover:bg-danger/90 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg shadow-danger/15 cursor-pointer transition-all"
+                className={`px-4.5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl cursor-pointer transition-all ${
+                  confirmState.confirmBtnClass || 'bg-danger hover:bg-danger/90 text-white shadow-lg shadow-danger/15'
+                }`}
               >
-                Confirmer
+                {confirmState.confirmText || 'Confirmer'}
               </button>
             </div>
           </div>

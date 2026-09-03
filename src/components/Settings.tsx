@@ -7,6 +7,9 @@ import { getWilayas, getDairasByWilayaId, getCommunesByWilayaId, getCommunesByDa
 import React, { useState, useEffect, useCallback } from 'react';
 import { EnterpriseInfo } from '../types';
 import { DEFAULT_ENTERPRISE } from '../defaultData';
+import { LEGAL_FORMS, getLegalFormByCode, getLegalFormLabel } from '../utils/legalForms';
+import { EXERCICE_YEARS } from '../utils/exerciceUtils';
+import { LegalFormSelector } from './LegalFormSelector';
 import { Save, RefreshCw, CheckCircle2, ShieldAlert, Settings as SettingsIcon, AlertCircle, Link2, Link2Off, Lock, KeyRound, Trash2, Database, Download, Upload, CloudDownload, CloudUpload, CloudLightning, Copy, UserCheck, UserX, Check, Terminal, Shield, Plus, Building2, ChevronRight, Activity, Smartphone, Eye, EyeOff, FileText, CheckCircle, XCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../utils/supabaseClient';
@@ -27,6 +30,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
   const { user, token, login } = useAuth();
   
   const [nom, setNom] = useState(ent.nom || '');
+  const [formeJuridique, setFormeJuridique] = useState(ent.formeJuridique || 'SARL');
   const [adresse, setAdresse] = useState(ent.adresse || '');
   const [wilaya, setWilaya] = useState(ent.wilaya || '');
   const [daira, setDaira] = useState(ent.daira || '');
@@ -38,7 +42,34 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
   const [ai, setAi] = useState(ent.ai || '');
   const [exercice, setExercice] = useState(ent.exercice || new Date().getFullYear().toString());
   const [regime, setRegime] = useState<'REEL' | 'IFU'>(ent.regime || 'REEL');
+  const [typeImpots, setTypeImpots] = useState<'IRG' | 'IBS'>(ent.typeImpots || 'IBS');
+  const [tauxIbs, setTauxIbs] = useState<19 | 23 | 26>(ent.tauxIbs || 26);
   const [ifuRate, setIfuRate] = useState(ent.ifuRate || 5);
+
+  useEffect(() => {
+    if (enterprise) {
+      setNom(enterprise.nom || '');
+      setFormeJuridique(enterprise.formeJuridique || 'SARL');
+      setAdresse(enterprise.adresse || '');
+      setWilaya(enterprise.wilaya || '');
+      setDaira(enterprise.daira || '');
+      setCommune(enterprise.commune || '');
+      setCodesActivite(enterprise.codesActivite || '');
+      setNif(enterprise.nif || '');
+      setNis(enterprise.nis || '');
+      setRc(enterprise.rc || '');
+      setAi(enterprise.ai || '');
+      setExercice(enterprise.exercice || new Date().getFullYear().toString());
+      setRegime(enterprise.regime || 'REEL');
+      setTypeImpots(enterprise.typeImpots || 'IBS');
+      setTauxIbs(enterprise.tauxIbs || 26);
+      setIfuRate(enterprise.ifuRate || 5);
+      setAllowSignUp(enterprise.allowSignUp !== false);
+      setGoogleAuthEnabled(enterprise.googleAuthEnabled !== false);
+      setGoogleAuthAutoCreate(enterprise.googleAuthAutoCreate !== false);
+      setGoogleAuthDefaultRole(enterprise.googleAuthDefaultRole || 'ADMIN');
+    }
+  }, [enterprise]);
 
   // User Signup option
   const [allowSignUp, setAllowSignUp] = useState(ent.allowSignUp !== false);
@@ -210,6 +241,7 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
 
     const info: EnterpriseInfo = {
       nom,
+      formeJuridique,
       adresse,
       wilaya,
       daira,
@@ -221,6 +253,8 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
       ai,
       exercice,
       regime,
+      typeImpots: regime === 'REEL' ? typeImpots : undefined,
+      tauxIbs: regime === 'REEL' && typeImpots === 'IBS' ? tauxIbs : undefined,
       ifuRate: Number(ifuRate) || 5,
       allowSignUp,
       googleAuthEnabled,
@@ -430,14 +464,23 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="md:col-span-2">
-              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Raison Sociale / Dénomination</label>
+            <div>
+              <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Raison Sociale / Dénomination *</label>
               <input
                 type="text"
                 required
                 value={nom}
                 onChange={(e) => setNom(e.target.value)}
                 className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+              />
+            </div>
+
+            <div>
+              <LegalFormSelector
+                value={formeJuridique}
+                onChange={setFormeJuridique}
+                required
+                showDetailsCard={true}
               />
             </div>
 
@@ -577,13 +620,18 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div>
               <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Exercice Comptable</label>
-              <input
-                type="text"
+              <select
                 required
                 value={exercice}
                 onChange={(e) => setExercice(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all"
-              />
+                className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono transition-all cursor-pointer"
+              >
+                {EXERCICE_YEARS.map((y) => (
+                  <option key={y} value={y} className="text-zinc-900 font-bold">
+                    {y}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -597,6 +645,35 @@ export default function Settings({ enterprise, onUpdateEnterprise, onResetDB }: 
                 <option value="IFU" className="text-zinc-900 font-bold">Régime IFU (G12 Annuelle)</option>
               </select>
             </div>
+
+            {regime === 'REEL' && (
+              <div className="animate-fade-in">
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Type d'Impôts (Bénéfice/Revenu)</label>
+                <select
+                  value={typeImpots}
+                  onChange={(e) => setTypeImpots(e.target.value as any)}
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                >
+                  <option value="IBS" className="text-zinc-900 font-bold">IBS (Impôt sur les Bénéfices des Sociétés)</option>
+                  <option value="IRG" className="text-zinc-900 font-bold">IRG (Impôt sur le Revenu Global)</option>
+                </select>
+              </div>
+            )}
+
+            {regime === 'REEL' && typeImpots === 'IBS' && (
+              <div className="animate-fade-in mt-4">
+                <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Taux IBS (%)</label>
+                <select
+                  value={tauxIbs}
+                  onChange={(e) => setTauxIbs(parseInt(e.target.value) as any)}
+                  className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-3 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold transition-all"
+                >
+                  <option value={19} className="text-zinc-900 font-bold">19% : Production de biens</option>
+                  <option value={23} className="text-zinc-900 font-bold">23% : BTPH, tourisme, thermalisme</option>
+                  <option value={26} className="text-zinc-900 font-bold">26% : Autres (services, commerce...)</option>
+                </select>
+              </div>
+            )}
 
             {regime === 'IFU' && (
               <div className="animate-fade-in">
@@ -1209,6 +1286,7 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
   sql += `  ai TEXT,\n`;
   sql += `  exercice TEXT,\n`;
   sql += `  regime TEXT,\n`;
+  sql += `  type_impots TEXT,\n  taux_ibs NUMERIC,\n`;
   sql += `  ifu_rate NUMERIC,\n`;
   sql += `  allow_signup BOOLEAN,\n`;
   sql += `  google_auth_enabled BOOLEAN,\n`;
@@ -1302,7 +1380,7 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
     sql += `-- Insertion des entreprises\n`;
     for (const [compId, comp] of Object.entries(companies)) {
       const ent = comp.enterprise;
-      sql += `INSERT INTO companies (id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, ifu_rate, allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role, declarations_g50, declarations_g12)\n`;
+      sql += `INSERT INTO companies (id, nom, adresse, wilaya, daira, commune, codes_activite, nif, nis, rc, ai, exercice, regime, type_impots, taux_ibs, ifu_rate, allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role, declarations_g50, declarations_g12)\n`;
       sql += `VALUES (\n`;
       sql += `  ${escapeStr(compId)},\n`;
       sql += `  ${escapeStr(ent.nom)},\n`;
@@ -1317,6 +1395,8 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
       sql += `  ${escapeStr(ent.ai)},\n`;
       sql += `  ${escapeStr(ent.exercice)},\n`;
       sql += `  ${escapeStr(ent.regime)},\n`;
+      sql += `  ${escapeStr(ent.typeImpots)},\n`;
+      sql += `  ${escapeNum(ent.tauxIbs)},\n`;
       sql += `  ${escapeNum(ent.ifuRate)},\n`;
       sql += `  ${escapeBool(ent.allowSignUp !== false)},\n`;
       sql += `  ${escapeBool(ent.googleAuthEnabled)},\n`;
@@ -1337,6 +1417,8 @@ function generateSupabaseSQL(dbData: any, enterprise: EnterpriseInfo): string {
       sql += `  ai = EXCLUDED.ai,\n`;
       sql += `  exercice = EXCLUDED.exercice,\n`;
       sql += `  regime = EXCLUDED.regime,\n`;
+      sql += `  type_impots = EXCLUDED.type_impots,\n`;
+      sql += `  taux_ibs = EXCLUDED.taux_ibs,\n`;
       sql += `  ifu_rate = EXCLUDED.ifu_rate,\n`;
       sql += `  allow_signup = EXCLUDED.allow_signup,\n`;
       sql += `  google_auth_enabled = EXCLUDED.google_auth_enabled,\n`;

@@ -5,8 +5,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { Facture, FactureItem, Compte } from '../types';
-import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText } from 'lucide-react';
+import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter } from 'lucide-react';
 import { parseJsonSafe } from '../utils/apiUtils';
+import { GuideCategoriesAchatModal } from './GuideCategoriesAchatModal';
+import { CategorieAchatSelector } from './CategorieAchatSelector';
+import { ConfirmationComptabilisationModal } from './ConfirmationComptabilisationModal';
+import { getCategorieAchat, CATEGORIES_FACTURE_ACHAT, GROUPES_CATEGORIES_ACHAT } from '../data/categoriesFactureAchat';
 
 interface FacturesProps {
   factures: Facture[];
@@ -31,11 +35,16 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
   const [tiersAI, setTiersAI] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK' | 'CREDIT'>('CREDIT');
   const [items, setItems] = useState<FactureItem[]>([]);
+  const [categorieAchat, setCategorieAchat] = useState<string>('380');
+  const [itemCategorie, setItemCategorie] = useState<string>('380');
+  const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'STOCKED' | 'CHARGES' | 'INVESTISSEMENT'>('ALL');
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isAccountedForm, setIsAccountedForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isProcessingComptabiliser, setIsProcessingComptabiliser] = useState<string | null>(null);
+  const [factureToComptabilise, setFactureToComptabilise] = useState<Facture | null>(null);
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
     title: string;
@@ -253,6 +262,8 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
     setTiersRC('');
     setTiersAI('');
     setPaymentMethod('CREDIT');
+    setCategorieAchat('380');
+    setItemCategorie('380');
     setItems([]);
     setErrorMsg('');
     setSuccessMsg('');
@@ -271,6 +282,9 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
     setTiersRC(facture.tiersRC || '');
     setTiersAI(facture.tiersAI || '');
     setPaymentMethod(facture.paymentMethod);
+    const cat = facture.categorieAchat || facture.compteAchat || '380';
+    setCategorieAchat(cat);
+    setItemCategorie(cat);
     setItems(facture.items);
     setErrorMsg('');
     setSuccessMsg('');
@@ -293,7 +307,9 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
       description: itemDesc.trim(),
       quantity: itemQty,
       unitPrice: itemPrice,
-      tvaRate: itemTva
+      tvaRate: itemTva,
+      categorieAchat: activeTab === 'ACHAT' ? itemCategorie : undefined,
+      compteAchat: activeTab === 'ACHAT' ? itemCategorie : undefined,
     };
 
     setItems([...items, newItem]);
@@ -349,7 +365,9 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
       totalTVA,
       totalTTC,
       isAccounted: isAccountedForm,
-      journalEntryId: selectedFacture ? selectedFacture.journalEntryId : undefined
+      journalEntryId: selectedFacture ? selectedFacture.journalEntryId : undefined,
+      categorieAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
+      compteAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
     };
 
     try {
@@ -375,31 +393,41 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
 
   const handleComptabiliser = (id: string) => {
     if (isProcessingComptabiliser) return;
+    const targetFacture = factures.find(f => f.id === id);
+    if (!targetFacture) return;
+    setFactureToComptabilise(targetFacture);
+  };
 
-    setConfirmState({
-      isOpen: true,
-      title: 'Comptabiliser la facture',
-      message: 'Êtes-vous sûr de vouloir comptabiliser cette facture ? Cela va générer automatiquement les écritures de débit/crédit correspondantes dans le journal SCF.',
-      confirmBtnClass: 'bg-primary-600 hover:bg-primary-700',
-      onConfirm: async () => {
-        setErrorMsg('');
-        setIsProcessingComptabiliser(id);
-        try {
-          const success = await onComptabiliserFacture(id);
-          if (success) {
-            setSuccessMsg('Facture comptabilisée et écritures SCF générées avec succès !');
-            setTimeout(() => setSuccessMsg(''), 3000);
-          } else {
-            setErrorMsg('Une erreur s\'est produite lors de la comptabilisation.');
-          }
-        } catch (err) {
-          console.error(err);
-          setErrorMsg('Une erreur s\'est produite.');
-        } finally {
-          setIsProcessingComptabiliser(null);
+  const handleConfirmComptabilisation = async () => {
+    if (!factureToComptabilise || isProcessingComptabiliser) return;
+    const targetFacture = factureToComptabilise;
+
+    // If it was just a preview from the creation form
+    if (targetFacture.id === 'temp-preview') {
+      setFactureToComptabilise(null);
+      return;
+    }
+
+    setErrorMsg('');
+    setIsProcessingComptabiliser(targetFacture.id);
+    try {
+      const success = await onComptabiliserFacture(targetFacture.id);
+      if (success) {
+        setSuccessMsg(`Facture ${targetFacture.numero} comptabilisée et écritures SCF générées avec succès !`);
+        setFactureToComptabilise(null);
+        if (selectedFacture && selectedFacture.id === targetFacture.id) {
+          setSelectedFacture(prev => prev ? { ...prev, isAccounted: true } : null);
         }
+        setTimeout(() => setSuccessMsg(''), 4000);
+      } else {
+        setErrorMsg('Une erreur s\'est produite lors de la comptabilisation.');
       }
-    });
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('Une erreur s\'est produite lors de la comptabilisation.');
+    } finally {
+      setIsProcessingComptabiliser(null);
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -424,7 +452,14 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
     });
   };
 
-  const filteredFactures = factures.filter(f => f.type === activeTab);
+  const filteredFactures = factures.filter(f => {
+    if (f.type !== activeTab) return false;
+    if (activeTab === 'ACHAT' && categoryFilter !== 'ALL') {
+      const cat = getCategorieAchat(f.categorieAchat || f.compteAchat || '380');
+      if (cat?.groupeId !== categoryFilter) return false;
+    }
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -438,13 +473,25 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
             Saisissez vos factures de ventes et d'achats, calculez le timbre fiscal algérien, et comptabilisez-les en un clic.
           </p>
         </div>
-        <button
-          onClick={handleOpenNew}
-          className="inline-flex items-center justify-center px-5 py-2.5 bg-primary hover:bg-primary/90 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-primary/20 gap-2 cursor-pointer active:scale-95"
-        >
-          <Plus className="w-4 h-4" />
-          Saisir une Facture
-        </button>
+        <div className="flex items-center gap-3">
+          {activeTab === 'ACHAT' && (
+            <button
+              type="button"
+              onClick={() => setIsGuideModalOpen(true)}
+              className="inline-flex items-center justify-center px-4 py-2.5 bg-zinc-900 hover:bg-zinc-850 text-emerald-400 border border-emerald-500/20 text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-sm gap-2 cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-emerald-400" />
+              Guide SCF des Achats
+            </button>
+          )}
+          <button
+            onClick={handleOpenNew}
+            className="inline-flex items-center justify-center px-5 py-2.5 bg-primary hover:bg-primary/90 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-primary/20 gap-2 cursor-pointer active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            Saisir une Facture
+          </button>
+        </div>
       </div>
 
       {errorMsg && (
@@ -462,27 +509,83 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
       )}
 
       {/* Tabs */}
-      <div className="flex bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/60 w-fit">
-        <button
-          onClick={() => { setActiveTab('VENTE'); setIsFormOpen(false); }}
-          className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
-            activeTab === 'VENTE'
-              ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
-              : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          Factures de Vente (Clients)
-        </button>
-        <button
-          onClick={() => { setActiveTab('ACHAT'); setIsFormOpen(false); }}
-          className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
-            activeTab === 'ACHAT'
-              ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
-              : 'text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          Factures d'Achat (Fournisseurs)
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex bg-zinc-950 p-1.5 rounded-2xl border border-zinc-800/60 w-fit">
+          <button
+            onClick={() => { setActiveTab('VENTE'); setIsFormOpen(false); }}
+            className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+              activeTab === 'VENTE'
+                ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
+                : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            Factures de Vente (Clients)
+          </button>
+          <button
+            onClick={() => { setActiveTab('ACHAT'); setIsFormOpen(false); }}
+            className={`px-5 py-2.5 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+              activeTab === 'ACHAT'
+                ? 'bg-zinc-900 text-primary-400 shadow-lg border border-zinc-800/80 shadow-primary-500/5'
+                : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            Factures d'Achat (Fournisseurs)
+          </button>
+        </div>
+
+        {activeTab === 'ACHAT' && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-zinc-500 font-bold uppercase tracking-wider hidden sm:inline flex items-center gap-1">
+              <Filter className="w-3.5 h-3.5" /> Filtrer :
+            </span>
+            <div className="flex flex-wrap gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800/60 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('ALL')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  categoryFilter === 'ALL'
+                    ? 'bg-zinc-800 text-white font-black'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                Toutes
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('STOCKED')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  categoryFilter === 'STOCKED'
+                    ? 'bg-emerald-500/20 text-emerald-400 font-black border border-emerald-500/30'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                1. Stockés (38)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('CHARGES')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  categoryFilter === 'CHARGES'
+                    ? 'bg-amber-500/20 text-amber-400 font-black border border-amber-500/30'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                2. Charges (6)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('INVESTISSEMENT')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  categoryFilter === 'INVESTISSEMENT'
+                    ? 'bg-blue-500/20 text-blue-400 font-black border border-blue-500/30'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                3. Investissements (2)
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* New Invoice Form */}
@@ -745,6 +848,49 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                   <span className="text-[10px] text-zinc-500 mt-1 font-medium">Génère automatiquement les écritures SCF au débit/crédit correspondantes.</span>
                 </button>
               </div>
+
+              {isAccountedForm && (
+                <div className="mt-3 p-3 rounded-xl bg-primary-500/10 border border-primary-500/20 flex flex-wrap items-center justify-between gap-3 animate-fade-in">
+                  <div className="flex items-center gap-2 text-xs text-primary-300">
+                    <Sparkles className="w-4 h-4 text-primary-400 shrink-0" />
+                    <span>Prévisualisez les écritures (Débit/Crédit) qui seront générées pour cette facture :</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (items.length === 0) {
+                        setErrorMsg('Veuillez ajouter au moins un article pour calculer les écritures proposées.');
+                        return;
+                      }
+                      const previewFacture: Facture = {
+                        id: selectedFacture ? selectedFacture.id : 'temp-preview',
+                        numero: numero.trim() || 'FAC-BROUILLON',
+                        type: activeTab,
+                        date,
+                        tiersNom: tiersNom.trim() || (activeTab === 'VENTE' ? 'Client' : 'Fournisseur'),
+                        tiersNIF: tiersNIF.trim() || undefined,
+                        tiersNIS: tiersNIS.trim() || undefined,
+                        tiersRC: tiersRC.trim() || undefined,
+                        tiersAI: tiersAI.trim() || undefined,
+                        items,
+                        paymentMethod,
+                        timbre,
+                        totalHT,
+                        totalTVA,
+                        totalTTC,
+                        isAccounted: true,
+                        categorieAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
+                        compteAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
+                      };
+                      setFactureToComptabilise(previewFacture);
+                    }}
+                    className="px-3.5 py-1.5 bg-primary-500 hover:bg-primary-600 text-white rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Voir les écritures proposées
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Partner Details */}
@@ -809,6 +955,18 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
               </div>
             </div>
 
+            {/* Purchase Category Selector for ACHAT */}
+            {activeTab === 'ACHAT' && (
+              <CategorieAchatSelector
+                selectedCategorieId={categorieAchat}
+                onSelectCategorie={(newCatId) => {
+                  setCategorieAchat(newCatId);
+                  setItemCategorie(newCatId);
+                }}
+                onOpenGuide={() => setIsGuideModalOpen(true)}
+              />
+            )}
+
             {/* Line Items Manager */}
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -826,17 +984,37 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
               
               {/* Item Adder Form */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end p-4 bg-zinc-950/40 border border-zinc-850 rounded-2xl">
-                <div className="sm:col-span-2 md:col-span-5">
+                <div className={activeTab === 'ACHAT' ? 'sm:col-span-2 md:col-span-4' : 'sm:col-span-2 md:col-span-5'}>
                   <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Désignation</label>
                   <input
                     type="text"
-                    placeholder="Ex: Prestation de conseil, Marchandise..."
+                    placeholder={activeTab === 'ACHAT' ? "Ex: Ordinateur portable i5, Loyer, Fournitures..." : "Ex: Prestation de conseil, Marchandise..."}
                     value={itemDesc}
                     onChange={(e) => setItemDesc(e.target.value)}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
                   />
                 </div>
-                <div>
+                {activeTab === 'ACHAT' && (
+                  <div className="sm:col-span-2 md:col-span-3">
+                    <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Compte SCF Ligne</label>
+                    <select
+                      value={itemCategorie}
+                      onChange={(e) => setItemCategorie(e.target.value)}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
+                    >
+                      {GROUPES_CATEGORIES_ACHAT.map(grp => (
+                        <optgroup key={grp.id} label={grp.titre}>
+                          {CATEGORIES_FACTURE_ACHAT.filter(c => c.groupeId === grp.id).map(cat => (
+                            <option key={cat.id} value={cat.id}>
+                              {cat.compteNumero} - {cat.nom}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div className={activeTab === 'ACHAT' ? 'md:col-span-1' : 'md:col-span-1'}>
                   <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Quantité</label>
                   <input
                     type="number"
@@ -846,7 +1024,7 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
                   />
                 </div>
-                <div>
+                <div className="md:col-span-2">
                   <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Prix Unit. (DA)</label>
                   <input
                     type="number"
@@ -856,7 +1034,7 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold font-mono"
                   />
                 </div>
-                <div>
+                <div className={activeTab === 'ACHAT' ? 'md:col-span-1' : 'md:col-span-2'}>
                   <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">TVA (%)</label>
                   <select
                     value={itemTva}
@@ -868,7 +1046,7 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                     <option value="0">0% (Exonéré)</option>
                   </select>
                 </div>
-                <div className="sm:col-span-2 md:col-span-2">
+                <div className={activeTab === 'ACHAT' ? 'sm:col-span-2 md:col-span-1' : 'sm:col-span-2 md:col-span-2'}>
                   <button
                     type="button"
                     onClick={handleAddItem}
@@ -1208,6 +1386,33 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
             </div>
           </div>
 
+          {/* Purchase Category SCF Details in visualizer */}
+          {selectedFacture.type === 'ACHAT' && (() => {
+            const cat = getCategorieAchat(selectedFacture.categorieAchat || selectedFacture.compteAchat || '380');
+            if (!cat) return null;
+            return (
+              <div className="bg-zinc-950/60 p-4 rounded-2xl border border-zinc-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2.5 py-1 rounded-lg font-mono text-xs font-black ${cat.badgeBg} ${cat.badgeText} border ${cat.badgeBorder}`}>
+                      Compte {cat.compteNumero}
+                    </span>
+                    <span className="text-xs font-bold text-zinc-100">{cat.nom}</span>
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-850">
+                    {cat.groupeTitre}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400 leading-relaxed font-medium">{cat.description}</p>
+                <div className="text-[11px] text-zinc-400 font-mono flex flex-wrap gap-4 pt-1 border-t border-zinc-850/60">
+                  <span>Débit principal: <strong className="text-zinc-200">{cat.compteNumero}</strong> ({cat.nom})</span>
+                  <span>TVA déductible: <strong className="text-zinc-200">{cat.compteTva}</strong> ({cat.compteTvaNom})</span>
+                  <span>Fournisseur: <strong className="text-zinc-200">{cat.compteContrepartie}</strong> ({cat.compteContrepartieNom})</span>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Invoice detail items on mobile (cards) and desktop (table) */}
           <div className="block md:hidden space-y-2">
             <div className="text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-1">Articles & Prestations</div>
@@ -1362,6 +1567,19 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                   {facture.tiersNom}
                 </div>
 
+                {facture.type === 'ACHAT' && (() => {
+                  const cat = getCategorieAchat(facture.categorieAchat || facture.compteAchat || '380');
+                  if (!cat) return null;
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${cat.badgeBg} ${cat.badgeText} ${cat.badgeBorder}`}>
+                        <Tag className="w-3 h-3" />
+                        <span>Compte {cat.compteNumero} - {cat.nom}</span>
+                      </span>
+                    </div>
+                  );
+                })()}
+
                 <div className="flex justify-between items-center bg-zinc-950/60 p-3 rounded-xl border border-zinc-850">
                   <div>
                     <span className="text-zinc-500 text-[10px] uppercase font-bold block">Total TTC</span>
@@ -1428,6 +1646,9 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                 <th scope="col" className="px-6 py-4">N° Facture</th>
                 <th scope="col" className="px-6 py-4">Date</th>
                 <th scope="col" className="px-6 py-4">Tiers / Partenaire</th>
+                {activeTab === 'ACHAT' && (
+                  <th scope="col" className="px-6 py-4">Catégorie SCF</th>
+                )}
                 <th scope="col" className="px-6 py-4 text-end">Total HT</th>
                 <th scope="col" className="px-6 py-4 text-end">Total TTC</th>
                 <th scope="col" className="px-6 py-4 text-center">Règlement</th>
@@ -1442,6 +1663,23 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
                     <td className="px-6 py-4 font-mono text-zinc-100 font-bold">{facture.numero}</td>
                     <td className="px-6 py-4 text-zinc-400 font-medium">{facture.date}</td>
                     <td className="px-6 py-4 font-extrabold text-zinc-200">{facture.tiersNom}</td>
+                    {activeTab === 'ACHAT' && (
+                      <td className="px-6 py-4">
+                        {(() => {
+                          const cat = getCategorieAchat(facture.categorieAchat || facture.compteAchat || '380');
+                          if (!cat) return <span className="font-mono text-zinc-500 text-xs">Compte 380</span>;
+                          return (
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${cat.badgeBg} ${cat.badgeText} ${cat.badgeBorder}`}>
+                              <Tag className="w-3 h-3" />
+                              <span>Compte {cat.compteNumero}</span>
+                              <span className="hidden xl:inline font-sans text-[11px] font-medium text-zinc-300 truncate max-w-[130px]">
+                                - {cat.nom}
+                              </span>
+                            </span>
+                          );
+                        })()}
+                      </td>
+                    )}
                     <td className="px-6 py-4 text-end font-mono text-zinc-300">{(facture.totalHT || 0)?.toLocaleString()} DA</td>
                     <td className={`px-6 py-4 text-end font-mono font-black ${
                       facture.type === 'VENTE' 
@@ -1565,6 +1803,34 @@ export default React.memo(function Factures({ factures, comptes, onAddOrUpdateFa
           </div>
         </div>
       )}
+      {/* Guide SCF des Achats Modal */}
+      <GuideCategoriesAchatModal
+        isOpen={isGuideModalOpen}
+        onClose={() => setIsGuideModalOpen(false)}
+        onSelectCategory={(cat) => {
+          setCategorieAchat(cat.id);
+          setItemCategorie(cat.id);
+          if (!isFormOpen) {
+            handleOpenNew();
+            setCategorieAchat(cat.id);
+            setItemCategorie(cat.id);
+          }
+        }}
+      />
+
+      {/* Confirmation de Comptabilisation et Proposition des Écritures Modal */}
+      <ConfirmationComptabilisationModal
+        isOpen={!!factureToComptabilise}
+        facture={factureToComptabilise}
+        comptes={comptes}
+        isProcessing={!!isProcessingComptabiliser}
+        onClose={() => {
+          if (!isProcessingComptabiliser) {
+            setFactureToComptabilise(null);
+          }
+        }}
+        onConfirm={handleConfirmComptabilisation}
+      />
     </div>
   );
 });

@@ -189,16 +189,16 @@ export default function G50Instructions() {
   };
 
   return (
-    <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 md:p-8 space-y-6 overflow-hidden shadow-lg print:bg-white print:text-black print:text-blackborder-none print:shadow-none print:p-0">
+    <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 md:p-8 space-y-6 overflow-hidden shadow-lg print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
       
       {/* Search Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/80 pb-6 print:hidden">
         <div className="space-y-1">
-          <h2 className="text-xl font-black flex items-center gap-2 text-[#686A6C] dark:text-[#686A6C]">
+          <h2 className="text-xl font-black flex items-center gap-2 text-black dark:text-black">
             <BookOpen className="w-6 h-6 text-primary" />
             Notice Officielle G50 — Algérie
           </h2>
-          <p className="text-xs text-zinc-400 font-medium">
+          <p className="text-xs text-black font-medium">
             Guide d'aide au remplissage, rappels réglementaires et barèmes applicables selon le code des impôts (CIDTA).
           </p>
         </div>
@@ -211,7 +211,7 @@ export default function G50Instructions() {
             placeholder="Rechercher une règle, taxe, taux..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl py-2.5 pl-10 pr-4 text-xs font-medium text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-primary transition-all"
+            className="w-full bg-white border border-zinc-300 rounded-xl py-2.5 pl-10 pr-4 text-xs font-medium text-black placeholder-zinc-500 focus:outline-none focus:border-primary transition-all"
           />
         </div>
       </div>
@@ -267,12 +267,12 @@ export default function G50Instructions() {
                       <h4 className={`font-extrabold text-xs print:text-black ${q.color.split(' ').find(c => c.startsWith('text-'))}`}>
                         {q.q}
                       </h4>
-                      <p className="text-zinc-300 text-xs leading-relaxed print:text-zinc-850">{q.a}</p>
+                      <p className="text-black text-xs leading-relaxed print:text-black">{q.a}</p>
                     </div>
                   </div>
 
                   {q.bullets && (
-                    <ul className="space-y-1.5 pl-11 text-xs text-zinc-400 list-disc list-outside print:text-black print:text-blackpl-6">
+                    <ul className="space-y-1.5 pl-11 text-xs text-black list-disc list-outside print:text-black pl-6">
                       {q.bullets.map((b, bIdx) => (
                         <li key={bIdx} className="leading-relaxed">{b}</li>
                       ))}
@@ -280,7 +280,7 @@ export default function G50Instructions() {
                   )}
 
                   {q.note && (
-                    <div className="mt-2 text-[10px] text-amber-500 bg-amber-500/5 p-3 rounded-xl border border-amber-500/10 font-bold leading-relaxed print:bg-zinc-100 print:text-zinc-800 print:border-zinc-300">
+                    <div className="mt-2 text-[10px] text-amber-600 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20 font-bold leading-relaxed print:bg-zinc-100 print:text-black print:border-zinc-300">
                       <ShieldAlert className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
                       {q.note}
                     </div>
@@ -294,21 +294,21 @@ export default function G50Instructions() {
               <Info className="w-4 h-4 text-primary" />
               Documents à Joindre obligatoirement à la G50
             </h4>
-            <p className="text-zinc-300 text-xs leading-relaxed print:text-zinc-850">
+            <p className="text-black text-xs leading-relaxed print:text-black">
               Selon les exigences réglementaires de la Direction Générale des Impôts (DGI) en Algérie :
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
               <div className="bg-zinc-950/40 p-3 rounded-xl border border-zinc-850/60 print:bg-white print:border-zinc-300">
                 <span className="font-extrabold text-primary block mb-0.5 print:text-black">01. État des ventes</span>
-                <span className="text-zinc-400 print:text-black">Relevé détaillé des clients facturés au cours du mois avec leurs NIF pour les ventes en gros.</span>
+                <span className="text-black print:text-black">Relevé détaillé des clients facturés au cours du mois avec leurs NIF pour les ventes en gros.</span>
               </div>
               <div className="bg-zinc-950/40 p-3 rounded-xl border border-zinc-850/60 print:bg-white print:border-zinc-300">
                 <span className="font-extrabold text-primary block mb-0.5 print:text-black">02. Preuve de retenue</span>
-                <span className="text-zinc-400 print:text-black">Attestations originales de retenue à la source si vous avez subi des retenues par vos clients (pour imputation).</span>
+                <span className="text-black print:text-black">Attestations originales de retenue à la source si vous avez subi des retenues par vos clients (pour imputation).</span>
               </div>
               <div className="bg-zinc-950/40 p-3 rounded-xl border border-zinc-850/60 print:bg-white print:border-zinc-300">
                 <span className="font-extrabold text-primary block mb-0.5 print:text-black">03. État des salaires</span>
-                <span className="text-zinc-400 print:text-black">Un tableau récapitulatif des effectifs, de la masse salariale brute, et de l'IRG calculé.</span>
+                <span className="text-black print:text-black">Un tableau récapitulatif des effectifs, de la masse salariale brute, et de l'IRG calculé.</span>
               </div>
             </div>
           </div>
@@ -318,12 +318,12 @@ export default function G50Instructions() {
       {/* Tab 2: Section TAP */}
       {activeTab === 'tap' && (
         <div className="space-y-6 print:block">
-          <div className="bg-amber-500/10 text-amber-500 rounded-2xl border border-amber-500/20 p-4 text-xs print:bg-zinc-50 print:text-black print:text-blackborder-zinc-300">
-            <h4 className="font-extrabold text-sm mb-1 text-amber-500 print:text-black flex items-center gap-1.5">
-              <ShieldAlert className="w-5 h-5 shrink-0 text-amber-500" />
+          <div className="bg-amber-500/10 text-amber-600 rounded-2xl border border-amber-500/20 p-4 text-xs print:bg-zinc-50 print:text-black print:border-zinc-300">
+            <h4 className="font-extrabold text-sm mb-1 text-amber-600 print:text-black flex items-center gap-1.5">
+              <ShieldAlert className="w-5 h-5 shrink-0 text-amber-600" />
               Réforme Historique de la TAP (Depuis 2022)
             </h4>
-            <p className="leading-relaxed">
+            <p className="leading-relaxed text-black">
               La Loi de Finances pour 2022 a <strong>supprimé la Taxe sur l'Activité Professionnelle (TAP)</strong> pour la quasi-totalité des entreprises productrices, commerciales et prestataires de services ordinaires. Elle ne reste applicable qu'à des taux spécifiques pour certains secteurs exclusifs : les activités de transport par canalisation des hydrocarbures (taux de 3%) et les activités minières (taux de 1,5%).
             </p>
           </div>
@@ -338,14 +338,14 @@ export default function G50Instructions() {
                 .filter(t => matchesSearch(t.case) || matchesSearch(t.desc))
                 .map((t, idx) => (
                   <div key={idx} className="p-4 bg-zinc-950/30 border border-zinc-850/60 rounded-2xl space-y-2.5 print:bg-zinc-50 print:border-zinc-300">
-                    <span className="inline-block bg-primary/10 text-primary font-black px-2.5 py-1 rounded-lg text-[10px] uppercase tracking-wider print:bg-zinc-200 print:text-black print:text-blackborder">
+                    <span className="inline-block bg-primary/10 text-primary font-black px-2.5 py-1 rounded-lg text-[10px] uppercase tracking-wider print:bg-zinc-200 print:text-black print:border">
                       {t.case}
                     </span>
-                    <p className="text-zinc-300 text-xs leading-relaxed print:text-zinc-800">{t.desc}</p>
-                    <div className="bg-zinc-950/50 p-3 rounded-xl border border-zinc-900 font-mono text-[11px] text-zinc-400 space-y-1 print:bg-white print:border-zinc-200 print:text-zinc-900">
-                      <div><strong className="text-zinc-300 print:text-zinc-800">Base :</strong> {t.formula}</div>
-                      <div><strong className="text-primary print:text-zinc-800">Taxe due :</strong> {t.tax}</div>
-                      {t.legal && <div className="text-[10px] text-zinc-500 italic pt-1 border-t border-zinc-900 mt-1 print:border-zinc-200">{t.legal}</div>}
+                    <p className="text-black text-xs leading-relaxed print:text-black">{t.desc}</p>
+                    <div className="bg-zinc-950/50 p-3 rounded-xl border border-zinc-900 font-mono text-[11px] text-black space-y-1 print:bg-white print:border-zinc-200 print:text-black">
+                      <div><strong className="text-black print:text-black">Base :</strong> {t.formula}</div>
+                      <div><strong className="text-primary print:text-black">Taxe due :</strong> {t.tax}</div>
+                      {t.legal && <div className="text-[10px] text-zinc-600 italic pt-1 border-t border-zinc-900 mt-1 print:border-zinc-200">{t.legal}</div>}
                     </div>
                   </div>
                 ))}
@@ -368,14 +368,14 @@ export default function G50Instructions() {
                     </div>
                     <div>
                     <h4 className={`font-extrabold text-sm print:text-black ${t.color.split(' ').find(c => c.startsWith('text-'))}`}>{t.title}</h4>
-                    <p className="text-zinc-400 text-xs mt-0.5 print:text-black">{t.desc}</p>
+                    <p className="text-black text-xs mt-0.5 print:text-black">{t.desc}</p>
                   </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div className="space-y-2">
                       <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Directives Générales</span>
-                      <ul className="space-y-2 text-zinc-300 list-disc list-inside print:text-zinc-850">
+                      <ul className="space-y-2 text-black list-disc list-inside print:text-black">
                         {t.rules?.map((rule, rIdx) => (
                           <li key={rIdx} className="leading-relaxed">{rule}</li>
                         ))}
@@ -385,14 +385,14 @@ export default function G50Instructions() {
                     {t.formula && (
                       <div className="bg-zinc-950/60 p-4 rounded-2xl border border-zinc-850/80 flex flex-col justify-center items-center text-center space-y-3 print:bg-white print:border-zinc-300">
                         <span className="text-[9px] font-black uppercase tracking-wider text-primary">Formule Fiscale</span>
-                        <div className="font-mono text-xs font-black text-zinc-900 dark:text-white bg-zinc-900 px-3 py-2 rounded-xl border border-zinc-800 print:bg-zinc-100 print: print:border-zinc-300">
+                        <div className="font-mono text-xs font-black text-black bg-white px-3 py-2 rounded-xl border border-zinc-300 print:bg-zinc-100 print:border-zinc-300">
                           {t.formula}
                         </div>
                         <div className="w-full text-start space-y-2 pt-2 border-t border-zinc-900 mt-2 print:border-zinc-200">
                           {t.scenarios?.map((sc, sIdx) => (
                             <div key={sIdx} className="text-[11px] leading-relaxed">
-                              <span className="font-bold text-zinc-200 print:text-black block">{sc.case} :</span>
-                              <span className="text-zinc-400 print:text-black">{sc.result}</span>
+                              <span className="font-bold text-black print:text-black block">{sc.case} :</span>
+                              <span className="text-black print:text-black">{sc.result}</span>
                             </div>
                           ))}
                         </div>
@@ -403,10 +403,10 @@ export default function G50Instructions() {
               ))}
           </div>
 
-          <div className="p-4 bg-danger/10 text-danger rounded-2xl border border-danger/20 text-xs flex gap-3 print:bg-zinc-50 print:text-black print:text-blackborder-zinc-300">
+          <div className="p-4 bg-danger/10 text-danger rounded-2xl border border-danger/20 text-xs flex gap-3 print:bg-zinc-50 print:text-black print:border-zinc-300">
             <ShieldAlert className="w-5 h-5 shrink-0" />
-            <div>
-              <strong className="block text-sm font-bold mb-0.5">Plafond de déductibilité sur achats en espèces</strong>
+            <div className="text-black">
+              <strong className="block text-sm font-bold mb-0.5 text-danger">Plafond de déductibilité sur achats en espèces</strong>
               La Loi de Finances limite à <strong>100 000 DA HT</strong> par facture la récupération de la TVA pour les achats d'exploitation payés en espèces. Au-delà de ce seuil, la TVA n'est pas déductible fiscalement. Utilisez impérativement un chèque, virement ou carte pour conserver votre droit à récupération.
             </div>
           </div>
@@ -433,10 +433,10 @@ export default function G50Instructions() {
                   <div className="space-y-3.5 divide-y divide-zinc-800/40 print:divide-zinc-350">
                     {sect.sections.map((sub: any, sIdx) => (
                       <div key={sIdx} className={`pt-3 ${sIdx === 0 ? 'pt-0 border-t-0' : ''} space-y-1.5`}>
-                        <h5 className="font-extrabold text-zinc-900 dark:text-white text-xs print:">{sub.name}</h5>
-                        <p className="text-zinc-400 text-xs leading-relaxed print:text-zinc-850">{sub.desc}</p>
+                        <h5 className="font-extrabold text-black text-xs print:text-black">{sub.name}</h5>
+                        <p className="text-black text-xs leading-relaxed print:text-black">{sub.desc}</p>
                         {sub.rate && (
-                          <div className="text-[10px] font-mono text-primary font-bold print:text-zinc-900 bg-primary/5 px-2.5 py-1 rounded-lg border border-primary/10 inline-block print:bg-white print:border-zinc-300">
+                          <div className="text-[10px] font-mono text-primary font-bold print:text-black bg-primary/5 px-2.5 py-1 rounded-lg border border-primary/10 inline-block print:bg-white print:border-zinc-300">
                             Règle : {sub.rate}
                           </div>
                         )}
@@ -449,7 +449,7 @@ export default function G50Instructions() {
 
           <div className="p-4 bg-zinc-950/40 rounded-2xl border border-zinc-800/80 text-xs flex gap-3 print:bg-zinc-50 print:border-zinc-300 print:text-black">
             <Info className="w-5 h-5 shrink-0 text-primary" />
-            <div>
+            <div className="text-black">
               <strong className="block text-sm font-bold mb-0.5">Note sur le barème progressif de l'IRG Salaires</strong>
               Depuis la réforme fiscale de la Loi de Finances, le barème progressif mensuel d'imposition sur le revenu des salariés s'applique de manière automatisée avec un abattement généralisé pour les salaires de moins de 35 000 DA et une exonération totale de l'IRG pour les salaires inférieurs à 30 000 DA.
             </div>
@@ -464,14 +464,14 @@ export default function G50Instructions() {
             <h3 className="text-xs font-black text-[#007A3D] dark:text-[#007A3D] uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-black print:border-zinc-800">
               Mappage du Tableau Récapitulatif (Page 9 du Formulaire)
             </h3>
-            <p className="text-xs text-zinc-400 leading-relaxed print:text-zinc-850">
+            <p className="text-xs text-black leading-relaxed print:text-black">
               La page finale du formulaire G50 compile l'ensemble des dettes fiscales calculées au cours du mois. Voici le tableau de correspondance officiel :
             </p>
           </div>
 
           <div className="overflow-hidden border border-zinc-800/80 rounded-2xl print:border-zinc-300">
             <table className="w-full text-start text-xs print:text-black">
-              <thead className="bg-zinc-950/40 font-black uppercase text-zinc-400 text-[9px] tracking-wider border-b border-zinc-800/60 print:bg-zinc-100 print:text-zinc-950 print:border-zinc-300">
+              <thead className="bg-zinc-950/40 font-black uppercase text-black text-[9px] tracking-wider border-b border-zinc-800/60 print:bg-zinc-100 print:text-black print:border-zinc-300">
                 <tr>
                   <th className="px-4 py-2.5 text-center">N° de Ligne</th>
                   <th className="px-4 py-2.5">Désignation de la Retenue / Taxe</th>
@@ -479,15 +479,15 @@ export default function G50Instructions() {
                   <th className="px-4 py-2.5">Provenance des Calculs (Formulaire)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/30 font-mono text-xs text-zinc-300 print:divide-zinc-300 print:text-zinc-900">
+              <tbody className="divide-y divide-zinc-800/30 font-mono text-xs text-black print:divide-zinc-300 print:text-black">
                 {recapMapping
                   .filter(r => matchesSearch(r.line) || matchesSearch(r.source) || matchesSearch(r.label))
                   .map((r, idx) => (
                     <tr key={idx} className="hover:bg-zinc-850/10">
                       <td className="px-4 py-3 font-sans font-black text-center text-primary print:text-black">{r.line.split('.')[0]}</td>
-                      <td className="px-4 py-3 font-sans font-bold text-zinc-200 print:text-black">{r.line.substring(3)}</td>
-                      <td className="px-4 py-3 text-zinc-400 print:text-zinc-800 font-extrabold">{r.code}</td>
-                      <td className="px-4 py-3 text-zinc-400 font-sans print:text-black leading-relaxed">{r.source}</td>
+                      <td className="px-4 py-3 font-sans font-bold text-black print:text-black">{r.line.substring(3)}</td>
+                      <td className="px-4 py-3 text-black print:text-black font-extrabold">{r.code}</td>
+                      <td className="px-4 py-3 text-black font-sans print:text-black leading-relaxed">{r.source}</td>
                     </tr>
                   ))}
               </tbody>
@@ -495,11 +495,11 @@ export default function G50Instructions() {
           </div>
 
           <div className="bg-zinc-950/40 p-4 rounded-2xl border border-zinc-850/60 space-y-2 text-xs print:bg-zinc-50 print:border-zinc-300 print:text-black">
-            <span className="font-black text-zinc-900 dark:text-white uppercase text-[10px] tracking-widest block print:">
+            <span className="font-black text-black uppercase text-[10px] tracking-widest block print:text-black">
               Validation & Engagement légal
             </span>
-            <p className="text-zinc-400 leading-relaxed print:text-black">
-              Le contribuable doit signer et apposer son cachet humide officiel sur le cadre réservé en page 9, avec la mention manuscrite : <em className="text-zinc-900 dark:text-white font-serif print:">"Certifié sincère et véritable le contenu de la présente déclaration et conforme aux documents comptables"</em>, sous peine de sanctions administratives ou de rejet de comptabilité lors d'un contrôle fiscal.
+            <p className="text-black leading-relaxed print:text-black">
+              Le contribuable doit signer et apposer son cachet humide officiel sur le cadre réservé en page 9, avec la mention manuscrite : <em className="text-black font-serif print:text-black">"Certifié sincère et véritable le contenu de la présente déclaration et conforme aux documents comptables"</em>, sous peine de sanctions administratives ou de rejet de comptabilité lors d'un contrôle fiscal.
             </p>
           </div>
         </div>

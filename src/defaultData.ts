@@ -32,6 +32,9 @@ export const DEFAULT_COMPTES: Compte[] = [
   { numero: '213', libelle: 'Constructions / Bâtiments', classe: 2 },
   { numero: '215', libelle: 'Installations techniques, matériel et outillage', classe: 2 },
   { numero: '218', libelle: 'Matériel de transport, de bureau et informatique', classe: 2 },
+  { numero: '2182', libelle: 'Matériel de transport (Véhicules utilitaires/commerciaux)', classe: 2 },
+  { numero: '2183', libelle: 'Matériel de bureau et matériel informatique', classe: 2 },
+  { numero: '2184', libelle: 'Mobilier de bureau', classe: 2 },
   { numero: '232', libelle: 'Immobilisations corporelles en cours', classe: 2 },
   { numero: '238', libelle: 'Avances et acomptes sur commandes d\'immobilisations', classe: 2 },
   { numero: '261', libelle: 'Titres de participation', classe: 2 },
@@ -51,6 +54,7 @@ export const DEFAULT_COMPTES: Compte[] = [
   { numero: '355', libelle: 'Stocks de produits finis', classe: 3 },
   { numero: '380', libelle: 'Achats de marchandises stockés', classe: 3 },
   { numero: '381', libelle: 'Achats de matières premières stockés', classe: 3 },
+  { numero: '382', libelle: "Achats d'autres approvisionnements stockés (pièces de rechange, emballages)", classe: 3 },
   { numero: '390', libelle: 'Pertes de valeur des stocks de marchandises', classe: 3 },
 
   // Classe 4: Comptes de Tiers
@@ -99,7 +103,8 @@ export const DEFAULT_COMPTES: Compte[] = [
   { numero: '602', libelle: 'Achats de fournitures et autres approvisionnements consommés', classe: 6 },
   { numero: '603', libelle: 'Variations des stocks (Approvisionnements et marchandises)', classe: 6 },
   { numero: '604', libelle: 'Achats d\'études et prestations de services', classe: 6 },
-  { numero: '605', libelle: 'Achats d\'électricité, eau et gaz', classe: 6 },
+  { numero: '605', libelle: 'Achats de matériels, équipements et travaux (petit matériel non immobilisable)', classe: 6 },
+  { numero: '606', libelle: 'Achats non stockés de matières et fournitures (Sonelgaz, ADE, bureau)', classe: 6 },
   { numero: '607', libelle: 'Achats d\'équipements, fournitures de bureau non stockés', classe: 6 },
   { numero: '608', libelle: 'Frais accessoires d\'achats', classe: 6 },
   { numero: '609', libelle: 'Rabais, remises et ristournes obtenus sur achats', classe: 6 },
@@ -157,6 +162,7 @@ export const DEFAULT_COMPTES: Compte[] = [
 
 export const DEFAULT_ENTERPRISE: EnterpriseInfo = {
   nom: 'Sarl El-Bahdja Import-Export',
+  formeJuridique: 'SARL',
   adresse: '12 Rue Didouche Mourad, Alger Centre, Algérie',
   nif: '001516091000234',
   nis: '198816110009988',
@@ -165,7 +171,9 @@ export const DEFAULT_ENTERPRISE: EnterpriseInfo = {
   exercice: '2026',
   regime: 'REEL',
   ifuRate: 5,
-  allowSignUp: true
+  allowSignUp: true,
+  logoScaleLogin: 100,
+  logoScaleSidebar: 100
 };
 
 export const DEFAULT_FACTURES: Facture[] = [
@@ -422,8 +430,8 @@ export const DEFAULT_SAAS_SETTINGS: SaaSPlatformSettings = {
 
 export const DEFAULT_SUBSCRIPTION: UserSubscription = {
   userId: 'default',
-  planId: 'pro',
-  planName: 'Pro Cabinet & Entreprise',
+  planId: 'free',
+  planName: 'Gratuit / Découverte',
   status: 'ACTIVE',
   billingCycle: 'YEARLY',
   startDate: '2026-01-01T00:00:00.000Z',

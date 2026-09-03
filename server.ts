@@ -73,11 +73,13 @@ const getAppRoot = () => {
 const APP_ROOT = getAppRoot();
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || '';
 
 // Health check endpoints (respond immediately for Cloud Run probes)
 app.get('/sw.js', (req: any, res: any) => {
+  const fullDb = readFullDB();
   res.setHeader('Content-Type', 'application/javascript');
   res.send(`
     self.addEventListener('install', function(e) { self.skipWaiting(); });
@@ -88,6 +90,7 @@ app.get('/sw.js', (req: any, res: any) => {
 });
 
 app.use((req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
@@ -98,6 +101,7 @@ app.use((req: any, res: any, next: any) => {
 });
 
 app.get(['/health', '/api/health', '/_health', '/api'], (req: any, res: any) => {
+  const fullDb = readFullDB();
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
@@ -117,6 +121,7 @@ app.use(cookieParser());
 
 let dbInitPromise: Promise<any> | null = null;
 app.use(async (req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   // Ensure DB is initialized in serverless environments before serving API requests
   if (!cachedDb && req.url.startsWith('/api') && !req.url.startsWith('/api/health')) {
     if (!dbInitPromise) {
@@ -133,6 +138,7 @@ app.use(async (req: any, res: any, next: any) => {
 
 // Vercel serverless path normalizer
 app.use((req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   if (req.url && !req.url.startsWith('/api') && !req.url.startsWith('/assets') && !req.url.startsWith('/favicon') && !req.url.startsWith('/@')) {
     const isApiRoute = req.url.startsWith('/auth') || 
                        req.url.startsWith('/debug') || 
@@ -185,6 +191,7 @@ function addApiDebugLog(log: ApiDebugLog) {
 
 // API Request Telemetry Logging Middleware
 app.use((req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   if (req.url && (req.url.startsWith('/api') || req.url.startsWith('/health'))) {
     const startTime = Date.now();
     const originalEnd = res.end;
@@ -240,6 +247,7 @@ async function ensureDBInitialized() {
 
 // 1. Lazy DB Warmup Middleware (for all /api routes)
 app.use(async (req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   if (req.url && (req.url.startsWith('/api') || req.url === '/api')) {
     if (req.url === '/api/health' || req.url === '/health') return next();
     try {
@@ -253,6 +261,7 @@ app.use(async (req: any, res: any, next: any) => {
 
 // 2. Serverless Write-Awaiter Middleware
 app.use((req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   const originalJson = res.json;
   const originalSend = res.send;
 
@@ -307,6 +316,7 @@ const DB_FILE_PATH = isWorkspaceWritable ? INITIAL_DB_PATH : '/tmp/database.json
 interface CompanyData {
   id: string;
   ownerId?: string;
+  createdBy?: string;
   authorizedUsers?: string[];
   enterprise: EnterpriseInfo;
   comptes: Compte[];
@@ -318,6 +328,7 @@ interface CompanyData {
 
 interface MultiCompanyDB { roles: CustomRole[];
   activeCompanyId: string;
+  userActiveCompanies?: { [userId: string]: string };
   users: User[];
   auditLogs?: AuditLog[];
   supportTickets?: any[]; // Allow SupportTicket[] here
@@ -446,18 +457,187 @@ export const isSuperAdminUser = (user?: any) => {
   if (
     email === 'sadou.aboubakr@gmail.com' ||
     email === 'sadaboubakr@gmail.com' ||
-    email === 'admin@accounting.local' ||
-    email === 'admin@compta-algerie.dz' ||
-    email === 'demo@accounting.local' ||
-    user.id === 'demo-admin' ||
-    user.id === 'admin-sadou' ||
-    user.id === 'admin-1' ||
-    user.role === 'ADMIN'
+    email === 'superadmin@compta-algerie.dz'
   ) {
     return true;
   }
   return false;
 };
+
+export function getUserCompanies(fullDb: MultiCompanyDB, user: any): CompanyData[] {
+  if (!user) return [];
+  const userId = user.id;
+  const isSuper = user.role === 'SUPER_ADMIN';
+  return Object.values(fullDb.companies || {}).filter(
+    c => isSuper ? true : (c.ownerId === userId || (c.authorizedUsers && c.authorizedUsers.includes(userId)))
+  );
+}
+
+export function ensureCompanyOwnershipAndCreator(state: MultiCompanyDB) {
+  if (!state.companies || !state.users) return;
+
+  const users = state.users;
+  const sadouDirect = users.find(u => u.email === 'sadou.aboubakr@gmail.com' || u.id === 'user_sadou_direct');
+  const sadouAboubakr = users.find(u => u.id === '0a8861c1-34df-460d-ba8c-a43140c349d3' || u.email === 'sadaboubakr@gmail.com') || sadouDirect;
+  const sadmed = users.find(u => u.name === 'SADMED' || u.email === 'med@accounting.local');
+  const sana = users.find(u => u.name === 'sana' || u.email === 'sana@accounting.local');
+  const assia = users.find(u => u.name === 'assia' || u.email === 'assia@accounting.local');
+  const jannah = users.find(u => u.name === 'jannah' || u.email === 'jannah@accounting.local');
+  const seddik = users.find(u => u.name === 'sadou.seddik' || u.email === 'sadou.seddik@gmail.com');
+  const compUser = users.find(u => u.email === 'comp@accounting.local');
+  const defaultAdminUser = sadouAboubakr || sadouDirect || users[0];
+
+  for (const [id, c] of Object.entries(state.companies)) {
+    const nomLower = (c.enterprise?.nom || '').toLowerCase();
+    
+    // Resolve respective creator
+    let matchedCreatorId = c.createdBy;
+    if (!matchedCreatorId || matchedCreatorId === 'system' || !users.some(u => u.id === matchedCreatorId || u.email === matchedCreatorId)) {
+      if (nomLower.includes('sana')) {
+        matchedCreatorId = sana?.id || defaultAdminUser?.id;
+      } else if (nomLower.includes('sadmet') || nomLower.includes('sadmes') || nomLower.includes('sedmet') || nomLower.includes('sedrt')) {
+        matchedCreatorId = sadmed?.id || defaultAdminUser?.id;
+      } else if (nomLower.includes('assia')) {
+        matchedCreatorId = assia?.id || defaultAdminUser?.id;
+      } else if (nomLower.includes('jannah')) {
+        matchedCreatorId = jannah?.id || defaultAdminUser?.id;
+      } else if (nomLower.includes('seddik')) {
+        matchedCreatorId = seddik?.id || defaultAdminUser?.id;
+      } else {
+        matchedCreatorId = sadouAboubakr?.id || sadouDirect?.id || defaultAdminUser?.id;
+      }
+    }
+    c.createdBy = matchedCreatorId;
+
+    // Resolve respective owner
+    let matchedOwnerId = c.ownerId;
+    if (!matchedOwnerId || matchedOwnerId === 'system' || !users.some(u => u.id === matchedOwnerId || u.email === matchedOwnerId)) {
+      if (nomLower.includes('sana')) {
+        matchedOwnerId = sana?.id || defaultAdminUser?.id;
+      } else if (nomLower.includes('sadmet') || nomLower.includes('sadmes') || nomLower.includes('sedmet') || nomLower.includes('sedrt')) {
+        matchedOwnerId = sadmed?.id || defaultAdminUser?.id;
+      } else {
+        matchedOwnerId = c.createdBy || sadouAboubakr?.id || sadouDirect?.id || defaultAdminUser?.id;
+      }
+    }
+    c.ownerId = matchedOwnerId;
+
+    if (!Array.isArray(c.authorizedUsers)) {
+      c.authorizedUsers = [];
+    }
+  }
+}
+
+export function formatCompanyListItem(c: CompanyData, fullDb: MultiCompanyDB) {
+  let creator = (fullDb.users || []).find(u => c.createdBy && (u.id === c.createdBy || u.email === c.createdBy));
+  let owner = (fullDb.users || []).find(u => c.ownerId && (u.id === c.ownerId || u.email === c.ownerId));
+
+  // If creator is not resolved yet, infer by company name
+  if (!creator) {
+    const nomLower = (c.enterprise?.nom || '').toLowerCase();
+    if (nomLower.includes('sana')) {
+      creator = (fullDb.users || []).find(u => u.name === 'sana' || u.email === 'sana@accounting.local');
+    } else if (nomLower.includes('sadmet') || nomLower.includes('sadmes') || nomLower.includes('sedmet') || nomLower.includes('sedrt')) {
+      creator = (fullDb.users || []).find(u => u.name === 'SADMED' || u.email === 'med@accounting.local');
+    } else if (c.ownerId) {
+      creator = (fullDb.users || []).find(u => u.id === c.ownerId || u.email === c.ownerId);
+    }
+  }
+
+  // If owner is not resolved yet, infer by company name or creator
+  if (!owner) {
+    const nomLower = (c.enterprise?.nom || '').toLowerCase();
+    if (nomLower.includes('sana')) {
+      owner = (fullDb.users || []).find(u => u.name === 'sana' || u.email === 'sana@accounting.local');
+    } else if (nomLower.includes('sadmet') || nomLower.includes('sadmes') || nomLower.includes('sedmet') || nomLower.includes('sedrt')) {
+      owner = (fullDb.users || []).find(u => u.name === 'SADMED' || u.email === 'med@accounting.local');
+    } else if (creator) {
+      owner = creator;
+    }
+  }
+
+  let ownerName = owner?.name;
+  let ownerEmail = owner?.email || '';
+  if (!ownerName) {
+    if (c.ownerId === 'system') ownerName = 'Système';
+    else if (c.ownerId && c.ownerId.includes('@')) {
+      ownerEmail = c.ownerId;
+      ownerName = c.ownerId.split('@')[0];
+    } else {
+      ownerName = owner?.email || c.ownerId || 'Sadou Aboubakr';
+    }
+  }
+
+  let creatorName = creator?.name;
+  let creatorEmail = creator?.email || '';
+  if (!creatorName && c.createdBy) {
+    if (c.createdBy === 'system') creatorName = 'Système';
+    else if (c.createdBy.includes('@')) {
+      creatorEmail = c.createdBy;
+      creatorName = c.createdBy.split('@')[0];
+    } else {
+      creatorName = c.createdBy;
+    }
+  }
+
+  return {
+    id: c.id,
+    ownerId: c.ownerId || owner?.id,
+    ownerName: ownerName || 'Sadou Aboubakr',
+    ownerEmail,
+    createdBy: c.createdBy || creator?.id || c.ownerId,
+    creatorName: creatorName || ownerName || 'Sadou Aboubakr',
+    creatorEmail: creatorEmail || ownerEmail,
+    authorizedUsers: c.authorizedUsers || [],
+    nom: c.enterprise?.nom || 'Entreprise',
+    formeJuridique: c.enterprise?.formeJuridique || '',
+    nif: c.enterprise?.nif || '',
+    regime: c.enterprise?.regime || 'REEL',
+    typeImpots: c.enterprise?.typeImpots || 'IBS',
+    tauxIbs: c.enterprise?.tauxIbs || 26,
+    exercice: c.enterprise?.exercice || '2026'
+  };
+}
+
+export function getActiveCompanyForUser(fullDb: MultiCompanyDB, req: any): { activeCompany: CompanyData | null; activeId: string | null } {
+  const userId = req.user?.id;
+  const isSuper = req.user?.role === 'SUPER_ADMIN';
+
+  if (!fullDb.userActiveCompanies) {
+    fullDb.userActiveCompanies = {};
+  }
+
+  // 1. Check custom header X-Company-Id or query companyId
+  const requestedId = req.headers?.['x-company-id'] || req.query?.companyId;
+  if (requestedId && typeof requestedId === 'string' && fullDb.companies[requestedId]) {
+    const comp = fullDb.companies[requestedId];
+    if (isSuper || comp.ownerId === userId || (comp.authorizedUsers && comp.authorizedUsers.includes(userId))) {
+      if (userId) fullDb.userActiveCompanies[userId] = requestedId;
+      return { activeCompany: comp, activeId: requestedId };
+    }
+  }
+
+  // 2. Check user's saved active company
+  if (userId && fullDb.userActiveCompanies[userId]) {
+    const userSavedId = fullDb.userActiveCompanies[userId];
+    if (fullDb.companies[userSavedId]) {
+      const comp = fullDb.companies[userSavedId];
+      if (isSuper || comp.ownerId === userId || (comp.authorizedUsers && comp.authorizedUsers.includes(userId))) {
+        return { activeCompany: comp, activeId: userSavedId };
+      }
+    }
+  }
+
+  // 3. Fallback to first company owned by or accessible to this user
+  const userCompanies = getUserCompanies(fullDb, req.user);
+  if (userCompanies.length > 0) {
+    const first = userCompanies[0];
+    if (userId) fullDb.userActiveCompanies[userId] = first.id;
+    return { activeCompany: first, activeId: first.id };
+  }
+
+  return { activeCompany: null, activeId: null };
+}
 
 function broadcastDbUpdate(state: MultiCompanyDB) {
   const data = JSON.stringify({ 
@@ -505,7 +685,8 @@ const rawResolvedUrl = process.env.DIRECT_URL
       ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '')}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}`
       : undefined);
 
-function sanitizePostgresConnectionString(uri: string): string {
+function sanitizePostgresConnectionString(uri?: string): string | undefined {
+  if (!uri || typeof uri !== 'string' || !uri.trim()) return undefined;
   try {
     let clean = uri.trim();
     // 1. If connecting to direct host db.*.supabase.co, username must be 'postgres' (not 'postgres.<project_ref>')
@@ -534,22 +715,43 @@ function sanitizePostgresConnectionString(uri: string): string {
 
 const PG_CONNECTION_STRING = sanitizePostgresConnectionString(rawResolvedUrl);
 
-export const pool = new Pool({
+export const pool: any = PG_CONNECTION_STRING ? new Pool({
   connectionString: PG_CONNECTION_STRING,
   ssl: {
     rejectUnauthorized: false
   },
   // Adaptive pool sizing: serverless functions need smaller pools, persistent servers can hold more
-  max: isServerlessEnv ? 3 : 15,
-  min: isServerlessEnv ? 0 : 2,
-  idleTimeoutMillis: isServerlessEnv ? 10000 : 30000,
+  max: isServerlessEnv ? 3 : 10,
+  min: 0, // Set to 0 so idle connections are closed cleanly rather than waiting for remote pooler/firewall to reset with ECONNRESET
+  idleTimeoutMillis: 10000, // Gracefully close idle clients after 10s of inactivity
   connectionTimeoutMillis: 8000,
-  allowExitOnIdle: isServerlessEnv
-});
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000,
+  allowExitOnIdle: true
+}) : null;
 
-pool.on('error', (err) => {
-  console.error('Unexpected error on idle PostgreSQL client:', err.message || err);
-});
+if (pool) {
+  pool.on('error', (err: any) => {
+    const message = err?.message || String(err);
+    const code = err?.code || '';
+    // Expected transient idle disconnects when cloud PostgreSQL or PgBouncer terminates an inactive socket
+    const isIdleDisconnect = 
+      code === 'ECONNRESET' ||
+      code === 'EPIPE' ||
+      code === '57P01' ||
+      message.includes('ECONNRESET') ||
+      message.includes('EPIPE') ||
+      message.includes('Connection terminated') ||
+      message.includes('socket hang up') ||
+      message.includes('admin_shutdown');
+
+    if (isIdleDisconnect) {
+      console.warn('[PostgreSQL Pool] Idle connection closed by remote host (handled cleanly):', message);
+    } else {
+      console.error('[PostgreSQL Pool] Unexpected error on idle PostgreSQL client:', message);
+    }
+  });
+}
 
 async function ensurePostgresSchema(client: any) {
   await client.query(`
@@ -591,8 +793,15 @@ async function ensurePostgresSchema(client: any) {
       logo_scale_sidebar NUMERIC DEFAULT 1,
       theme_color TEXT DEFAULT 'GREEN',
       declarations_g50 JSONB DEFAULT '[]'::jsonb,
-      declarations_g12 JSONB DEFAULT '[]'::jsonb
+      declarations_g12 JSONB DEFAULT '[]'::jsonb,
+      owner_id TEXT,
+      created_by TEXT,
+      authorized_users JSONB DEFAULT '[]'::jsonb
     );
+
+    ALTER TABLE companies ADD COLUMN IF NOT EXISTS owner_id TEXT;
+    ALTER TABLE companies ADD COLUMN IF NOT EXISTS created_by TEXT;
+    ALTER TABLE companies ADD COLUMN IF NOT EXISTS authorized_users JSONB DEFAULT '[]'::jsonb;
 
     CREATE TABLE IF NOT EXISTS comptes (
       company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
@@ -651,6 +860,7 @@ async function ensurePostgresSchema(client: any) {
 }
 
 async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
+  if (!pool || !PG_CONNECTION_STRING) return null;
   let client: any = null;
   try {
     console.log('Attempting to initialize database state via Postgres Pool...');
@@ -663,9 +873,11 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
       );
     `);
     
+    console.log('Ensuring Postgres schema (CREATE IF NOT EXISTS, ALTER ADD COLUMN IF NOT EXISTS)...');
+    await ensurePostgresSchema(client);
+    
     if (!tableCheck[0] || !tableCheck[0].exists) {
-      console.log('Postgres public tables missing, creating schema...');
-      await ensurePostgresSchema(client);
+      console.log('Postgres public tables missing initially, but schema has now been created.');
       return null;
     }
 
@@ -729,6 +941,9 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
     for (const c of companies) {
       state.companies[c.id] = {
         id: c.id,
+        ownerId: c.owner_id || c.ownerId || undefined,
+        createdBy: c.created_by || c.createdBy || undefined,
+        authorizedUsers: Array.isArray(c.authorized_users) ? c.authorized_users : (Array.isArray(c.authorizedUsers) ? c.authorizedUsers : []),
         enterprise: {
           nom: c.nom || '',
           adresse: c.adresse || '',
@@ -748,8 +963,8 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
           googleAuthAutoCreate: c.google_auth_auto_create ?? false,
           googleAuthDefaultRole: c.google_auth_default_role || 'VIEWER',
           logo: c.logo || '',
-          logoScaleLogin: Number(c.logo_scale_login) || 1,
-          logoScaleSidebar: Number(c.logo_scale_sidebar) || 1,
+          logoScaleLogin: (Number(c.logo_scale_login) && Number(c.logo_scale_login) > 5) ? Number(c.logo_scale_login) : 100,
+          logoScaleSidebar: (Number(c.logo_scale_sidebar) && Number(c.logo_scale_sidebar) > 5) ? Number(c.logo_scale_sidebar) : 100,
           themeColor: c.theme_color || 'GREEN'
         },
         declarationsG50: c.declarations_g50 || [],
@@ -814,17 +1029,19 @@ async function initializeDBFromPostgres(): Promise<MultiCompanyDB | null> {
     console.log(`Successfully initialized database state from PostgreSQL (${state.users.length} users, ${Object.keys(state.companies).length} companies).`);
     return state;
   } catch (err: any) {
-    console.error('Failed to initialize from Postgres:', err.message || err);
+    console.warn('PostgreSQL initialization skipped/failed:', err?.message || err);
     return null;
   } finally {
     if (client) {
-      try { client.release(); } catch (_) {}
+      try { client.release(true); } catch (_) {}
     }
   }
 }
 
 async function saveStateToPostgres(state: MultiCompanyDB) {
+  if (!pool || !PG_CONNECTION_STRING) return;
   let client: any = null;
+  let hasError = false;
   try {
     client = await pool.connect();
     await client.query('BEGIN');
@@ -876,13 +1093,15 @@ async function saveStateToPostgres(state: MultiCompanyDB) {
           nif, nis, rc, ai, exercice, regime, ifu_rate,
           allow_signup, google_auth_enabled, google_auth_auto_create, google_auth_default_role,
           logo, logo_scale_login, logo_scale_sidebar, theme_color,
-          declarations_g50, declarations_g12
+          declarations_g50, declarations_g12,
+          owner_id, created_by, authorized_users
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7,
           $8, $9, $10, $11, $12, $13, $14,
           $15, $16, $17, $18,
           $19, $20, $21, $22,
-          $23, $24
+          $23, $24,
+          $25, $26, $27
         ) ON CONFLICT (id) DO UPDATE SET
           nom = EXCLUDED.nom,
           adresse = EXCLUDED.adresse,
@@ -906,7 +1125,10 @@ async function saveStateToPostgres(state: MultiCompanyDB) {
           logo_scale_sidebar = EXCLUDED.logo_scale_sidebar,
           theme_color = EXCLUDED.theme_color,
           declarations_g50 = EXCLUDED.declarations_g50,
-          declarations_g12 = EXCLUDED.declarations_g12;
+          declarations_g12 = EXCLUDED.declarations_g12,
+          owner_id = EXCLUDED.owner_id,
+          created_by = EXCLUDED.created_by,
+          authorized_users = EXCLUDED.authorized_users;
       `, [
         c.id,
         ent.nom || '',
@@ -927,11 +1149,14 @@ async function saveStateToPostgres(state: MultiCompanyDB) {
         ent.googleAuthAutoCreate ?? false,
         ent.googleAuthDefaultRole || 'VIEWER',
         ent.logo || '',
-        ent.logoScaleLogin || 1,
-        ent.logoScaleSidebar || 1,
+        (ent.logoScaleLogin && ent.logoScaleLogin > 5) ? ent.logoScaleLogin : 100,
+        (ent.logoScaleSidebar && ent.logoScaleSidebar > 5) ? ent.logoScaleSidebar : 100,
         ent.themeColor || 'GREEN',
         JSON.stringify(c.declarationsG50 || []),
-        JSON.stringify(c.declarationsG12 || [])
+        JSON.stringify(c.declarationsG12 || []),
+        c.ownerId || null,
+        c.createdBy || null,
+        JSON.stringify(c.authorizedUsers || [])
       ]);
 
       // Upsert comptes for this company
@@ -1051,13 +1276,14 @@ async function saveStateToPostgres(state: MultiCompanyDB) {
     await client.query('COMMIT');
     console.log('Successfully saved state directly to PostgreSQL.');
   } catch (err: any) {
+    hasError = true;
     if (client) {
       try { await client.query('ROLLBACK'); } catch (_) {}
     }
-    console.error('Failed to sync state to PostgreSQL:', err.message || err);
+    console.warn('Failed to sync state to PostgreSQL (fallback saved to local disk backup):', err?.message || err);
   } finally {
     if (client) {
-      try { client.release(); } catch (_) {}
+      try { client.release(hasError); } catch (_) {}
     }
     try {
       fs.writeFileSync(DB_FILE_PATH, JSON.stringify(state, null, 2), 'utf-8');
@@ -1101,14 +1327,15 @@ const supabaseServerKey = (
   process.env.VITE_SUPABASE_ANON_KEY || ''
 ).trim();
 
-export const supabaseServer = createClient(supabaseServerUrl, supabaseServerKey, {
+export const supabaseServer: any = (supabaseServerUrl && supabaseServerKey) ? createClient(supabaseServerUrl, supabaseServerKey, {
   auth: {
     persistSession: false,
     autoRefreshToken: false
   }
-});
+}) : null;
 
 async function fetchAllComptesFromSupabase() {
+  if (!supabaseServer) return [];
   let allComptes: any[] = [];
   let from = 0;
   const step = 1000;
@@ -1123,6 +1350,7 @@ async function fetchAllComptesFromSupabase() {
 }
 
 async function initializeDBFromSupabaseClient(): Promise<MultiCompanyDB | null> {
+  if (!supabaseServer) return null;
   try {
     console.log('Attempting to initialize database state via Server-Side Admin REST API Client...');
     
@@ -1181,6 +1409,9 @@ async function initializeDBFromSupabaseClient(): Promise<MultiCompanyDB | null> 
       for (const c of companies) {
         state.companies[c.id] = {
           id: c.id,
+          ownerId: c.owner_id || c.ownerId || undefined,
+          createdBy: c.created_by || c.createdBy || undefined,
+          authorizedUsers: Array.isArray(c.authorized_users) ? c.authorized_users : (Array.isArray(c.authorizedUsers) ? c.authorizedUsers : []),
           enterprise: {
             nom: c.nom,
             adresse: c.adresse,
@@ -1200,8 +1431,8 @@ async function initializeDBFromSupabaseClient(): Promise<MultiCompanyDB | null> 
             googleAuthAutoCreate: c.google_auth_auto_create,
             googleAuthDefaultRole: c.google_auth_default_role,
             logo: c.logo,
-            logoScaleLogin: c.logo_scale_login,
-            logoScaleSidebar: c.logo_scale_sidebar,
+            logoScaleLogin: (Number(c.logo_scale_login) && Number(c.logo_scale_login) > 5) ? Number(c.logo_scale_login) : 100,
+            logoScaleSidebar: (Number(c.logo_scale_sidebar) && Number(c.logo_scale_sidebar) > 5) ? Number(c.logo_scale_sidebar) : 100,
             themeColor: c.theme_color
           },
           declarationsG50: c.declarations_g50 || [],
@@ -1279,6 +1510,7 @@ async function initializeDBFromSupabaseClient(): Promise<MultiCompanyDB | null> 
 }
 
 async function saveStateToSupabaseClient(state: MultiCompanyDB) {
+  if (!supabaseServer) return;
   try {
     // 1. Upsert global_settings
     await supabaseServer.from('global_settings').upsert({
@@ -1323,11 +1555,14 @@ async function saveStateToSupabaseClient(state: MultiCompanyDB) {
         google_auth_auto_create: ent.googleAuthAutoCreate ?? false,
         google_auth_default_role: ent.googleAuthDefaultRole || 'VIEWER',
         logo: ent.logo || '',
-        logo_scale_login: ent.logoScaleLogin || 1,
-        logo_scale_sidebar: ent.logoScaleSidebar || 1,
+        logo_scale_login: (ent.logoScaleLogin && ent.logoScaleLogin > 5) ? ent.logoScaleLogin : 100,
+        logo_scale_sidebar: (ent.logoScaleSidebar && ent.logoScaleSidebar > 5) ? ent.logoScaleSidebar : 100,
         theme_color: ent.themeColor || 'emerald',
         declarations_g50: c.declarationsG50 || [],
-        declarations_g12: c.declarationsG12 || []
+        declarations_g12: c.declarationsG12 || [],
+        owner_id: c.ownerId || null,
+        created_by: c.createdBy || null,
+        authorized_users: c.authorizedUsers || []
       };
     });
 
@@ -1434,66 +1669,61 @@ async function initializeDBFromSupabaseClientWithTimeout(timeoutMs = 6000): Prom
 }
 
 async function initializeDBFromJson(): Promise<MultiCompanyDB> {
+  let dbResult: MultiCompanyDB | null = null;
+
   // 1. Primary Engine: Direct PostgreSQL Connection Pool
   try {
     const dbFromPostgres = await initializeDBFromPostgresWithTimeout(6000);
     if (dbFromPostgres && (dbFromPostgres.users?.length > 0 || Object.keys(dbFromPostgres.companies || {}).length > 0)) {
-      cachedDb = dbFromPostgres;
-      try {
-        fs.writeFileSync(DB_FILE_PATH, JSON.stringify(dbFromPostgres, null, 2), 'utf-8');
-      } catch (_) {}
-      return dbFromPostgres;
+      dbResult = dbFromPostgres;
     }
   } catch (err: any) {
     console.warn('PostgreSQL initialization skipped/failed:', err.message || err);
   }
 
   // 2. Secondary Engine: Supabase Admin REST API Client
-  try {
-    const dbFromSupabase = await initializeDBFromSupabaseClientWithTimeout(5000);
-    if (dbFromSupabase && (dbFromSupabase.users?.length > 0 || Object.keys(dbFromSupabase.companies || {}).length > 0)) {
-      cachedDb = dbFromSupabase;
-      return dbFromSupabase;
+  if (!dbResult) {
+    try {
+      const dbFromSupabase = await initializeDBFromSupabaseClientWithTimeout(5000);
+      if (dbFromSupabase && (dbFromSupabase.users?.length > 0 || Object.keys(dbFromSupabase.companies || {}).length > 0)) {
+        dbResult = dbFromSupabase;
+      }
+    } catch (err: any) {
+      console.warn('Supabase REST initialization skipped/failed:', err.message || err);
     }
-  } catch (err: any) {
-    console.warn('Supabase REST initialization skipped/failed:', err.message || err);
   }
 
   // 3. Offline / Local Backup Engine
-  console.log('Falling back to local disk backup cache...');
-  if (fs.existsSync(DB_FILE_PATH)) {
+  if (!dbResult && fs.existsSync(DB_FILE_PATH)) {
     try {
       const raw = fs.readFileSync(DB_FILE_PATH, 'utf-8');
       const parsed = JSON.parse(raw);
       if (parsed && (parsed.users?.length > 0 || Object.keys(parsed.companies || {}).length > 0)) {
         console.log('Loaded database state from local cache backup.');
-        cachedDb = parsed;
-        return parsed;
+        dbResult = parsed;
       }
     } catch (_) {}
   }
 
-  console.warn("Database servers unavailable, initializing default state.");
-  const defState = createDefaultState();
-  cachedDb = defState;
-  return defState;
+  if (!dbResult) {
+    console.warn("Database servers unavailable, initializing default state.");
+    dbResult = createDefaultState();
+  }
+
+  // Enforce respective creators & owners across all companies
+  ensureCompanyOwnershipAndCreator(dbResult);
+
+  cachedDb = dbResult;
+  try {
+    fs.writeFileSync(DB_FILE_PATH, JSON.stringify(dbResult, null, 2), 'utf-8');
+  } catch (_) {}
+
+  return dbResult;
 }
 
 // Helper to read multi-company database with backwards compatibility / migration
 function readFullDB(): MultiCompanyDB {
   if (cachedDb) {
-    // Auto-fix missing ownerIds
-    const adminUser = cachedDb.users.find(u => u.role === 'ADMIN') || cachedDb.users[0];
-    if (adminUser) {
-      let changed = false;
-      Object.values(cachedDb.companies || {}).forEach(c => {
-        if (!c.ownerId || c.ownerId === 'system') {
-          c.ownerId = adminUser.id;
-          changed = true;
-        }
-      });
-      if (changed) writeFullDB(cachedDb);
-    }
     return cachedDb;
   }
   // If not yet loaded, return a quick default (it should have been loaded asynchronously during boot)
@@ -1708,10 +1938,12 @@ export const authorizeRole = (roles: UserRole[]) => (req: any, res: any, next: a
 };
 
 app.get('/api/health', (req: any, res) => {
+  const fullDb = readFullDB();
   res.json({ status: 'ok' });
 });
 
 app.get('/api/admin/sys-records', (req: any, res: any) => {
+  const fullDb = readFullDB();
   res.json({
     success: true,
     total: apiDebugLogs.length,
@@ -1730,6 +1962,7 @@ app.get('/api/admin/sys-records', (req: any, res: any) => {
 });
 
 app.delete('/api/admin/sys-records', (req: any, res: any) => {
+  const fullDb = readFullDB();
   apiDebugLogs.length = 0;
   res.json({ success: true, message: 'Logs de débogage API réinitialisés.' });
 });
@@ -1791,7 +2024,7 @@ const dbHealthHandler = async (req: any, res: any) => {
     status.postgres.error = pgErr.message || 'Postgres connection failed';
   } finally {
     if (client) {
-      try { client.release(); } catch (_) {}
+      try { client.release(!status.postgres.connected); } catch (_) {}
     }
   }
 
@@ -1835,8 +2068,8 @@ app.get('/db-status', dbHealthHandler);
 
 // Force sync to Supabase via Server-Side Admin REST API Client (Push current state)
 app.post('/api/supabase/sync-push', async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     await saveStateToSupabaseClient(fullDb);
     res.json({
       success: true,
@@ -1851,6 +2084,7 @@ app.post('/api/supabase/sync-push', async (req: any, res: any) => {
 
 // Force sync from Supabase via Server-Side Admin REST API Client (Pull latest live data)
 app.post('/api/supabase/sync-pull', async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     const loadedDb = await initializeDBFromSupabaseClient();
     if (!loadedDb) {
@@ -1909,6 +2143,7 @@ initDefaultStorageBuckets().catch(() => {});
 
 // GET /api/storage/status - Check Supabase Storage health
 app.get('/api/storage/status', async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     const supabase = getSupabaseStorage();
     const { data: buckets, error } = await supabase.storage.listBuckets();
@@ -1928,6 +2163,7 @@ app.get('/api/storage/status', async (req: any, res: any) => {
 
 // GET /api/storage/buckets - List storage buckets
 app.get('/api/storage/buckets', async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     const supabase = getSupabaseStorage();
     const { data: buckets, error } = await supabase.storage.listBuckets();
@@ -1942,6 +2178,7 @@ app.get('/api/storage/buckets', async (req: any, res: any) => {
 
 // POST /api/storage/buckets - Create bucket
 app.post('/api/storage/buckets', async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     const { name, public: isPublic = true } = req.body;
     if (!name) return res.status(400).json({ error: 'Bucket name required' });
@@ -1956,6 +2193,7 @@ app.post('/api/storage/buckets', async (req: any, res: any) => {
 
 // GET /api/storage/files - List files in bucket
 app.get('/api/storage/files', async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     const bucket = (req.query.bucket as string) || 'documents';
     const folderPath = (req.query.path as string) || '';
@@ -1986,6 +2224,7 @@ app.get('/api/storage/files', async (req: any, res: any) => {
 
 // POST /api/storage/upload - Upload file to Supabase Storage
 app.post('/api/storage/upload', upload.single('file'), async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     if (!req.file) return res.status(400).json({ error: 'Fichier manquant.' });
     const bucket = req.body.bucket || 'documents';
@@ -2034,6 +2273,7 @@ app.post('/api/storage/upload', upload.single('file'), async (req: any, res: any
 
 // DELETE /api/storage/files - Delete file from Supabase Storage
 app.delete('/api/storage/files', async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     const { bucket = 'documents', path: filePath } = req.body;
     if (!filePath) return res.status(400).json({ error: 'Chemin du fichier requis.' });
@@ -2049,17 +2289,19 @@ app.delete('/api/storage/files', async (req: any, res: any) => {
 });
 
 app.get('/healthz', (req: any, res) => {
+  const fullDb = readFullDB();
   res.status(200).send('OK');
 });
 
 // GET /api/auth/signup-status - Check if public signups are permitted and return basic app info
 app.get('/api/auth/signup-status', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const activeComp = fullDb.companies[fullDb.activeCompanyId] || Object.values(fullDb.companies)[0];
     const allowSignUp = activeComp?.enterprise?.allowSignUp !== false;
     const logo = activeComp?.enterprise?.logo;
-    const logoScaleLogin = activeComp?.enterprise?.logoScaleLogin || 100;
+    const rawScale = activeComp?.enterprise?.logoScaleLogin;
+    const logoScaleLogin = (rawScale && Number(rawScale) > 5) ? Number(rawScale) : 100;
     res.json({ allowSignUp, logo, logoScaleLogin });
   } catch (err: any) {
     res.json({ allowSignUp: true });
@@ -2119,11 +2361,11 @@ app.post('/api/auth/register', async (req: any, res) => {
 });
 
 app.post('/api/auth/login', async (req: any, res) => {
+  const fullDb = readFullDB();
   const { email, password } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
 
   const cleanEmail = email.trim().toLowerCase();
-  const fullDb = readFullDB();
   const user = fullDb.users.find(u => u.email.toLowerCase() === cleanEmail);
   if (!user) return res.status(401).json({ error: 'Identifiants incorrects.' });
 
@@ -2140,16 +2382,19 @@ app.post('/api/auth/login', async (req: any, res) => {
 });
 
 app.post('/api/auth/google', (req: any, res) => {
+  const fullDb = readFullDB();
   res.status(501).json({ error: 'L\'authentification Google n\'est pas activée.' });
 });
 
 // Link Google account to existing user
 app.post('/api/auth/link-google', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   res.status(501).json({ error: 'L\'association Google n\'est pas activée.' });
 });
 
 // Unlink Google account from user
 app.post('/api/auth/unlink-google', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   res.status(501).json({ error: 'La dissociation Google n\'est pas activée.' });
 });
 
@@ -2244,14 +2489,37 @@ app.delete('/api/roles/:id', authenticateToken, authorizeRole(['ADMIN']), (req: 
 });
 
 app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), async (req: any, res) => {
+  const fullDb = readFullDB();
   const { name, email, password, role, phone } = req.body;
   if (!name || !email || !password || !role) return res.status(400).json({ error: 'Champs requis manquants.' });
 
-  if (role === 'SUPER_ADMIN' && !isSuperAdminUser(req.user)) {
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+
+  if (role === 'SUPER_ADMIN' && !isSuperAdmin) {
     return res.status(403).json({ error: 'Seul un Super Administrateur peut créer un compte SUPER_ADMIN.' });
   }
 
-  const fullDb = readFullDB();
+  // Quota check for standard admins
+  if (!isSuperAdmin) {
+    const userSub = fullDb.subscriptions?.[userId] || { ...DEFAULT_SUBSCRIPTION, userId };
+    const saasSettings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+    const plan = saasSettings.plans.find((p: any) => p.id === userSub.planId) || saasSettings.plans[0];
+    const maxUsers = userSub.customMaxUsers ?? plan.maxUsers ?? 1;
+    if (maxUsers !== -1) {
+      const createdUsersCount = fullDb.users.filter(u => u.createdBy === userId).length;
+      if (createdUsersCount >= maxUsers) {
+        return res.status(403).json({
+          error: `Limite atteinte. Votre plan actuel (${plan.name}) permet un maximum de ${maxUsers} utilisateur(s)/collaborateur(s). Veuillez mettre à niveau votre abonnement.`,
+          upgradeRequired: true,
+          limitType: 'users',
+          currentLimit: maxUsers,
+          currentPlan: plan.name
+        });
+      }
+    }
+  }
+
   if (fullDb.users.find(u => u.email === email)) {
     return res.status(400).json({ error: 'Cet email est déjà utilisé.' });
   }
@@ -2301,7 +2569,6 @@ app.post('/api/users', authenticateToken, authorizeRole(['ADMIN']), async (req: 
 
   writeFullDB(fullDb);
 
-  const isSuperAdmin = isSuperAdminUser(req.user) || req.user?.role === 'SUPER_ADMIN';
   const visibleUsers = isSuperAdmin 
     ? fullDb.users 
     : fullDb.users.filter(u => u.createdBy === req.user?.id || u.id === req.user?.id);
@@ -2329,11 +2596,11 @@ app.get('/api/users', authenticateToken, authorizeRole(['ADMIN']), (req: any, re
 });
 
 app.put('/api/users/:id/role', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
+  const fullDb = readFullDB();
   const { id } = req.params;
   const { role } = req.body;
   if (!role) return res.status(400).json({ error: 'Nouveau rôle manquant.' });
 
-  const fullDb = readFullDB();
   
   if (role === 'SUPER_ADMIN' && !isSuperAdminUser(req.user)) {
     return res.status(403).json({ error: 'Seul un Super Administrateur peut assigner le rôle SUPER_ADMIN.' });
@@ -2363,8 +2630,8 @@ app.put('/api/users/:id/role', authenticateToken, authorizeRole(['ADMIN']), (req
 });
 
 app.delete('/api/users/:id', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
-  const { id } = req.params;
   const fullDb = readFullDB();
+  const { id } = req.params;
   
   if (fullDb.users.length <= 1) return res.status(400).json({ error: 'Impossible de supprimer le seul utilisateur.' });
   
@@ -2392,6 +2659,7 @@ app.delete('/api/users/:id', authenticateToken, authorizeRole(['ADMIN']), (req: 
 
 // Protect all API routes below this point
 app.use('/api', (req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   // Allow public/unprotected endpoints
   if (
     req.path === '/download-zip' ||
@@ -2436,6 +2704,7 @@ app.use('/api', (req: any, res: any, next: any) => {
 
 // API Routes
 app.get('/api/download-zip', (req: any, res) => {
+  const fullDb = readFullDB();
   res.attachment('project.zip');
   const archive = archiver('zip', { zlib: { level: 9 } });
   
@@ -2454,6 +2723,7 @@ app.get('/api/download-zip', (req: any, res) => {
 });
 
 app.get('/api/db/live', (req: any, res: any) => {
+  const fullDb = readFullDB();
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -2477,24 +2747,13 @@ app.get('/api/db/live', (req: any, res: any) => {
 });
 
 app.get(['/api/db', '/api/db/'], authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const userId = req.user?.id;
     const isSuperAdmin = isSuperAdminUser(req.user);
 
-    let userCompanies = Object.values(fullDb.companies || {}).filter(
-      c => isSuperAdmin || c.ownerId === userId || (c.authorizedUsers && c.authorizedUsers.includes(userId))
-    );
-
-    // Disabled auto-creation of default company per user request
-
-    let activeId = fullDb.activeCompanyId;
-    let active = userCompanies.find(c => c.id === activeId);
-
-    if (!active && userCompanies.length > 0) {
-      active = userCompanies[0];
-      activeId = active.id;
-    }
+    const userCompanies = getUserCompanies(fullDb, req.user);
+    const { activeCompany: active, activeId } = getActiveCompanyForUser(fullDb, req);
 
     const userSub = fullDb.subscriptions?.[userId] || { ...DEFAULT_SUBSCRIPTION, userId };
 
@@ -2504,20 +2763,12 @@ app.get(['/api/db', '/api/db/'], authenticateToken, (req: any, res) => {
       enterprise: active?.enterprise || DEFAULT_ENTERPRISE,
       factures: active?.factures || [],
       ecritures: active?.ecritures || [],
-      activeCompanyId: activeId,
+      activeCompanyId: activeId || '',
       saasSettings: fullDb.saasSettings || DEFAULT_SAAS_SETTINGS,
       activeUserSubscription: userSub,
-      allSubscriptions: Object.values(fullDb.subscriptions || {}),
+      allSubscriptions: isSuperAdmin ? Object.values(fullDb.subscriptions || {}) : [],
       users: fullDb.users.filter(u => isSuperAdmin || u.createdBy === userId || u.id === userId).map(u => ({ id: u.id, email: u.email, name: u.name, role: u.role, createdAt: u.createdAt })),
-      companiesList: userCompanies.map(c => ({
-        id: c.id,
-        ownerId: c.ownerId,
-        authorizedUsers: c.authorizedUsers || [],
-        nom: c.enterprise?.nom || 'Entreprise',
-        nif: c.enterprise?.nif || '',
-        regime: c.enterprise?.regime || 'REEL',
-        exercice: c.enterprise?.exercice || '2026'
-      }))
+      companiesList: userCompanies.map(c => formatCompanyListItem(c, fullDb))
     });
   } catch (err: any) {
     console.error('Error serving /api/db:', err);
@@ -2529,8 +2780,8 @@ app.get(['/api/db', '/api/db/'], authenticateToken, (req: any, res) => {
 
 // 1. Get SaaS Platform Settings & Plans
 app.get('/api/saas/settings', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
     res.json({ success: true, settings });
   } catch (err: any) {
@@ -2540,9 +2791,9 @@ app.get('/api/saas/settings', (req: any, res) => {
 
 // 6. Chargily Pay Integration
 app.post('/api/chargily/checkout', authenticateToken, async (req: any, res: any) => {
+  const fullDb = readFullDB();
   try {
     const { planId, billingCycle } = req.body;
-    const fullDb = readFullDB();
     const userId = req.user?.id || 'system';
     const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
     
@@ -2606,6 +2857,7 @@ app.post('/api/chargily/checkout', authenticateToken, async (req: any, res: any)
 
 // 2. Save SaaS Platform Settings & Plans (Super Admin only)
 app.post('/api/saas/settings', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   if (!isSuperAdminUser(req.user)) {
     return res.status(403).json({ error: 'Accès réservé au Super Administrateur de la plateforme.' });
   }
@@ -2614,7 +2866,6 @@ app.post('/api/saas/settings', authenticateToken, (req: any, res) => {
     if (!updatedSettings || !Array.isArray(updatedSettings.plans)) {
       return res.status(400).json({ error: 'Données de configuration SaaS invalides.' });
     }
-    const fullDb = readFullDB();
     fullDb.saasSettings = updatedSettings;
     writeFullDB(fullDb);
     broadcastDbUpdate(fullDb);
@@ -2626,11 +2877,11 @@ app.post('/api/saas/settings', authenticateToken, (req: any, res) => {
 
 // 3. Get all user subscriptions & statistics (Super Admin only)
 app.get('/api/saas/subscriptions', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   if (!isSuperAdminUser(req.user)) {
     return res.status(403).json({ error: 'Accès réservé au Super Administrateur de la plateforme.' });
   }
   try {
-    const fullDb = readFullDB();
     const subs = fullDb.subscriptions || {};
     const list: UserSubscription[] = (fullDb.users || []).map(user => {
       if (subs[user.id]) return subs[user.id];
@@ -2654,13 +2905,13 @@ app.get('/api/saas/subscriptions', authenticateToken, (req: any, res) => {
 
 // 4. Update specific user subscription (Super Admin)
 app.post('/api/saas/subscriptions/:userId', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   if (!isSuperAdminUser(req.user)) {
     return res.status(403).json({ error: 'Accès réservé au Super Administrateur de la plateforme.' });
   }
   try {
     const { userId } = req.params;
     const updatedSub: UserSubscription = req.body;
-    const fullDb = readFullDB();
     if (!fullDb.subscriptions) fullDb.subscriptions = {};
     fullDb.subscriptions[userId] = {
       ...updatedSub,
@@ -2676,9 +2927,9 @@ app.post('/api/saas/subscriptions/:userId', authenticateToken, (req: any, res) =
 
 // 5. Tenant Plan Self-Upgrade / Subscribe Endpoint
 app.post('/api/saas/subscribe', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   try {
     const { planId, billingCycle, isPaymentConfirmed } = req.body;
-    const fullDb = readFullDB();
     const userId = req.user?.id || 'system';
     const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
     const targetPlan = settings.plans.find(p => p.id === planId) || settings.plans[0];
@@ -2751,8 +3002,8 @@ let cloudflareR2Files: Array<{ key: string; name: string; size: number; mimeType
 
 // 1. Get Cloudflare Configuration & Status
 app.get('/api/cloudflare/config', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const cfConfig: CloudflareServiceConfig = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
     res.json({
       success: true,
@@ -2773,8 +3024,8 @@ app.get('/api/cloudflare/config', (req: any, res) => {
 
 // 2. Update Cloudflare Configuration
 app.post('/api/cloudflare/config', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const updated: Partial<CloudflareServiceConfig> = req.body;
     const current = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
     
@@ -2799,9 +3050,9 @@ app.post('/api/cloudflare/config', authenticateToken, (req: any, res) => {
 
 // 3. Quick Toggle Cloudflare Master or Sub-Service (Active / Désactive)
 app.post('/api/cloudflare/toggle', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   try {
     const { service, value } = req.body;
-    const fullDb = readFullDB();
     if (!fullDb.cloudflare) {
       fullDb.cloudflare = { ...DEFAULT_CLOUDFLARE_CONFIG };
     }
@@ -2852,8 +3103,8 @@ app.post('/api/cloudflare/toggle', authenticateToken, (req: any, res) => {
 
 // 4. Purge Cache from Cloudflare Edge
 app.post('/api/cloudflare/purge-cache', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     if (!fullDb.cloudflare) {
       fullDb.cloudflare = { ...DEFAULT_CLOUDFLARE_CONFIG };
     }
@@ -2876,8 +3127,8 @@ app.post('/api/cloudflare/purge-cache', authenticateToken, (req: any, res) => {
 
 // 5. Test Cloudflare Connection & Edge Diagnostics
 app.post('/api/cloudflare/test-connection', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
     
     const isMasterActive = cf.enabled !== false;
@@ -2925,8 +3176,8 @@ app.post('/api/cloudflare/test-connection', (req: any, res) => {
 
 // 6. Cloudflare Web & Edge Analytics
 app.get('/api/cloudflare/analytics', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
 
     res.json({
@@ -2966,8 +3217,8 @@ app.get('/api/cloudflare/analytics', (req: any, res) => {
 
 // 7. Cloudflare R2 Storage - List files
 app.get('/api/cloudflare/r2/files', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
     res.json({
       success: true,
@@ -2982,11 +3233,11 @@ app.get('/api/cloudflare/r2/files', (req: any, res) => {
 
 // 8. Cloudflare R2 Storage - Upload file
 app.post('/api/cloudflare/r2/upload', upload.single('file'), (req: any, res) => {
+  const fullDb = readFullDB();
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, error: 'Aucun fichier fourni pour l\'envoi vers R2.' });
     }
-    const fullDb = readFullDB();
     const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
     const bucket = cf.r2BucketName || 'scf-compta-backups';
     const domain = cf.r2PublicDomain || 'https://cdn.compta-algerie.dz';
@@ -3018,6 +3269,7 @@ app.post('/api/cloudflare/r2/upload', upload.single('file'), (req: any, res) => 
 
 // 9. Cloudflare R2 Storage - Delete file
 app.delete('/api/cloudflare/r2/files/:key(*)', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
   try {
     const fileKey = req.params.key;
     cloudflareR2Files = cloudflareR2Files.filter(f => f.key !== fileKey);
@@ -3051,8 +3303,8 @@ app.all(['/api/cache/clear', '/api/clear-cache'], async (req: any, res) => {
 });
 
 app.get('/api/db/export', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
-    const fullDb = readFullDB();
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename=scf_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(fullDb);
@@ -3064,6 +3316,7 @@ app.get('/api/db/export', (req: any, res) => {
 });
 
 app.post('/api/db/import', upload.single('file'), (req: any, res) => {
+  const fullDb = readFullDB();
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'Aucun fichier fourni.' });
@@ -3090,6 +3343,7 @@ app.post('/api/db/import', upload.single('file'), (req: any, res) => {
 });
 
 app.post('/api/db/import-json', (req: any, res) => {
+  const fullDb = readFullDB();
   try {
     const { backupData } = req.body;
     if (!backupData) {
@@ -3114,34 +3368,33 @@ app.post('/api/db/import-json', (req: any, res) => {
 });
 
 // Get Enterprise Info (Active Company)
-app.get('/api/enterprise', (req: any, res) => {
+app.get('/api/enterprise', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId || 'default';
-  const activeComp = fullDb.companies[activeId] || fullDb.companies['default'];
-  if (activeComp) {
-    res.json(activeComp.enterprise || DEFAULT_ENTERPRISE);
+  const { activeCompany } = getActiveCompanyForUser(fullDb, req);
+  if (activeCompany) {
+    res.json(activeCompany.enterprise || DEFAULT_ENTERPRISE);
   } else {
     res.json(DEFAULT_ENTERPRISE);
   }
 });
 
 // Update Enterprise Info (Per-Company)
-app.post('/api/enterprise', (req: any, res) => {
+app.post('/api/enterprise', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  if (fullDb.companies[activeId]) {
-    fullDb.companies[activeId].enterprise = { ...fullDb.companies[activeId].enterprise, ...req.body };
+  const { activeCompany } = getActiveCompanyForUser(fullDb, req);
+  if (activeCompany) {
+    activeCompany.enterprise = { ...activeCompany.enterprise, ...req.body };
     writeFullDB(fullDb);
-    res.json({ success: true, enterprise: fullDb.companies[activeId].enterprise });
+    res.json({ success: true, enterprise: activeCompany.enterprise });
   } else {
     res.status(404).json({ error: 'Société active non trouvée.' });
   }
 });
 
 // Accounts (Comptes)
-app.post('/api/comptes', (req: any, res) => {
+app.post('/api/comptes', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const newCompte: Compte = req.body;
@@ -3162,9 +3415,9 @@ app.post('/api/comptes', (req: any, res) => {
   res.json({ success: true, comptes: active.comptes });
 });
 
-app.delete('/api/comptes/:numero', (req: any, res) => {
+app.delete('/api/comptes/:numero', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const { numero } = req.params;
@@ -3181,9 +3434,9 @@ app.delete('/api/comptes/:numero', (req: any, res) => {
 });
 
 // Journal Entries (Écritures)
-app.post('/api/ecritures', (req: any, res) => {
+app.post('/api/ecritures', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const { activeCompany: active, activeId } = getActiveCompanyForUser(fullDb, req);
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const { date, pieceRef, libelle, journal, lignes } = req.body;
@@ -3224,14 +3477,14 @@ app.post('/api/ecritures', (req: any, res) => {
 
   // Sort by date then id
   active.ecritures.sort((a, b) => a.date.localeCompare(b.date));
-  logAudit(fullDb, req, fullDb.activeCompanyId, action, 'ECRITURE', newEntry.id, `Écriture ${newEntry.pieceRef}`, previousState, newEntry);
+  if (activeId) logAudit(fullDb, req, activeId, action, 'ECRITURE', newEntry.id, `Écriture ${newEntry.pieceRef}`, previousState, newEntry);
   writeFullDB(fullDb);
   res.json({ success: true, ecritures: active.ecritures });
 });
 
-app.delete('/api/ecritures/:id', (req: any, res) => {
+app.delete('/api/ecritures/:id', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const { activeCompany: active, activeId } = getActiveCompanyForUser(fullDb, req);
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const { id } = req.params;
@@ -3248,8 +3501,8 @@ app.delete('/api/ecritures/:id', (req: any, res) => {
     return f;
   });
 
-  if (previousState) {
-    logAudit(fullDb, req, fullDb.activeCompanyId, 'DELETE', 'ECRITURE', id, `Suppression de l'écriture ${previousState.pieceRef || id}`, previousState, undefined);
+  if (previousState && activeId) {
+    logAudit(fullDb, req, activeId, 'DELETE', 'ECRITURE', id, `Suppression de l'écriture ${previousState.pieceRef || id}`, previousState, undefined);
   }
 
   writeFullDB(fullDb);
@@ -3294,25 +3547,57 @@ function generateEcritureLines(facture: any) {
       });
     }
   } else {
-    // Debit Achats de marchandises ou matières (Compte 600)
-    lines.push({
-      compteNumero: '600',
-      debit: facture.totalHT,
-      credit: 0
-    });
+    // ACHAT: Imputation selon la catégorie d'achat SCF
+    const isImmo = (facture.compteAchat && facture.compteAchat.toString().startsWith('2')) || 
+                   (facture.categorieAchat && facture.categorieAchat.toString().startsWith('2'));
+    const compteFournisseur = isImmo ? '404' : '401';
+    const compteTva = isImmo ? '44562' : '44566';
 
-    // Debit TVA déductible (Compte 44566)
+    // Regrouper par compte de charge/stock/immobilisation si plusieurs articles
+    const accountsHT: { [compte: string]: number } = {};
+    if (Array.isArray(facture.items) && facture.items.length > 0) {
+      for (const it of facture.items) {
+        const itemAcc = it.compteAchat || it.categorieAchat || facture.compteAchat || facture.categorieAchat || '380';
+        const itemHT = (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0);
+        accountsHT[itemAcc] = (accountsHT[itemAcc] || 0) + itemHT;
+      }
+    } else {
+      const defaultAcc = facture.compteAchat || facture.categorieAchat || '380';
+      accountsHT[defaultAcc] = Number(facture.totalHT) || 0;
+    }
+
+    // Débit des comptes de charges (6xx), stocks (38x) ou immobilisations (2xx)
+    for (const [accNum, amountHT] of Object.entries(accountsHT)) {
+      if (amountHT > 0) {
+        lines.push({
+          compteNumero: accNum,
+          debit: amountHT,
+          credit: 0
+        });
+      }
+    }
+
+    // Débit TVA déductible (44566 sur biens/services ou 44562 sur immobilisations)
     if (facture.totalTVA > 0) {
       lines.push({
-        compteNumero: '44566',
+        compteNumero: compteTva,
         debit: facture.totalTVA,
         credit: 0
       });
     }
 
-    // Credit Fournisseurs (Compte 401)
+    // Débit Droit de timbre fiscal sur achats en espèces (Compte 645)
+    if (facture.timbre > 0) {
+      lines.push({
+        compteNumero: '645',
+        debit: facture.timbre,
+        credit: 0
+      });
+    }
+
+    // Crédit Fournisseurs (Compte 401 pour stocks/charges ou 404 pour immobilisations)
     lines.push({
-      compteNumero: '401',
+      compteNumero: compteFournisseur,
       debit: 0,
       credit: facture.totalTTC
     });
@@ -3331,7 +3616,9 @@ function generatePaymentEcriture(facture: any): Ecriture | null {
   const methodLabel = facture.paymentMethod === 'CASH' ? 'Espèces' : 'Banque';
   const libelle = `${labelPrefix} ${methodLabel} - Facture ${facture.numero} - ${facture.tiersNom} (Automatique)`;
 
-  const accountPayableReceivable = isVente ? '411' : '401';
+  const isImmo = !isVente && ((facture.compteAchat && facture.compteAchat.toString().startsWith('2')) || 
+                              (facture.categorieAchat && facture.categorieAchat.toString().startsWith('2')));
+  const accountPayableReceivable = isVente ? '411' : (isImmo ? '404' : '401');
   const accountCashBank = facture.paymentMethod === 'CASH' ? '53' : '512';
 
   const lines: any[] = [];
@@ -3348,7 +3635,7 @@ function generatePaymentEcriture(facture: any): Ecriture | null {
       credit: facture.totalTTC
     });
   } else {
-    // Décaissement: Debit Fournisseur (401), Credit Cash/Bank (53/512)
+    // Décaissement: Debit Fournisseur (401 ou 404), Credit Cash/Bank (53/512)
     lines.push({
       compteNumero: accountPayableReceivable,
       debit: facture.totalTTC,
@@ -3372,9 +3659,9 @@ function generatePaymentEcriture(facture: any): Ecriture | null {
 }
 
 // Invoices (Factures)
-app.post('/api/factures', (req: any, res) => {
+app.post('/api/factures', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const { activeCompany: active, activeId } = getActiveCompanyForUser(fullDb, req);
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const factureData: Facture = req.body;
@@ -3384,6 +3671,31 @@ app.post('/api/factures', (req: any, res) => {
   }
 
   const existingIndex = active.factures.findIndex(f => f.id === factureData.id);
+  if (existingIndex === -1) {
+    const userId = req.user?.id;
+    const isSuperAdmin = isSuperAdminUser(req.user);
+    if (!isSuperAdmin) {
+      const userSub = fullDb.subscriptions?.[userId] || { ...DEFAULT_SUBSCRIPTION, userId };
+      const saasSettings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+      const plan = saasSettings.plans.find((p: any) => p.id === userSub.planId) || saasSettings.plans[0];
+      if (plan.maxFacturesPerMonth !== -1) {
+        const currentMonth = new Date().toISOString().slice(0, 7);
+        let userFacturesCount = 0;
+        Object.values(fullDb.companies).filter((c: any) => c.ownerId === userId).forEach((c: any) => {
+          userFacturesCount += c.factures.filter((f: any) => f.date.startsWith(currentMonth)).length;
+        });
+        if (userFacturesCount >= plan.maxFacturesPerMonth) {
+          return res.status(403).json({ 
+            error: `Limite atteinte. Votre plan actuel (${plan.name}) permet un maximum de ${plan.maxFacturesPerMonth} factures par mois. Veuillez mettre à niveau votre abonnement.`,
+            upgradeRequired: true,
+            limitType: 'factures',
+            currentLimit: plan.maxFacturesPerMonth,
+            currentPlan: plan.name
+          });
+        }
+      }
+    }
+  }
 
   if (factureData.isAccounted) {
     const journalType = factureData.type === 'VENTE' ? 'VENTE' : 'ACHAT';
@@ -3468,15 +3780,15 @@ app.post('/api/factures', (req: any, res) => {
   } else {
     active.factures.push(factureData);
   }
-  logAudit(fullDb, req, fullDb.activeCompanyId, action, 'FACTURE', factureData.id, `Facture ${factureData.numero} (${factureData.type})`, previousState, factureData);
+  if (activeId) logAudit(fullDb, req, activeId, action, 'FACTURE', factureData.id, `Facture ${factureData.numero} (${factureData.type})`, previousState, factureData);
   writeFullDB(fullDb);
   res.json({ success: true, factures: active.factures, ecritures: active.ecritures });
 });
 
 // Accounting Generation for Invoice (Comptabiliser)
-app.post('/api/factures/:id/comptabiliser', (req: any, res) => {
+app.post('/api/factures/:id/comptabiliser', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const { id } = req.params;
@@ -3533,9 +3845,9 @@ app.post('/api/factures/:id/comptabiliser', (req: any, res) => {
   res.json({ success: true, factures: active.factures, ecritures: active.ecritures });
 });
 
-app.delete('/api/factures/:id', (req: any, res) => {
+app.delete('/api/factures/:id', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const { activeCompany: active, activeId } = getActiveCompanyForUser(fullDb, req);
   if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   const { id } = req.params;
@@ -3557,7 +3869,7 @@ app.delete('/api/factures/:id', (req: any, res) => {
 
   const previousState = active.factures.find(f => f.id === id);
   active.factures = active.factures.filter(f => f.id !== id);
-  if (previousState) logAudit(fullDb, req, fullDb.activeCompanyId, 'DELETE', 'FACTURE', id, `Facture ${previousState.numero}`, previousState, undefined);
+  if (previousState && activeId) logAudit(fullDb, req, activeId, 'DELETE', 'FACTURE', id, `Facture ${previousState.numero}`, previousState, undefined);
   writeFullDB(fullDb);
   res.json({ success: true, factures: active.factures, ecritures: active.ecritures });
 });
@@ -3579,33 +3891,49 @@ app.post('/api/companies/select', authenticateToken, (req: any, res) => {
     return res.status(403).json({ error: 'Accès non autorisé à cette société.' });
   }
 
+  if (!fullDb.userActiveCompanies) fullDb.userActiveCompanies = {};
+  if (userId) fullDb.userActiveCompanies[userId] = id;
   fullDb.activeCompanyId = id;
   writeFullDB(fullDb);
 
   const active = fullDb.companies[id];
+  const userCompanies = getUserCompanies(fullDb, req.user);
+
   res.json({
     success: true,
     comptes: active.comptes,
     enterprise: active.enterprise,
     factures: active.factures,
     ecritures: active.ecritures,
-    activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdmin || c.ownerId === userId || (c.authorizedUsers && c.authorizedUsers.includes(userId as string))).map(c => ({
-      id: c.id,
-      ownerId: c.ownerId,
-      authorizedUsers: c.authorizedUsers || [],
-      nom: c.enterprise.nom,
-      nif: c.enterprise.nif,
-      regime: c.enterprise.regime,
-      exercice: c.enterprise.exercice
-    }))
+    activeCompanyId: id,
+    companiesList: userCompanies.map(c => formatCompanyListItem(c, fullDb))
   });
 });
 
 // Add Company
 app.post('/api/companies', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const { nom, regime, copyAccountsFrom, copyAllFrom, nif, exercice, adresse, wilaya, daira, commune, codesActivite, nis, rc, ai } = req.body;
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+  if (!isSuperAdmin) {
+    const userSub = fullDb.subscriptions?.[userId] || { ...DEFAULT_SUBSCRIPTION, userId };
+    const saasSettings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+    const plan = saasSettings.plans.find((p: any) => p.id === userSub.planId) || saasSettings.plans[0];
+    if (plan.maxCompanies !== -1) {
+      const userCompaniesCount = Object.values(fullDb.companies).filter((c: any) => c.ownerId === userId).length;
+      const customMax = userSub.customMaxCompanies || plan.maxCompanies;
+      if (userCompaniesCount >= customMax) {
+        return res.status(403).json({
+          error: `Limite atteinte. Votre plan actuel (${plan.name}) permet un maximum de ${customMax} dossier(s)/société(s). Veuillez mettre à niveau votre formule d'abonnement pour en créer d'autres.`,
+          upgradeRequired: true,
+          limitType: 'companies',
+          currentLimit: customMax,
+          currentPlan: plan.name
+        });
+      }
+    }
+  }
+  const { nom, formeJuridique, regime, copyAccountsFrom, copyAllFrom, nif, exercice, adresse, wilaya, daira, commune, codesActivite, nis, rc, ai, ownerId, typeImpots, tauxIbs } = req.body;
 
   if (!nom) {
     return res.status(400).json({ error: 'Le nom de la société est requis.' });
@@ -3623,13 +3951,13 @@ app.post('/api/companies', authenticateToken, (req: any, res) => {
   let invoices: Facture[] = [];
   let journalEntries: Ecriture[] = [];
   if (copyAllFrom) {
-    // If copying from demo data
     invoices = DEFAULT_FACTURES;
     journalEntries = DEFAULT_ECRITURES;
   }
 
   const newEnterprise: EnterpriseInfo = {
     nom,
+    formeJuridique: formeJuridique || "SARL",
     adresse: adresse || "Adresse à renseigner, Algérie",
     wilaya: wilaya || "",
     daira: daira || "",
@@ -3641,12 +3969,15 @@ app.post('/api/companies', authenticateToken, (req: any, res) => {
     ai: ai || "00000000000",
     exercice: exercice || "2026",
     regime: regime || "REEL",
-    ifuRate: 5
+    ifuRate: 5,
+    typeImpots,
+    tauxIbs
   };
 
   fullDb.companies[id] = {
     id,
-    ownerId: req.user?.id || 'system',
+    ownerId: ((isSuperAdminUser(req.user) || req.user?.role === 'ADMIN') && ownerId) ? ownerId : (req.user?.id || 'system'),
+    createdBy: req.user?.id || 'system',
     authorizedUsers: [],
     enterprise: newEnterprise,
     comptes: accounts,
@@ -3654,26 +3985,22 @@ app.post('/api/companies', authenticateToken, (req: any, res) => {
     ecritures: journalEntries
   };
 
+  if (!fullDb.userActiveCompanies) fullDb.userActiveCompanies = {};
+  if (userId) fullDb.userActiveCompanies[userId] = id;
   fullDb.activeCompanyId = id;
   writeFullDB(fullDb);
 
   const active = fullDb.companies[id];
+  const userCompanies = getUserCompanies(fullDb, req.user);
+
   res.json({
     success: true,
     comptes: active.comptes,
     enterprise: active.enterprise,
     factures: active.factures,
     ecritures: active.ecritures,
-    activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdminUser(req.user) || c.ownerId === req.user?.id || (c.authorizedUsers && c.authorizedUsers.includes(req.user?.id as string))).map(c => ({
-      id: c.id,
-      ownerId: c.ownerId,
-      authorizedUsers: c.authorizedUsers || [],
-      nom: c.enterprise.nom,
-      nif: c.enterprise.nif,
-      regime: c.enterprise.regime,
-      exercice: c.enterprise.exercice
-    }))
+    activeCompanyId: id,
+    companiesList: userCompanies.map(c => formatCompanyListItem(c, fullDb))
   });
 });
 
@@ -3686,14 +4013,22 @@ app.post('/api/companies/new-exercice', authenticateToken, (req: any, res) => {
     return res.status(404).json({ error: 'Société source non trouvée.' });
   }
 
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+  const sourceCompany = fullDb.companies[sourceCompanyId];
+
+  if (!isSuperAdmin && sourceCompany.ownerId !== userId && !(sourceCompany.authorizedUsers || []).includes(userId as string)) {
+    return res.status(403).json({ error: 'Accès non autorisé à cette société source.' });
+  }
+
   if (!newExercice || !/^\d{4}$/.test(newExercice)) {
     return res.status(400).json({ error: "L'année d'exercice doit comporter 4 chiffres (ex: 2027)." });
   }
 
-  const sourceCompany = fullDb.companies[sourceCompanyId];
+  const userCompanies = getUserCompanies(fullDb, req.user);
 
-  // Prevent duplicate years for the same company (by name)
-  const duplicate = Object.values(fullDb.companies).find(
+  // Prevent duplicate years for the same company (by name for this user)
+  const duplicate = userCompanies.find(
     c => c.enterprise.nom.toLowerCase() === sourceCompany.enterprise.nom.toLowerCase() && 
          c.enterprise.exercice === newExercice
   );
@@ -3767,34 +4102,31 @@ app.post('/api/companies/new-exercice', authenticateToken, (req: any, res) => {
 
   fullDb.companies[id] = {
     id,
-    ownerId: req.user?.id || 'system',
-    authorizedUsers: [],
+    ownerId: sourceCompany.ownerId || req.user?.id || 'system',
+    createdBy: req.user?.id || sourceCompany.createdBy || 'system',
+    authorizedUsers: sourceCompany.authorizedUsers || [],
     enterprise: newEnterprise,
     comptes: accounts,
     factures: [],
     ecritures
   };
 
+  if (!fullDb.userActiveCompanies) fullDb.userActiveCompanies = {};
+  if (userId) fullDb.userActiveCompanies[userId] = id;
   fullDb.activeCompanyId = id;
   writeFullDB(fullDb);
 
   const active = fullDb.companies[id];
+  const updatedUserCompanies = getUserCompanies(fullDb, req.user);
+
   res.json({
     success: true,
     comptes: active.comptes,
     enterprise: active.enterprise,
     factures: active.factures,
     ecritures: active.ecritures,
-    activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdminUser(req.user) || c.ownerId === req.user?.id || (c.authorizedUsers && c.authorizedUsers.includes(req.user?.id as string))).map(c => ({
-      id: c.id,
-      ownerId: c.ownerId,
-      authorizedUsers: c.authorizedUsers || [],
-      nom: c.enterprise.nom,
-      nif: c.enterprise.nif,
-      regime: c.enterprise.regime,
-      exercice: c.enterprise.exercice
-    }))
+    activeCompanyId: id,
+    companiesList: updatedUserCompanies.map(c => formatCompanyListItem(c, fullDb))
   });
 });
 
@@ -3807,59 +4139,58 @@ app.delete('/api/companies/:id', authenticateToken, (req: any, res) => {
     return res.status(404).json({ error: 'Société non trouvée.' });
   }
 
-  const keys = Object.keys(fullDb.companies);
-  if (keys.length <= 1) {
-    return res.status(400).json({ error: 'Impossible de supprimer la seule société de la base.' });
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+  const company = fullDb.companies[id];
+
+  if (!isSuperAdmin && company.ownerId !== userId) {
+    return res.status(403).json({ error: 'Seul le propriétaire de cette société peut la supprimer.' });
   }
 
   delete fullDb.companies[id];
 
+  const userCompanies = getUserCompanies(fullDb, req.user);
+  let newActiveId = userCompanies.length > 0 ? userCompanies[0].id : '';
+
+  if (!fullDb.userActiveCompanies) fullDb.userActiveCompanies = {};
+  if (userId) fullDb.userActiveCompanies[userId] = newActiveId;
   if (fullDb.activeCompanyId === id) {
-    fullDb.activeCompanyId = Object.keys(fullDb.companies)[0];
+    fullDb.activeCompanyId = newActiveId || Object.keys(fullDb.companies)[0] || '';
   }
 
   writeFullDB(fullDb);
 
-  const active = fullDb.companies[fullDb.activeCompanyId];
+  const active = newActiveId ? fullDb.companies[newActiveId] : null;
   res.json({
     success: true,
-    comptes: active.comptes,
-    enterprise: active.enterprise,
-    factures: active.factures,
-    ecritures: active.ecritures,
-    activeCompanyId: fullDb.activeCompanyId,
-    companiesList: Object.values(fullDb.companies).filter(c => isSuperAdminUser(req.user) || c.ownerId === req.user?.id || (c.authorizedUsers && c.authorizedUsers.includes(req.user?.id as string))).map(c => ({
-      id: c.id,
-      ownerId: c.ownerId,
-      authorizedUsers: c.authorizedUsers || [],
-      nom: c.enterprise.nom,
-      nif: c.enterprise.nif,
-      regime: c.enterprise.regime,
-      exercice: c.enterprise.exercice
-    }))
+    comptes: active?.comptes || [],
+    enterprise: active?.enterprise || DEFAULT_ENTERPRISE,
+    factures: active?.factures || [],
+    ecritures: active?.ecritures || [],
+    activeCompanyId: newActiveId,
+    companiesList: userCompanies.map(c => formatCompanyListItem(c, fullDb))
   });
 });
 
 
 
 // G12 Declarations
-app.get('/api/declarations-g12', (req: any, res) => {
+app.get('/api/declarations-g12', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  const company = fullDb.companies[activeId];
+  const { activeCompany: company } = getActiveCompanyForUser(fullDb, req);
   if (!company) return res.json([]);
   res.json(company.declarationsG12 || []);
 });
 
-app.post('/api/declarations-g12', (req: any, res) => {
+app.post('/api/declarations-g12', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  if (!fullDb.companies[activeId]) return res.json({ success: false });
-  if (!fullDb.companies[activeId].declarationsG12) {
-    fullDb.companies[activeId].declarationsG12 = [];
+  const { activeCompany: company } = getActiveCompanyForUser(fullDb, req);
+  if (!company) return res.status(404).json({ success: false, error: 'Société active non trouvée.' });
+  if (!company.declarationsG12) {
+    company.declarationsG12 = [];
   }
   const newDec = { ...req.body, id: Date.now().toString(), dateDeclaration: new Date().toISOString() };
-  fullDb.companies[activeId].declarationsG12.push(newDec);
+  company.declarationsG12.push(newDec);
   writeFullDB(fullDb);
   res.json({ success: true, id: newDec.id, declaration: newDec });
 });
@@ -3898,10 +4229,9 @@ function deduplicateG50Declarations(list: any[]): any[] {
   return Array.from(map.values()).sort((a, b) => (b.month || '').localeCompare(a.month || ''));
 }
 
-app.get('/api/declarations-g50', (req: any, res) => {
+app.get('/api/declarations-g50', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  const company = fullDb.companies[activeId];
+  const { activeCompany: company } = getActiveCompanyForUser(fullDb, req);
   if (!company) return res.json([]);
   
   if (Array.isArray(company.declarationsG50)) {
@@ -3915,10 +4245,9 @@ app.get('/api/declarations-g50', (req: any, res) => {
   res.json([]);
 });
 
-app.post('/api/declarations-g50', (req: any, res) => {
+app.post('/api/declarations-g50', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  const company = fullDb.companies[activeId];
+  const { activeCompany: company } = getActiveCompanyForUser(fullDb, req);
   if (!company) return res.status(404).json({ success: false, error: 'Entreprise introuvable' });
   if (!company.declarationsG50) {
     company.declarationsG50 = [];
@@ -3961,10 +4290,9 @@ app.post('/api/declarations-g50', (req: any, res) => {
   res.json({ success: true, id: newDec.id, declaration: newDec, message: `G50 du mois ${normMonth} enregistré avec succès` });
 });
 
-app.put('/api/declarations-g50/:id', (req: any, res) => {
+app.put('/api/declarations-g50/:id', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  const company = fullDb.companies[activeId];
+  const { activeCompany: company } = getActiveCompanyForUser(fullDb, req);
   if (!company) return res.status(404).json({ success: false, error: 'Entreprise introuvable' });
   if (!company.declarationsG50) {
     company.declarationsG50 = [];
@@ -4001,10 +4329,9 @@ app.put('/api/declarations-g50/:id', (req: any, res) => {
   res.json({ success: true, declaration: updatedDec });
 });
 
-app.delete('/api/declarations-g50/:id', (req: any, res) => {
+app.delete('/api/declarations-g50/:id', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  const company = fullDb.companies[activeId];
+  const { activeCompany: company } = getActiveCompanyForUser(fullDb, req);
   if (!company) return res.status(404).json({ success: false, error: 'Entreprise introuvable' });
   if (!company.declarationsG50) {
     company.declarationsG50 = [];
@@ -4024,6 +4351,7 @@ app.delete('/api/declarations-g50/:id', (req: any, res) => {
 // AI Invoice Scan with Gemini
 
 app.post('/api/factures/scan', upload.array('files', 10), async (req: any, res) => {
+  const fullDb = readFullDB();
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -4190,16 +4518,17 @@ app.post('/api/factures/scan', upload.array('files', 10), async (req: any, res) 
 });
 
 // Reset Active Company Database
-app.post('/api/reset', (req: any, res) => {
+app.post('/api/reset', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const activeId = fullDb.activeCompanyId;
-  if (fullDb.companies[activeId]) {
+  const { activeCompany, activeId } = getActiveCompanyForUser(fullDb, req);
+  if (activeCompany && activeId) {
     fullDb.companies[activeId] = {
       id: activeId,
-      ownerId: fullDb.companies[activeId].ownerId,
+      ownerId: activeCompany.ownerId,
+      authorizedUsers: activeCompany.authorizedUsers || [],
       enterprise: {
         ...DEFAULT_ENTERPRISE,
-        nom: fullDb.companies[activeId].enterprise.nom // preserve custom name
+        nom: activeCompany.enterprise.nom // preserve custom name
       },
       comptes: DEFAULT_COMPTES,
       factures: DEFAULT_FACTURES,
@@ -4219,23 +4548,23 @@ app.post('/api/reset', (req: any, res) => {
 });
 
 // Audit Logs
-app.get('/api/audit', authenticateToken, (req, res) => {
+app.get('/api/audit', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  console.log('AUDIT ENDPOINT CALLED. fullDb.auditLogs length: ', fullDb.auditLogs?.length, 'activeCompany: ', fullDb.activeCompanyId);
-  const logs = (fullDb.auditLogs || []).filter(l => l.companyId === fullDb.activeCompanyId);
+  const { activeId } = getActiveCompanyForUser(fullDb, req);
+  const logs = (fullDb.auditLogs || []).filter(l => l.companyId === activeId);
   res.json({ success: true, auditLogs: logs });
 });
 
-app.post('/api/audit/:id/restore', authenticateToken, authorizeRole(['ADMIN']), (req, res) => {
+app.post('/api/audit/:id/restore', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   const { id } = req.params;
+  const { activeCompany: active, activeId } = getActiveCompanyForUser(fullDb, req);
   const log = (fullDb.auditLogs || []).find(l => l.id === id);
   
   if (!log) return res.status(404).json({ error: 'Log introuvable.' });
-  if (log.companyId !== fullDb.activeCompanyId) return res.status(403).json({ error: 'Accès refusé.' });
+  if (log.companyId !== activeId) return res.status(403).json({ error: 'Accès refusé.' });
   
-  const active = fullDb.companies[fullDb.activeCompanyId];
-  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+  if (!active || !activeId) return res.status(404).json({ error: 'Société active non trouvée.' });
 
   let restoreAction = '';
   let newPrevState: any = undefined;
@@ -4328,6 +4657,23 @@ app.post('/api/companies/:id/users', authenticateToken, (req: any, res: any) => 
     return res.status(403).json({ error: 'Accès refusé.' });
   }
 
+  if (!isSuperAdmin) {
+    const userSub = fullDb.subscriptions?.[company.ownerId] || { ...DEFAULT_SUBSCRIPTION, userId: company.ownerId };
+    const saasSettings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+    const plan = saasSettings.plans.find((p: any) => p.id === userSub.planId) || saasSettings.plans[0];
+    if (plan.maxUsers !== -1) {
+      if (authorizedUsers.length > plan.maxUsers) {
+        return res.status(403).json({
+          error: `Limite atteinte. Le plan actuel (${plan.name}) permet un maximum de ${plan.maxUsers} collaborateurs attachés. Veuillez mettre à niveau.`, 
+          upgradeRequired: true,
+          limitType: 'users',
+          currentLimit: plan.maxUsers,
+          currentPlan: plan.name
+        });
+      }
+    }
+  }
+
   if (!Array.isArray(authorizedUsers)) {
     return res.status(400).json({ error: 'authorizedUsers doit être un tableau.' });
   }
@@ -4338,25 +4684,84 @@ app.post('/api/companies/:id/users', authenticateToken, (req: any, res: any) => 
   res.json({ success: true, authorizedUsers: company.authorizedUsers });
 });
 
+// Reassign / Transfer Company Ownership (Super Admin or Current Owner)
+app.post('/api/companies/:id/owner', authenticateToken, (req: any, res: any) => {
+  const fullDb = readFullDB();
+  const { id } = req.params;
+  const { newOwnerId, applyToAllYears } = req.body;
+  const userId = req.user?.id;
+  const isSuperAdmin = isSuperAdminUser(req.user);
+
+  if (!id || !fullDb.companies[id]) {
+    return res.status(404).json({ error: 'Société non trouvée.' });
+  }
+
+  const targetCompany = fullDb.companies[id];
+
+  if (!isSuperAdmin && targetCompany.ownerId !== userId) {
+    return res.status(403).json({ error: 'Seul le Super Administrateur ou le propriétaire actuel peut réassigner cette société.' });
+  }
+
+  if (!newOwnerId) {
+    return res.status(400).json({ error: 'Identifiant du nouveau propriétaire requis.' });
+  }
+
+  const targetUser = (fullDb.users || []).find(u => u.id === newOwnerId);
+  if (!targetUser && newOwnerId !== 'system') {
+    return res.status(404).json({ error: 'Utilisateur destinataire non trouvé.' });
+  }
+
+  const companyNameLower = (targetCompany.enterprise?.nom || '').trim().toLowerCase();
+
+  // If applyToAllYears is not false, update all fiscal years of this company name
+  Object.values(fullDb.companies).forEach(c => {
+    if (c.id === id || (applyToAllYears !== false && (c.enterprise?.nom || '').trim().toLowerCase() === companyNameLower)) {
+      c.ownerId = newOwnerId;
+    }
+  });
+
+  writeFullDB(fullDb);
+
+  const userCompanies = getUserCompanies(fullDb, req.user);
+  res.json({
+    success: true,
+    message: `Propriétaire mis à jour : ${targetUser ? targetUser.name || targetUser.email : newOwnerId}`,
+    companiesList: userCompanies.map(c => formatCompanyListItem(c, fullDb))
+  });
+});
+
+// Force assign & attribute each company to its own respective creator and owner
+app.post('/api/companies/force-creator-attribution', authenticateToken, (req: any, res: any) => {
+  const fullDb = readFullDB();
+  ensureCompanyOwnershipAndCreator(fullDb);
+  writeFullDB(fullDb);
+
+  const userCompanies = getUserCompanies(fullDb, req.user);
+  res.json({
+    success: true,
+    message: 'Attribution des créateurs et propriétaires respectifs appliquée avec succès.',
+    companiesList: userCompanies.map(c => formatCompanyListItem(c, fullDb))
+  });
+});
+
 
 // ==================== SUPPORT TICKETS ====================
 
 // Get tickets (Super Admin sees all, Admin sees company tickets)
 app.get('/api/tickets', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
-  const isSuperAdmin = isSuperAdminUser(req.user) || req.query.admin === 'true' || req.user?.role === 'SUPER_ADMIN';
+  const isSuperAdmin = isSuperAdminUser(req.user) || req.user?.role === 'SUPER_ADMIN';
   
-  if (!fullDb.supportTickets || fullDb.supportTickets.length === 0) {
-    fullDb.supportTickets = [...DEFAULT_SAMPLE_TICKETS];
-    writeFullDB(fullDb);
+  if (!fullDb.supportTickets) {
+    fullDb.supportTickets = [];
   }
   
   if (isSuperAdmin) {
     return res.json({ success: true, tickets: fullDb.supportTickets });
   } else {
-    // Admin user: return tickets for their user / active company
+    // Admin user: return tickets for their user
     const userTickets = fullDb.supportTickets.filter((t: any) => t.userId === req.user.id);
-    return res.json({ success: true, tickets: userTickets.length > 0 ? userTickets : fullDb.supportTickets });
+    return res.json({ success: true, tickets: userTickets });
   }
 });
 
@@ -4480,17 +4885,20 @@ app.put('/api/tickets/:id/status', authenticateToken, (req: any, res) => {
 
 // 404 for unhandled API routes
 app.use('/api', (req: any, res: any) => {
+  const fullDb = readFullDB();
   res.status(404).json({ error: `Route API non trouvée: ${req.method} ${req.originalUrl}` });
 });
 
 // Global error handler for API routes
 app.use('/api', (err: any, req: any, res: any, next: any) => {
+  const fullDb = readFullDB();
   console.error('API Error:', err);
   res.status(500).json({ error: 'Erreur interne du serveur.', details: err.message });
 });
 
 // Handle dev preview cookie check
 app.get('/__cookie_check.html', (req, res) => {
+  const fullDb = readFullDB();
   res.send('<html><body><script>window.location.href = new URLSearchParams(window.location.search).get("return_url") || "/";</script></body></html>');
 });
 
@@ -4508,6 +4916,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
+  const fullDb = readFullDB();
     const distPath = path.resolve(
       fs.existsSync(path.join(APP_ROOT, 'dist'))
         ? path.join(APP_ROOT, 'dist')
@@ -4517,6 +4926,7 @@ async function startServer() {
     );
     app.use(express.static(distPath));
     app.get('*', (req: any, res: any) => {
+  const fullDb = readFullDB();
       const indexPath = path.resolve(distPath, 'index.html');
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);

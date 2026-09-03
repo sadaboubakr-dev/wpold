@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, UserRole, CustomRole } from '../types';
+import { User, UserRole, CustomRole, UserSubscription, SaaSPlatformSettings } from '../types';
 import RolesManager from './RolesManager';
 import { useAuth } from '../contexts/AuthContext';
 import { parseJsonSafe } from '../utils/apiUtils';
@@ -34,10 +34,13 @@ import {
   DialogActions,
   CircularProgress,
   Alert,
+  AlertTitle,
   Fade,
   Card,
   CardContent,
-  Divider
+  Divider,
+  LinearProgress,
+  Stack
 } from '@mui/material';
 
 import {
@@ -54,7 +57,9 @@ import {
   WarningAmberRounded as WarningIcon,
   Close as CloseIcon,
   CheckCircleOutlined as CheckIcon,
-  PhoneOutlined as PhoneIcon
+  PhoneOutlined as PhoneIcon,
+  FlashOn as FlashOnIcon,
+  AutoAwesome as SparklesIcon
 } from '@mui/icons-material';
 
 // Helper to generate consistent avatar background colors
@@ -67,7 +72,17 @@ function getAvatarColor(name: string) {
   return colors[Math.abs(hash) % colors.length];
 }
 
-export default function Users() {
+interface UsersProps {
+  subscription?: UserSubscription;
+  saasSettings?: SaaSPlatformSettings;
+  onOpenUpgradeModal?: (msg?: string) => void;
+}
+
+export default function Users({
+  subscription,
+  saasSettings,
+  onOpenUpgradeModal
+}: UsersProps = {}) {
   const [usersList, setUsersList] = useState<User[]>([]);
   const [isCreating, setIsCreating] = useState(false);
   const [activeTab, setActiveTab] = useState<'users' | 'roles'>('users');
@@ -157,6 +172,15 @@ export default function Users() {
         body: JSON.stringify({ name, email, phone: phone.trim() || undefined, password, role })
       });
       const data = await parseJsonSafe<any>(res);
+      if (res.status === 403 && data?.upgradeRequired) {
+        if (onOpenUpgradeModal) {
+          onOpenUpgradeModal(data.error);
+        } else {
+          window.dispatchEvent(new CustomEvent("upgrade-required", { detail: data }));
+        }
+        setFeedback({ type: 'error', message: data.error || 'Limite d\'utilisateurs atteinte' });
+        return;
+      }
       if (res.ok && data && data.success) {
         setUsersList(data.users);
         setIsCreating(false);
@@ -241,6 +265,14 @@ export default function Users() {
     );
   }
 
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const plans = saasSettings?.plans || [];
+  const activePlanId = subscription?.planId || 'free';
+  const currentPlan = plans.find(p => p.id === activePlanId) || plans[0];
+  const maxUsers = subscription?.customMaxUsers ?? currentPlan?.maxUsers ?? 1;
+  const countUsers = usersList.length;
+  const isAtUserLimit = !isSuperAdmin && maxUsers !== -1 && countUsers >= maxUsers;
+
   return (
     <Box sx={{ p: { xs: 2, sm: 3, md: 4 }, maxWidth: 1280, mx: 'auto' }}>
       
@@ -258,30 +290,172 @@ export default function Users() {
           </Typography>
         </Box>
 
-        {activeTab === 'users' && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          {!isSuperAdmin && (
+            <Paper
+              elevation={0}
+              sx={{
+                display: { xs: 'none', sm: 'flex' },
+                alignItems: 'center',
+                gap: 1.5,
+                px: 2,
+                py: 1,
+                borderRadius: 3,
+                border: '1px solid',
+                borderColor: isAtUserLimit ? 'warning.main' : 'divider',
+                bgcolor: isAtUserLimit
+                  ? (theme) => (theme.palette.mode === 'dark' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(245, 158, 11, 0.08)')
+                  : 'background.paper'
+              }}
+            >
+              <FlashOnIcon
+                sx={{
+                  fontSize: 18,
+                  color: isAtUserLimit ? 'warning.main' : 'primary.main'
+                }}
+              />
+              <Box sx={{ minWidth: 100 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.primary' }}>
+                    Équipe : {countUsers} / {maxUsers === -1 ? 'Illimités' : maxUsers}
+                  </Typography>
+                  <Chip
+                    label={currentPlan?.name?.split(' ')[0] || 'Plan'}
+                    size="small"
+                    color={isAtUserLimit ? 'warning' : 'default'}
+                    variant={isAtUserLimit ? 'filled' : 'outlined'}
+                    sx={{ height: 18, fontSize: '0.625rem', fontWeight: 800 }}
+                  />
+                </Box>
+                {maxUsers !== -1 && (
+                  <LinearProgress
+                    variant="determinate"
+                    value={Math.min(100, (countUsers / maxUsers) * 100)}
+                    color={isAtUserLimit ? 'warning' : 'primary'}
+                    sx={{ height: 4, borderRadius: 2, mt: 0.5 }}
+                  />
+                )}
+              </Box>
+            </Paper>
+          )}
+
+          {activeTab === 'users' && (
+            <Button
+              variant={isCreating ? "outlined" : "contained"}
+              color={isCreating ? "inherit" : "primary"}
+              startIcon={isCreating ? <CloseIcon /> : <PersonAddIcon />}
+              onClick={() => {
+                if (!isCreating && isAtUserLimit) {
+                  if (onOpenUpgradeModal) {
+                    onOpenUpgradeModal(`Vous avez atteint la limite de ${maxUsers} utilisateur(s) sur votre forfait actuel (${currentPlan?.name || 'Gratuit'}).`);
+                  } else {
+                    window.dispatchEvent(new CustomEvent("upgrade-required", {
+                      detail: {
+                        error: `Vous avez atteint la limite de ${maxUsers} utilisateur(s) sur votre forfait actuel (${currentPlan?.name || 'Gratuit'}).`,
+                        limitType: 'users',
+                        currentLimit: maxUsers,
+                        currentPlan: currentPlan?.name
+                      }
+                    }));
+                  }
+                  return;
+                }
+                setIsCreating(!isCreating);
+                setFeedback(null);
+              }}
+              sx={{
+                borderRadius: 2.5,
+                px: 2.5,
+                py: 1.2,
+                minHeight: 44,
+                width: { xs: '100%', sm: 'auto' },
+                fontWeight: 700,
+                boxShadow: isCreating ? 'none' : '0 4px 12px rgba(0, 150, 75, 0.25)',
+                textTransform: 'none'
+              }}
+            >
+              {isCreating ? 'Annuler' : 'Nouvel Utilisateur'}
+            </Button>
+          )}
+        </Box>
+      </Box>
+
+      {/* Subscription Limit Warning Banner for Users using MUI Alert */}
+      {isAtUserLimit && !isCreating && activeTab === 'users' && (
+        <Alert
+          severity="warning"
+          variant="outlined"
+          icon={<FlashOnIcon fontSize="medium" sx={{ color: 'warning.main' }} />}
+          sx={{
+            mb: 3,
+            borderRadius: 3.5,
+            borderWidth: 1.5,
+            bgcolor: (theme) =>
+              theme.palette.mode === 'dark' ? 'rgba(245, 158, 11, 0.08)' : 'rgba(245, 158, 11, 0.05)',
+            boxShadow: '0 8px 24px -6px rgba(245, 158, 11, 0.15)',
+            p: { xs: 2, sm: 2.5 },
+            '& .MuiAlert-message': {
+              width: '100%',
+              display: 'flex',
+              flexDirection: { xs: 'column', md: 'row' },
+              alignItems: { xs: 'flex-start', md: 'center' },
+              justifyContent: 'space-between',
+              gap: 2
+            }
+          }}
+        >
+          <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+              <AlertTitle sx={{ fontWeight: 900, mb: 0, fontSize: '0.9375rem' }}>
+                Plafond d'utilisateurs atteint ({countUsers} / {maxUsers})
+              </AlertTitle>
+              <Chip
+                label={currentPlan?.name || 'Plan Gratuit'}
+                size="small"
+                color="warning"
+                sx={{ height: 20, fontSize: '0.6875rem', fontWeight: 800 }}
+              />
+            </Box>
+            <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 700, lineHeight: 1.5 }}>
+              Votre forfait actuel ne vous permet plus d'ajouter de nouveaux collaborateurs ou comptables. Passez à une formule supérieure pour débloquer le travail d'équipe.
+            </Typography>
+          </Box>
+
           <Button
-            variant={isCreating ? "outlined" : "contained"}
-            color={isCreating ? "inherit" : "primary"}
-            startIcon={isCreating ? <CloseIcon /> : <PersonAddIcon />}
+            variant="contained"
+            color="warning"
+            size="medium"
+            startIcon={<SparklesIcon />}
             onClick={() => {
-              setIsCreating(!isCreating);
-              setFeedback(null);
+              if (onOpenUpgradeModal) {
+                onOpenUpgradeModal(`Votre formule (${currentPlan?.name}) est limitée à ${maxUsers} collaborateur(s). Choisissez une formule supérieure pour inviter votre équipe.`);
+              } else {
+                window.dispatchEvent(new CustomEvent("upgrade-required", {
+                  detail: {
+                    error: `Votre formule (${currentPlan?.name}) est limitée à ${maxUsers} collaborateur(s).`,
+                    limitType: 'users',
+                    currentLimit: maxUsers,
+                    currentPlan: currentPlan?.name
+                  }
+                }));
+              }
             }}
             sx={{
               borderRadius: 2.5,
-              px: 2.5,
-              py: 1.2,
-              minHeight: 44,
-              width: { xs: '100%', sm: 'auto' },
-              fontWeight: 700,
-              boxShadow: isCreating ? 'none' : '0 4px 12px rgba(0, 150, 75, 0.25)',
-              textTransform: 'none'
+              px: 3,
+              py: 1,
+              fontWeight: 800,
+              textTransform: 'none',
+              fontSize: '0.8125rem',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.35)'
             }}
           >
-            {isCreating ? 'Annuler' : 'Nouvel Utilisateur'}
+            Mettre à niveau mon forfait
           </Button>
-        )}
-      </Box>
+        </Alert>
+      )}
 
       {/* Navigation Tabs */}
       <Paper elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, mb: 3, p: 0.5, bgcolor: 'background.paper', width: { xs: '100%', sm: 'fit-content' } }}>

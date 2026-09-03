@@ -30,6 +30,8 @@ export interface FactureItem {
   quantity: number;
   unitPrice: number;
   tvaRate: number; // 0, 9, or 19
+  categorieAchat?: string; // e.g. '380', '606', '2183'
+  compteAchat?: string;
 }
 
 export interface Facture {
@@ -51,10 +53,13 @@ export interface Facture {
   isAccounted: boolean;
   journalEntryId?: string;
   paymentJournalEntryId?: string;
+  categorieAchat?: string; // e.g. '380', '381', '382', '604', '605', '606', '611', '613', '615', '616', '622', '623', '626', '204', '213', '215', '2182', '2183', '2184'
+  compteAchat?: string; // Compte SCF principal d'imputation (ex: '380', '606', '2183')
 }
 
 export interface EnterpriseInfo {
   nom: string;
+  formeJuridique?: string;
   adresse: string;
   wilaya?: string;
   daira?: string;
@@ -65,7 +70,9 @@ export interface EnterpriseInfo {
   rc: string;
   ai: string;
   exercice: string;
-  regime: 'REEL' | 'IFU'; // Réel is G50, IFU is G12
+  regime: 'REEL' | 'IFU';
+  typeImpots?: 'IRG' | 'IBS';
+  tauxIbs?: 19 | 23 | 26; // Réel is G50, IFU is G12
   ifuRate: number; // e.g. 5 for sales, 12 for services
   logo?: string; // Base64 logo
   logoScaleLogin?: number; // Size scale for the logo on login page (percentage)
@@ -80,10 +87,18 @@ export interface EnterpriseInfo {
 export interface CompanyListItem {
   id: string;
   ownerId?: string;
+  ownerName?: string;
+  ownerEmail?: string;
+  createdBy?: string;
+  creatorName?: string;
+  creatorEmail?: string;
   authorizedUsers?: string[];
   nom: string;
+  formeJuridique?: string;
   nif: string;
   regime: 'REEL' | 'IFU';
+  typeImpots?: 'IRG' | 'IBS';
+  tauxIbs?: 19 | 23 | 26;
   exercice: string;
 }
 
