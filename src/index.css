@@ -611,8 +611,24 @@ body {
     border-top: 1px dashed #a1a1aa;
     padding-top: 15px;
   }
-}
 
+  /* Force the g50-print-container to behave correctly during native print */
+  .pdf-export-mode#g50-print-container {
+    position: static !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    z-index: auto !important;
+    display: block !important;
+  }
+  .pdf-export-mode [id^="g50-page-"] {
+    width: 100% !important;
+    max-width: none !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    margin: 0 !important;
+  }
+}
 
 /* Explicit export mode for dom-to-image-more to match print styles */
 .pdf-export-mode {
@@ -998,22 +1014,22 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 
 /* Enlarge text slightly in PDF export for readability without breaking layout */
 .pdf-export-mode [class*="text-[7.5px]"],
-.pdf-export-mode [class*="text-[8px]"] {
-  font-size: 9px !important;
-  line-height: 1.1 !important;
-}
+.pdf-export-mode [class*="text-[8px]"],
 .pdf-export-mode [class*="text-[9px]"],
-.pdf-export-mode [class*="text-[10px]"] {
+.pdf-export-mode [class*="text-[10px]"],
+.pdf-export-mode [class*="text-[11px]"],
+.pdf-export-mode [class*="text-[12px]"],
+.pdf-export-mode .text-xs,
+.pdf-export-mode .text-sm {
   font-size: 11.5px !important;
-  line-height: 1.15 !important;
-}
-.pdf-export-mode [class*="text-[11px]"] {
-  font-size: 12.5px !important;
   line-height: 1.2 !important;
 }
-.pdf-export-mode [class*="text-[12px]"] {
-  font-size: 13.5px !important;
-  line-height: 1.2 !important;
+
+/* Fix flex child width overflow causing tables to be wider than A4 */
+.pdf-export-mode .flex-1 {
+  min-width: 0 !important;
+  white-space: normal !important;
+  word-break: break-word !important;
 }
 
 /* Enlarge character boxes slightly to fit text */

@@ -2153,7 +2153,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
         {/* Form SubTab (Main Layout matching BilanTCR) */}
         {subTab === 'form' && (
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 print:block">
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 print:hidden">
             {/* Left Sidebar Controls (BilanTCR Style) */}
             <div className="lg:col-span-1 space-y-4 print:hidden">
               <div className="bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-slate-200 dark:border-zinc-800/80 shadow-xs space-y-4">
@@ -2703,7 +2703,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
       </div>
 
       {/* Hidden Print Container for PDF generation (Exact Cerfa 10 Pages) */}
-      <div id="g50-print-container" className="hidden pdf-export-mode bg-white">
+      <div id="g50-print-container" className="hidden print:block pdf-export-mode bg-white">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => (
           <div id={`g50-page-${p}`} key={p} className="page-break-after-always bg-white w-full h-[297mm] overflow-hidden p-8" style={{ width: '210mm', minHeight: '297mm', margin: '0 auto' }}>
             {renderOfficialPageContent(p)}
