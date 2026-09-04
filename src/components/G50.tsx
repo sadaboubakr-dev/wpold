@@ -242,7 +242,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
           pixelRatio: 2, // for better resolution
           // fontEmbedCSS: '', // Bypass CSSRules cross-origin errors
           style: {
-            width: '1123px', // Force A4 width in pixels
+            width: '794px', // Force portrait A4 width in pixels
           }
         });
         
@@ -251,14 +251,28 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         }
         firstPage = false;
         
-        const margin = 10;
-        const availableWidth = pdfWidth - 2 * margin;
+        const marginX = 6;
+        const marginTop = 6;
+        const availableWidth = pdfWidth - 2 * marginX;
+        const availableHeight = pdfHeight - marginTop - 6;
         
         const imgProps = pdf.getImageProperties(dataUrl);
         const imgRatio = imgProps.height / imgProps.width;
-        const renderHeight = availableWidth * imgRatio;
         
-        pdf.addImage(dataUrl, 'JPEG', margin, margin, availableWidth, renderHeight);
+        // Élargir au maximum disponible
+        let renderWidth = availableWidth;
+        let renderHeight = availableWidth * imgRatio;
+        
+        // Si la hauteur atteint le maximum de la page, adapter la hauteur sans rétrécir la largeur (ne pas bloquer le ratio)
+        if (renderHeight > availableHeight) {
+          renderHeight = availableHeight;
+        }
+        
+        // Positionner le tableau en haut (au-dessus) de la page
+        const xOffset = marginX;
+        const yOffset = marginTop;
+        
+        pdf.addImage(dataUrl, 'JPEG', xOffset, yOffset, renderWidth, renderHeight);
       }
       
       const filename = `G50_${enterprise.nom}_${new Date().toISOString().split('T')[0]}.pdf`;
@@ -1072,7 +1086,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
               {/* Page 1 Form Table */}
             <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Catégorie de revenus soumis à la retenue à la source (IRG)</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Revenus imposables</div>
@@ -1152,7 +1166,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             {/* Traitements et salaires */}
             <div className="space-y-2 print:space-y-0">
               <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Désignation</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Montant Imposable</div>
@@ -1183,7 +1197,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             {/* Solde de liquidation IRG */}
             <div className="space-y-2 pt-4 print:pt-2">
               <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Désignation</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Montant</div>
@@ -1227,7 +1241,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
               </h3>
             </div>
             <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Désignation</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Montant Imposable</div>
@@ -1290,7 +1304,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             </div>
 
             <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Désignation / Régime paiement mensuel</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Base Imposable / calcul</div>
@@ -1393,7 +1407,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             </div>
 
             <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Désignation de la taxe</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Base d’Imposition</div>
@@ -1435,7 +1449,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             </div>
 
             <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                 <div className="flex-1 px-3 text-left flex items-center">Détail des opérations assujetties à la TVA</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">CA Imposable (HT)</div>
@@ -1494,7 +1508,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 B/ Déductions à Opérer
               </h4>
               <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Détail des déductions autorisées</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Base calculable</div>
@@ -1521,7 +1535,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 TVA à Payer ou à Reporter
               </h4>
               <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+                <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                   <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Code</div>
                   <div className="flex-1 px-3 text-left flex items-center">Règlement final TVA</div>
                   <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">-</div>
@@ -1558,7 +1572,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
             {/* Recapitulation Table */}
             <div className="border border-zinc-300 rounded-2xl overflow-x-auto print:overflow-hidden print:border-[#164e8c] print:border-[1.5px] print:rounded-2xl shadow-sm bg-white">
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[9px] font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary print:text-[11px]">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 font-black text-primary uppercase tracking-wider py-2 print:py-0.5 print:bg-[#f0f5fa] print:text-primary print:border-primary text-[9px] print:text-[11px]">
                 <div className="w-14 text-center shrink-0 border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Ligne</div>
                 <div className="flex-1 px-3 text-left flex items-center">Nature des taxes et impôts liquidés</div>
                 <div className="w-40 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Compte d'Imputation</div>
@@ -2705,7 +2719,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
       {/* Hidden Print Container for PDF generation (Exact Cerfa 10 Pages) */}
       <div id="g50-print-container" className="hidden print:block pdf-export-mode bg-white">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => (
-          <div id={`g50-page-${p}`} key={p} className="page-break-after-always bg-white w-full h-[297mm] overflow-hidden p-8" style={{ width: '210mm', minHeight: '297mm', margin: '0 auto' }}>
+          <div id={`g50-page-${p}`} key={p} className="page-break-after-always bg-white w-full px-6 pt-2 pb-6" style={{ width: '210mm', margin: '0 auto' }}>
             {renderOfficialPageContent(p)}
           </div>
         ))}

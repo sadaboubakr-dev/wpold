@@ -522,9 +522,12 @@ body {
 
 
 /* --- Official High-Fidelity Printing Rules for G50 Form --- */
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
-
-
   /* Hide unnecessary UI wrappers, drawer/sidebar navigation, headers, inputs, buttons, and decorative elements */
   nav, 
   aside, 
@@ -538,6 +541,7 @@ body {
   button {
     display: none !important;
   }
+
   input, select {
     background: transparent !important;
     border: none !important;
@@ -545,11 +549,9 @@ body {
     appearance: none !important;
     -webkit-appearance: none !important;
     box-shadow: none !important;
-  
   }
 
   /* Reset all background colors, gradients, and shadows to enable clean ink-friendly printing on A4 paper */
-
 
   /* Override explicit light-theme white text rules to ensure crisp contrast on print */
   .light h1, .light h2, .light h3, .light h4, .light h5, .light span, .light div, .light td, .light p {
@@ -564,7 +566,7 @@ body {
   [component="main"] {
     background-color: #ffffff !important;
     margin: 0 !important;
-  
+    padding: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
@@ -578,7 +580,7 @@ body {
   [component="main"], 
   main {
     margin: 0 !important;
-    padding: 0.5in !important; /* Perfect margins for A4 paper */
+    padding: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
   }
@@ -612,21 +614,43 @@ body {
     padding-top: 15px;
   }
 
-  /* Force the g50-print-container to behave correctly during native print */
+  /* Force the g50-print-container to behave correctly during native print - EXACT 10 PAGES */
+  #g50-print-container,
   .pdf-export-mode#g50-print-container {
     position: static !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
     z-index: auto !important;
     display: block !important;
   }
+
+  #g50-print-container [id^="g50-page-"],
   .pdf-export-mode [id^="g50-page-"] {
-    width: 100% !important;
-    max-width: none !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
+    min-height: 297mm !important;
+    height: 297mm !important;
+    max-height: 297mm !important;
+    box-sizing: border-box !important;
     page-break-after: always !important;
     break-after: page !important;
-    margin: 0 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    overflow: hidden !important;
+    margin: 0 auto !important;
+    padding: 6mm 10mm !important;
+    background-color: #ffffff !important;
+  }
+
+  #g50-print-container [id^="g50-page-"]:last-child,
+  #g50-print-container #g50-page-10,
+  .pdf-export-mode [id^="g50-page-"]:last-child,
+  .pdf-export-mode #g50-page-10 {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 }
 
@@ -652,13 +676,12 @@ body {
 .pdf-export-mode .border-zinc-800\/80, .pdf-export-mode .border-zinc-850\/60 {
   border: none !important;
 }
-.pdf-export-mode .rounded-2xl {
-  border-radius: 0 !important;
-}
 .pdf-export-mode table {
   border-collapse: collapse !important;
   width: 100% !important;
   border: 1px solid #000000 !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
 }
 .pdf-export-mode th,
 .pdf-export-mode td {
@@ -671,16 +694,19 @@ body {
   color: #000000 !important;
   font-weight: bold !important;
 }
-.pdf-export-mode .rounded-2xl, .pdf-export-mode .rounded-3xl {
-  border-radius: 0 !important;
+
+/* Ensure rounded corners on tables & sections in PDF and UI */
+.rounded-2xl,
+.rounded-3xl,
+.rounded-xl,
+.pdf-export-mode .rounded-2xl,
+.pdf-export-mode .rounded-3xl,
+.pdf-export-mode .rounded-xl,
+.pdf-export-mode .rounded-\[15px\] {
+  border-radius: 14px !important;
+  overflow: hidden !important;
 }
-.pdf-export-mode .border-zinc-800\/80 {
-  border: none !important;
-}
-.pdf-export-mode .overflow-hidden {
-  border: none !important;
-  border-radius: 0 !important;
-}
+
 .pdf-export-mode * {
   color: #000000 !important;
 }
@@ -857,9 +883,9 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
-  width: 1123px !important;
-  min-width: 1123px !important;
-  max-width: 1123px !important;
+  width: 794px !important;
+  min-width: 794px !important;
+  max-width: 794px !important;
   z-index: -9999 !important;
   display: block !important;
   opacity: 1 !important;
@@ -870,8 +896,8 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 
 
 .pdf-export-mode [id^="g50-page-"] {
-  width: 1123px !important;
-  max-width: 1123px !important;
+  width: 794px !important;
+  max-width: 794px !important;
   margin: 0 auto !important;
   background-color: #ffffff !important;
   color: #000000 !important;
@@ -987,74 +1013,43 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   color: #164e8c !important;
 }
 
-/* Force 100% width on elements that might collapse */
-.pdf-export-mode [class*="min-w-[600px]"] {
-  min-width: 100% !important;
-  width: 100% !important;
-}
-
-/* Force standard desktop table spacing and fonts */
-.pdf-export-mode table th,
-.pdf-export-mode table td {
-  padding: 3px 6px !important;
-  font-size: 12px !important;
-  line-height: 1.2 !important;
-}
-
-.pdf-export-mode table th {
-  font-size: 11px !important;
-  text-transform: uppercase !important;
-}
-
-/* Hide horizontal scroll wrappers and add border radius for rounded tables */
+/* Hide horizontal scroll wrappers */
 .pdf-export-mode .overflow-x-auto {
   overflow: hidden !important;
-  border-radius: 12px !important;
 }
 
-/* Enlarge text slightly in PDF export for readability without breaking layout */
-.pdf-export-mode [class*="text-[7.5px]"],
-.pdf-export-mode [class*="text-[8px]"],
-.pdf-export-mode [class*="text-[9px]"],
-.pdf-export-mode [class*="text-[10px]"],
-.pdf-export-mode [class*="text-[11px]"],
-.pdf-export-mode [class*="text-[12px]"],
-.pdf-export-mode .text-xs,
-.pdf-export-mode .text-sm {
-  font-size: 11.5px !important;
-  line-height: 1.2 !important;
+/* Force table text to 14px everywhere */
+[class*="min-w-[600px]"],
+[class*="min-w-[600px]"] *,
+.pdf-export-mode [class*="min-w-[600px]"],
+.pdf-export-mode [class*="min-w-[600px]"] * {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
 }
 
-/* Fix flex child width overflow causing tables to be wider than A4 */
-.pdf-export-mode .flex-1 {
-  min-width: 0 !important;
-  white-space: normal !important;
-  word-break: break-word !important;
-}
-
-/* Enlarge character boxes slightly to fit text */
-.pdf-export-mode .w-4\.5 {
-  width: 16px !important;
-}
-.pdf-export-mode .h-5 {
-  height: 18px !important;
-}
-
-/* Prevent text overflow in tables */
-.pdf-export-mode table,
+/* AUTO FIT TABLES FOR PDF EXPORT */
 .pdf-export-mode [class*="min-w-[600px]"] {
-  white-space: normal !important;
-  word-break: break-word !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
-/* Ensure padding is minimal in official rows to prevent height issues */
-.pdf-export-mode .py-2,
-.pdf-export-mode .py-1\.5 {
-  padding-top: 0.15rem !important;
-  padding-bottom: 0.15rem !important;
+/* Allow text to wrap and columns to shrink below their min-content size to fit the A4 page */
+.pdf-export-mode [class*="min-w-[600px]"] > div {
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+  min-width: 0 !important;
+  flex-shrink: 1 !important;
 }
-.pdf-export-mode .py-1 {
-  padding-top: 0.1rem !important;
-  padding-bottom: 0.1rem !important;
+
+/* Explicit rounded corners for all table wrappers in print and PDF export */
+.pdf-export-mode [class*="rounded-2xl"],
+.pdf-export-mode [class*="rounded-xl"],
+.pdf-export-mode .border.rounded-2xl,
+[class*="rounded-2xl"] {
+  border-radius: 14px !important;
+  overflow: hidden !important;
 }
+
 

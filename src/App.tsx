@@ -2200,7 +2200,7 @@ export default function App() {
         >
           {/* Top Info Bar (Desktop & Tablet) - Classique & Simple */}
           {!isPresentationTab && (!isMobile ? (
-            <Box sx={{ 
+            <Box className="print:hidden" sx={{ 
               display: 'flex', 
               justifyContent: 'space-between', 
               alignItems: 'center', 
@@ -2368,7 +2368,7 @@ export default function App() {
             </Box>
           ) : (
             /* Mobile Quick Info Bar - Simple & Classique */
-            <Box sx={{ 
+            <Box className="print:hidden" sx={{ 
               display: 'flex', 
               alignItems: 'center', 
               justifyContent: 'space-between', 
