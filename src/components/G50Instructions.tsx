@@ -483,7 +483,7 @@ export default function G50Instructions() {
                 {recapMapping
                   .filter(r => matchesSearch(r.line) || matchesSearch(r.source) || matchesSearch(r.label))
                   .map((r, idx) => (
-                    <tr key={idx} className="hover:bg-zinc-850/10">
+                    <tr key={idx} className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                       <td className="px-4 py-3 font-sans font-black text-center text-primary print:text-black">{r.line.split('.')[0]}</td>
                       <td className="px-4 py-3 font-sans font-bold text-black print:text-black">{r.line.substring(3)}</td>
                       <td className="px-4 py-3 text-black print:text-black font-extrabold">{r.code}</td>

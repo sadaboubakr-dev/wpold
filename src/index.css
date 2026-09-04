@@ -1046,10 +1046,43 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 /* Explicit rounded corners for all table wrappers in print and PDF export */
 .pdf-export-mode [class*="rounded-2xl"],
 .pdf-export-mode [class*="rounded-xl"],
-.pdf-export-mode .border.rounded-2xl,
-[class*="rounded-2xl"] {
+.pdf-export-mode .border.rounded-2xl {
   border-radius: 14px !important;
   overflow: hidden !important;
 }
+
+/* Forced Natural Touch Pan-X & Kinetic Momentum Scrolling for Mobile & Tablet */
+.touch-pan-x,
+.overflow-x-auto,
+[class*="overflow-x-auto"] {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
+  overscroll-behavior-x: contain !important;
+  scroll-behavior: smooth;
+}
+
+/* Subtle scrollbars that never obstruct touch gestures */
+.touch-pan-x::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar {
+  height: 6px;
+}
+
+.touch-pan-x::-webkit-scrollbar-track,
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.touch-pan-x::-webkit-scrollbar-thumb,
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+.touch-pan-x::-webkit-scrollbar-thumb:hover,
+.overflow-x-auto::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.6);
+}
+
 
 

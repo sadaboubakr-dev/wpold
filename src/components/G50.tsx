@@ -1,13 +1,13 @@
 import { toJpeg } from "html-to-image";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Facture, Ecriture, EnterpriseInfo, DeclarationG50 } from '../types';
 import { 
-  Save, List, History, FileText, Percent, Info, AlertTriangle, Printer, Calendar, 
+  Save, Send, List, History, FileText, Percent, Info, AlertTriangle, Printer, Calendar, 
   CheckSquare, X, ShieldAlert, ShieldCheck, Check, AlertCircle, ThumbsUp, RefreshCw, 
   BookOpen, Download, CheckCircle, Edit2, Trash2, Calculator, Sparkles, Layers, 
   ChevronLeft, ChevronRight, TrendingUp, DollarSign, Receipt, CreditCard, LayoutDashboard, 
   Building2, Briefcase, CheckCircle2, PenTool, Coins, Users, Scale, FileSpreadsheet, 
-  ArrowRight, ArrowLeft, Sliders, Hash, Stamp, HelpCircle, Landmark, CheckCheck
+  ArrowRight, ArrowLeft, Sliders, Hash, Stamp, HelpCircle, Landmark, CheckCheck, ChevronUp, ChevronDown
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import G50Instructions from './G50Instructions';
@@ -32,6 +32,7 @@ export interface ComplianceCheckResult {
 export default React.memo(function G50({ factures, ecritures, enterprise }: G50Props) {
   const { token } = useAuth();
   const [subTab, setSubTab] = useState<'form' | 'guide' | 'history'>('form');
+  const [isSettingsExpanded, setIsSettingsExpanded] = useState<boolean>(true);
   const [selectedMonth, setSelectedMonth] = useState<string>('2026-06'); // June 2026 as default corresponding to default data
   const [tapRate, setTapRate] = useState<number>(0); // Recent Algerian finance laws abolished TAP for most sectors
   const [previousTvaCredit, setPreviousTvaCredit] = useState<number>(15000); // Prior carried forward TVA
@@ -40,6 +41,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
   const [formLayout, setFormLayout] = useState<'clean' | 'official'>('clean');
   const [officialPage, setOfficialPage] = useState<number>(1);
   const [isExporting, setIsExporting] = useState<boolean>(false);
+
   const [customOfficialValues, setCustomOfficialValues] = useState<Record<string, number>>({
     E1M10_base: 0,
     E1M20_base: 0,
@@ -237,9 +239,9 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         
         // We use html-to-image to bypass html2canvas oklab parsing bug
         const dataUrl = await toJpeg(pageElement, {
-          quality: 1,
+          quality: 0.75, // Reduce quality for significantly smaller file size
           backgroundColor: '#ffffff',
-          pixelRatio: 2, // for better resolution
+          pixelRatio: 1.5, // 1.5x resolution for a good balance of crispness and size (down from 2x)
           // fontEmbedCSS: '', // Bypass CSSRules cross-origin errors
           style: {
             width: '794px', // Force portrait A4 width in pixels
@@ -272,7 +274,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         const xOffset = marginX;
         const yOffset = marginTop;
         
-        pdf.addImage(dataUrl, 'JPEG', xOffset, yOffset, renderWidth, renderHeight);
+        pdf.addImage(dataUrl, 'JPEG', xOffset, yOffset, renderWidth, renderHeight, undefined, 'FAST');
       }
       
       const filename = `G50_${enterprise.nom}_${new Date().toISOString().split('T')[0]}.pdf`;
@@ -919,9 +921,9 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
   const renderCharBoxes = (val: string, length: number) => {
     const chars = val ? val.toUpperCase().padEnd(length, ' ').substring(0, length).split('') : Array(length).fill(' ');
     return (
-      <div className="flex gap-[1px] md:gap-1">
+      <div className="flex gap-[1px] items-center">
         {chars.map((c, i) => (
-          <span key={i} className="w-[14px] h-[16px] md:w-5 md:h-6 flex items-center justify-center border border-zinc-400 bg-white font-mono text-[9px] md:text-xs font-black text-black print:border-zinc-400 print:bg-white print:text-black print:text-[9px] print:w-[13px] print:h-[15px]">
+          <span key={i} className="w-[14px] h-[17px] sm:w-[16px] sm:h-[19px] md:w-[17px] md:h-[20px] flex items-center justify-center border border-zinc-400 bg-white font-mono text-[12px] font-black text-black print:border-zinc-400 print:bg-white print:text-black print:text-[9px] print:w-[13px] print:h-[15px] shrink-0">
             {c.trim() === '' ? '\u00A0' : c}
           </span>
         ))}
@@ -938,7 +940,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
   const renderOfficialRow = (code: string, desc: string | React.ReactNode, baseKey: string, rateStr: string, amt: number, isComputed: boolean = false) => {
     return (
-      <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 border-b border-zinc-300 text-[10px] print:text-[11px] hover:bg-zinc-100/60 print:hover:bg-transparent print:border-[#164e8c]">
+      <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 border-b border-zinc-300 text-[10px] print:text-[11px] hover:bg-emerald-50 print:hover:bg-transparent print:border-[#164e8c]">
         <div className="w-14 shrink-0 font-black text-center border-r border-zinc-300 flex items-center justify-center bg-white text-black print:text-black print:border-[#164e8c] print:bg-white text-[8px] uppercase tracking-wide">
           {code}
         </div>
@@ -1031,24 +1033,24 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
             {/* Second Section: Enterprise Details */}
             <div className="border-[1.5px] border-[#164e8c] rounded-[15px] p-3 text-[#164e8c] space-y-3 relative text-[11px] font-sans">
-              <div className="flex flex-wrap md:flex-nowrap justify-between items-end gap-2">
-                <div className="flex items-center gap-1">
-                  <span className="font-bold text-[9px] print:text-[10px] whitespace-nowrap">NIF :</span>
+              <div className="flex flex-wrap lg:flex-nowrap justify-between items-center gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                  <span className="font-bold text-[10px] sm:text-[11px] print:text-[10px] whitespace-nowrap">NIF :</span>
                   {renderCharBoxes(enterprise.nif || '', 20)}
                 </div>
-                <div className="flex items-center gap-1">
-                  <span className="font-bold text-[9px] print:text-[10px] whitespace-nowrap">FORME JURIDIQUE :</span>
+                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                  <span className="font-bold text-[10px] sm:text-[11px] print:text-[10px] whitespace-nowrap">FORME JURIDIQUE :</span>
                   {renderCharBoxes(enterprise.formeJuridique?.replace(/[^a-zA-Z]/g, '').slice(0,4) || 'SARL', 4)}
                 </div>
               </div>
 
-              <div className="flex flex-wrap md:flex-nowrap justify-between items-end gap-2">
-                <div className="flex items-center gap-1">
-                  <span className="font-bold text-[9px] print:text-[10px]">NIN:</span>
+              <div className="flex flex-wrap lg:flex-nowrap justify-between items-center gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                  <span className="font-bold text-[10px] sm:text-[11px] print:text-[10px] whitespace-nowrap">NIN:</span>
                   {renderCharBoxes(enterprise.nis || '', 15)}
                 </div>
-                <div className="flex items-center gap-1">
-                  <span className="font-bold text-[9px] print:text-[10px] whitespace-nowrap uppercase">Article d'Imposition :</span>
+                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                  <span className="font-bold text-[10px] sm:text-[11px] print:text-[10px] whitespace-nowrap uppercase">Article d'Imposition :</span>
                   {renderCharBoxes(enterprise.ai || '', 12)}
                 </div>
               </div>
@@ -1579,7 +1581,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 <div className="w-36 text-center shrink-0 border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">Montant net à payer (DA)</div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">1</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IRG / Retenue à la Source (Prestations)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
@@ -1588,7 +1590,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">2</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Revenus Capitaux Mobiliers</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
@@ -1597,7 +1599,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">3</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Revenus Locatifs</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
@@ -1606,7 +1608,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">4</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IRG / Traitements et Salaires</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
@@ -1615,7 +1617,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">5</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IRG / Professionnel</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / L1 à L8</div>
@@ -1624,7 +1626,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">6</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">IBS / Bénéfices Sociétés</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201001 / M1 à M3</div>
@@ -1633,7 +1635,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">7</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Taxe Locale de Solidarité (TLS)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
@@ -1642,7 +1644,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">8</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Droits et Taxes Indirects</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
@@ -1651,7 +1653,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">9</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Droit de Timbre sur Etat</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201002</div>
@@ -1660,7 +1662,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">10</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Nature des Autres Taxes (TAP & Formations)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 201002</div>
@@ -1669,7 +1671,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </div>
               </div>
 
-              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-zinc-50/50">
+              <div className="flex min-w-[600px] md:min-w-0 print:min-w-0 bg-white border-b border-zinc-300 text-[10px] py-1.5 print:py-0 print:border-[#164e8c] text-left hover:bg-emerald-50">
                 <div className="w-14 shrink-0 font-black text-center text-black bg-white border-r border-zinc-300 print:border-[#164e8c] flex items-center justify-center">11</div>
                 <div className="flex-1 px-3 font-semibold text-black print:text-black print:text-[11px] flex items-center">Taxe sur la Valeur Ajoutée (TVA à payer)</div>
                 <div className="w-40 shrink-0 text-center font-mono text-black border-l border-zinc-300 print:border-[#164e8c] flex items-center justify-center">C / 500020</div>
@@ -1905,14 +1907,6 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={handleRefill}
-            className="inline-flex items-center gap-2 px-3 py-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-750 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-zinc-700 shadow-xs"
-            title="Réinitialiser les ajustements et paramètres"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Réinitialiser
-          </button>
 
           <button
             onClick={runComplianceCheck}
@@ -1946,7 +1940,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
             disabled={isSaving}
             className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-primary/15 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
           >
-            {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             Enregistrer
           </button>
 
@@ -2082,8 +2076,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="overflow-x-auto scroll-smooth touch-pan-x border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
+                <table className="w-full text-left border-collapse text-xs min-w-[720px]">
                   <thead>
                     <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400">
                       <th className="p-3.5">Période / Mois</th>
@@ -2099,7 +2093,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60">
                     {declarations.map(dec => (
-                      <tr key={dec.id} className="hover:bg-slate-50 dark:hover:bg-zinc-900/60 transition-colors">
+                      <tr key={dec.id} className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                         <td className="p-3.5 font-mono font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
                           <Calendar className="w-4 h-4 text-primary" />
                           {dec.month}
@@ -2167,175 +2161,144 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
 
         {/* Form SubTab (Main Layout matching BilanTCR) */}
         {subTab === 'form' && (
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 print:hidden">
-            {/* Left Sidebar Controls (BilanTCR Style) */}
-            <div className="lg:col-span-1 space-y-4 print:hidden">
-              <div className="bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-slate-200 dark:border-zinc-800/80 shadow-xs space-y-4">
+          <div className="flex flex-col gap-6 print:hidden">
+            {/* Top Parameters Area */}
+            <div className="w-full space-y-4 print:hidden">
+              <div className="bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md p-5 rounded-2xl border border-slate-200 dark:border-zinc-800/80 shadow-xs space-y-4 transition-all">
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3">
                   <h3 className="font-black text-primary text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <Sliders className="w-4 h-4 text-primary" />
                     Ajustements & Paramètres G50
                   </h3>
-                  <Sparkles className="w-4 h-4 text-primary" />
+                  <button
+                    onClick={() => setIsSettingsExpanded(!isSettingsExpanded)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white rounded-lg text-xs font-bold transition-all cursor-pointer"
+                  >
+                    {isSettingsExpanded ? (
+                      <>
+                        Réduire <ChevronUp className="w-3.5 h-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        Afficher <ChevronDown className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                <div>
-                  <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1.5 uppercase tracking-wider flex items-center gap-1">
-                    <LayoutDashboard className="w-3.5 h-3.5 text-primary" />
-                    Format de Présentation
-                  </label>
-                  <div className="flex bg-slate-100 dark:bg-zinc-950 p-1 rounded-xl border border-slate-200 dark:border-zinc-850">
-                    <button
-                      onClick={() => setFormLayout('clean')}
-                      className={`flex-1 text-xs font-bold py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                        formLayout === 'clean' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      <LayoutDashboard className="w-3.5 h-3.5" />
-                      Moderne
-                    </button>
-                    <button
-                      onClick={() => setFormLayout('official')}
-                      className={`flex-1 text-xs font-bold py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                        formLayout === 'official' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      Cerfa (10P)
-                    </button>
-                  </div>
-                </div>
-
-                {formLayout === 'official' && (
-                  <div className="p-3 bg-slate-50 dark:bg-zinc-950/80 rounded-xl border border-primary/20 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[10px] font-black text-primary uppercase tracking-wider flex items-center gap-1">
-                        <Layers className="w-3.5 h-3.5 text-primary" />
-                        Feuillets Cerfa
+                {isSettingsExpanded && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
+                    {/* Format Section */}
+                    <div>
+                      <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1.5 uppercase tracking-wider flex items-center gap-1">
+                        <LayoutDashboard className="w-3.5 h-3.5 text-primary" />
+                        Format de Présentation
                       </label>
-                      <span className="text-[10px] font-mono font-bold text-primary">Page {officialPage}/10</span>
-                    </div>
-
-                    <div className="flex gap-2 items-center justify-between">
-                      <button
-                        disabled={officialPage === 1}
-                        onClick={() => setOfficialPage(p => p - 1)}
-                        className="flex-1 px-3 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-lg transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1"
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                        Précédent
-                      </button>
-                      <button
-                        disabled={officialPage === 10}
-                        onClick={() => setOfficialPage(p => p + 1)}
-                        className="flex-1 px-3 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-lg transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1"
-                      >
-                        Suivant
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    {/* Quick page chips 1-10 */}
-                    <div className="grid grid-cols-5 gap-1 pt-1">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(p => (
+                      <div className="flex bg-slate-100 dark:bg-zinc-950 p-1 rounded-xl border border-slate-200 dark:border-zinc-850">
                         <button
-                          key={p}
-                          onClick={() => setOfficialPage(p)}
-                          className={`py-1 text-[11px] font-mono font-black rounded-md transition-all cursor-pointer ${
-                            officialPage === p
-                              ? 'bg-primary text-white shadow-xs ring-1 ring-primary/40'
-                              : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800'
+                          onClick={() => setFormLayout('clean')}
+                          className={`flex-1 text-xs font-bold py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            formLayout === 'clean' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
-                          P{p}
+                          <LayoutDashboard className="w-3.5 h-3.5" />
+                          Moderne
                         </button>
-                      ))}
+                        <button
+                          onClick={() => setFormLayout('official')}
+                          className={`flex-1 text-xs font-bold py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            formLayout === 'official' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          Cerfa (10P)
+                        </button>
+                      </div>
+                      
+                      <div className="mt-4 text-[10px] text-slate-500 dark:text-zinc-500 leading-relaxed flex items-start gap-1.5">
+                        <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                        <span><span className="font-bold text-slate-700 dark:text-zinc-400">Norme Réglementaire :</span> La déclaration série G n°50 doit être déposée et acquittée au plus tard le 20 du mois civil suivant.</span>
+                      </div>
+                    </div>
+
+                    {/* Inputs Section */}
+                    <div className="space-y-3">
+                      <div>
+                        <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                          <Percent className="w-3 h-3 text-primary" />
+                          Taux TAP (%) <span className="text-slate-400 dark:text-zinc-500 font-normal">(LF 2024: 0%)</span>
+                        </label>
+                        <input
+                          type="number"
+                          value={tapRate}
+                          onChange={e => setTapRate(parseFloat(e.target.value) || 0)}
+                          className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                            <Receipt className="w-3 h-3 text-primary" />
+                            Crédit TVA
+                          </label>
+                          <input
+                            type="number"
+                            value={previousTvaCredit}
+                            onChange={e => setPreviousTvaCredit(parseFloat(e.target.value) || 0)}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                            <Users className="w-3 h-3 text-primary" />
+                            IRG/Salaires
+                          </label>
+                          <input
+                            type="number"
+                            value={irgSalaires}
+                            onChange={e => setIrgSalaires(parseFloat(e.target.value) || 0)}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quick Calculation Summary */}
+                    <div className="p-3.5 bg-slate-50 dark:bg-zinc-950/80 rounded-xl border border-slate-200 dark:border-zinc-850 space-y-2 text-xs font-mono shadow-xs h-full">
+                      <div className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-2 font-sans flex items-center gap-1.5">
+                        <Calculator className="w-3.5 h-3.5 text-primary" />
+                        Synthèse Fiscale Calculée
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-500">TVA Collectée :</span>
+                          <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaCollectee.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-500">TVA Déductible :</span>
+                          <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaDeductible.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-500">TVA Nette Due :</span>
+                          <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-500">TAP Due :</span>
+                          <span className="text-slate-900 dark:text-zinc-200 font-bold">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                        </div>
+                      </div>
+                      <div className="pt-2 mt-2 border-t border-slate-200 dark:border-zinc-800 flex justify-between font-black text-primary items-center">
+                        <span>TOTAL G50 :</span>
+                        <span className="text-sm">{totalG50Payment.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
+                      </div>
                     </div>
                   </div>
                 )}
-
-                <div className="space-y-3 pt-2">
-                  <div>
-                    <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
-                      <Percent className="w-3 h-3 text-primary" />
-                      Taux TAP (%) <span className="text-slate-400 dark:text-zinc-500 font-normal">(LF 2024: 0%)</span>
-                    </label>
-                    <input
-                      type="number"
-                      value={tapRate}
-                      onChange={e => setTapRate(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
-                      <Receipt className="w-3 h-3 text-primary" />
-                      Crédit TVA Antérieur (DA)
-                    </label>
-                    <input
-                      type="number"
-                      value={previousTvaCredit}
-                      onChange={e => setPreviousTvaCredit(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] font-black text-slate-500 dark:text-zinc-400 mb-1 uppercase tracking-wider flex items-center gap-1">
-                      <Users className="w-3 h-3 text-primary" />
-                      IRG / Salaires (DA)
-                    </label>
-                    <input
-                      type="number"
-                      value={irgSalaires}
-                      onChange={e => setIrgSalaires(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none rounded-xl p-2.5 text-slate-900 dark:text-zinc-100 text-xs font-mono font-bold transition-all shadow-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* Quick Calculation Summary */}
-                <div className="p-3.5 bg-slate-50 dark:bg-zinc-950/80 rounded-xl border border-slate-200 dark:border-zinc-850 space-y-2 text-xs font-mono shadow-xs">
-                  <div className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-wider mb-1 font-sans flex items-center gap-1.5">
-                    <Calculator className="w-3.5 h-3.5 text-primary" />
-                    Synthèse Fiscale Calculée
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                    <span>TVA Collectée :</span>
-                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaCollectee.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                    <span>TVA Déductible :</span>
-                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaDeductible.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                    <span>TVA Nette Due :</span>
-                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                    <span>TAP Due :</span>
-                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                    <span>IRG Salaires :</span>
-                    <span className="text-slate-900 dark:text-zinc-200 font-bold">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
-                  </div>
-                  <div className="pt-2 border-t border-slate-200 dark:border-zinc-800 flex justify-between font-black text-primary">
-                    <span>TOTAL G50 :</span>
-                    <span>{totalG50Payment.toLocaleString(undefined, { minimumFractionDigits: 2 })} DA</span>
-                  </div>
-                </div>
-
-                <div className="pt-2 text-[10px] text-slate-500 dark:text-zinc-500 leading-relaxed flex items-start gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                  <span><span className="font-bold text-slate-700 dark:text-zinc-400">Norme Réglementaire :</span> La déclaration série G n°50 doit être déposée et acquittée au plus tard le 20 du mois civil suivant.</span>
-                </div>
               </div>
             </div>
 
-            {/* Right Main Area (Document View matching BilanTCR) */}
-            <div className="lg:col-span-3 bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-200 dark:border-zinc-800/80 rounded-2xl p-6 sm:p-8 space-y-6 relative overflow-hidden shadow-xs print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
+            {/* Main Area (Document View matching BilanTCR) */}
+            <div className="w-full bg-white/90 dark:bg-zinc-900/40 backdrop-blur-md border border-slate-200 dark:border-zinc-800/80 rounded-2xl p-3 sm:p-6 md:p-8 space-y-6 relative overflow-hidden shadow-xs print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
               {/* Header Box (Matching BilanTCR) */}
               <div className="border-b-2 border-slate-200 dark:border-zinc-800 pb-5 text-center space-y-1 print:hidden">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-500">
@@ -2373,37 +2336,39 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 /* Official Cerfa View */
                 <div className="space-y-4">
                   {/* Cerfa Page Control Toolbar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-zinc-950/80 border border-primary/20 rounded-2xl shadow-xs print:hidden">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-zinc-950/80 border border-primary/20 rounded-2xl shadow-xs print:hidden">
+                    <div className="flex items-center justify-between sm:justify-start gap-2">
                       <button
                         disabled={officialPage === 1}
                         onClick={() => setOfficialPage(p => p - 1)}
-                        className="px-3.5 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                        className="px-3 py-2 sm:py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        Précédent
+                        <span className="hidden sm:inline">Précédent</span>
                       </button>
+
+                      <span className="px-3 py-1.5 bg-primary/10 border border-primary/20 text-primary font-mono font-black text-xs rounded-xl flex items-center gap-1">
+                        <FileText className="w-3.5 h-3.5 text-primary" />
+                        Page {officialPage} / 10
+                      </span>
+
                       <button
                         disabled={officialPage === 10}
                         onClick={() => setOfficialPage(p => p + 1)}
-                        className="px-3.5 py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                        className="px-3 py-2 sm:py-1.5 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                       >
-                        Suivant
+                        <span className="hidden sm:inline">Suivant</span>
                         <ChevronRight className="w-4 h-4" />
                       </button>
-                      <span className="px-3 py-1 bg-primary/10 border border-primary/20 text-primary font-mono font-black text-xs rounded-xl flex items-center gap-1">
-                        <FileText className="w-3 h-3 text-primary" />
-                        Page {officialPage} / 10
-                      </span>
                     </div>
 
                     {/* Quick 10 Pages Pills */}
-                    <div className="flex flex-wrap gap-1 items-center">
+                    <div className="flex items-center gap-1 overflow-x-auto py-1 max-w-full">
                       {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(p => (
                         <button
                           key={p}
                           onClick={() => setOfficialPage(p)}
-                          className={`w-7 h-7 flex items-center justify-center text-xs font-mono font-black rounded-lg transition-all cursor-pointer ${
+                          className={`min-w-7 w-7 h-7 shrink-0 flex items-center justify-center text-xs font-mono font-black rounded-lg transition-all cursor-pointer ${
                             officialPage === p
                               ? 'bg-primary text-white shadow-xs ring-2 ring-primary/40'
                               : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-800'
@@ -2415,11 +2380,11 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={handleExportPDF}
                         disabled={isExporting}
-                        className="px-3.5 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                        className="flex-1 sm:flex-initial px-3.5 py-2 sm:py-1.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
                         title="Télécharger liasse PDF 10 pages"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -2427,7 +2392,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       </button>
                       <button
                         onClick={handlePrint}
-                        className="px-3.5 py-1.5 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                        className="flex-1 sm:flex-initial px-3.5 py-2 sm:py-1.5 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                         title="Imprimer cette page"
                       >
                         <Printer className="w-3.5 h-3.5 text-primary" />
@@ -2436,32 +2401,37 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                     </div>
                   </div>
 
-                  <div className="bg-white text-slate-900 p-4 md:p-8 rounded-2xl shadow-sm border border-slate-200/80 overflow-x-auto print:shadow-none print:p-0 print:border-none">
-                    <div className="min-w-[800px] print:min-w-0">
+                  {/* Main Preview Container with real form geometry & natural touch/swipe scrolling */}
+                  <div className="bg-slate-100 dark:bg-zinc-950 p-1.5 sm:p-4 md:p-6 rounded-2xl shadow-inner border border-slate-200/80 overflow-x-auto scroll-smooth touch-pan-x print:bg-white print:shadow-none print:p-0 print:border-none w-full">
+                    <div className="w-full min-w-[760px] sm:min-w-[850px] lg:min-w-0 bg-white text-black shadow-lg md:shadow-xl rounded-2xl border border-slate-300 print:shadow-none print:border-none relative p-3 sm:p-5 md:p-8 print:p-0 print:w-[210mm] transition-all">
                       {renderOfficialPageContent(officialPage)}
                     </div>
                   </div>
 
                   {/* Bottom Cerfa Navigation Bar */}
-                  <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-950/80 border border-primary/20 rounded-2xl shadow-xs print:hidden">
+                  <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-950/80 border border-primary/20 rounded-2xl shadow-xs print:hidden gap-2">
                     <button
                       disabled={officialPage === 1}
                       onClick={() => setOfficialPage(p => p - 1)}
-                      className="px-4 py-2 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                      className="px-3.5 sm:px-4 py-2 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                     >
                       <ChevronLeft className="w-4 h-4" />
-                      Page Précédente
+                      <span className="hidden sm:inline">Page Précédente</span>
+                      <span className="sm:hidden">Préc.</span>
                     </button>
-                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
-                      <Layers className="w-3.5 h-3.5 text-primary" />
-                      Feuillet <span className="text-primary font-black">{officialPage}</span> sur 10
+                    
+                    <span className="text-xs font-mono font-bold text-slate-600 dark:text-zinc-400 flex items-center gap-1 text-center">
+                      <Layers className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span>Feuillet <span className="text-primary font-black">{officialPage}</span> sur 10</span>
                     </span>
+
                     <button
                       disabled={officialPage === 10}
                       onClick={() => setOfficialPage(p => p + 1)}
-                      className="px-4 py-2 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+                      className="px-3.5 sm:px-4 py-2 bg-primary hover:bg-primary/90 active:scale-95 disabled:opacity-30 disabled:hover:bg-slate-200 dark:disabled:hover:bg-zinc-800 disabled:cursor-not-allowed text-xs font-black text-white rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
                     >
-                      Page Suivante
+                      <span className="hidden sm:inline">Page Suivante</span>
+                      <span className="sm:hidden">Suiv.</span>
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -2511,18 +2481,18 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                     </div>
                   </div>
 
-                  {/* Section 1: Taxe sur la Valeur Ajoutée (TVA) */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-black text-primary uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-primary print:border-primary flex items-center gap-1.5">
-                        <Percent className="w-4 h-4 text-primary" />
-                        I. Taxe sur la Valeur Ajoutée (TVA - CTCA)
-                      </h3>
-                      <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-500 font-bold">Cadre A & B</span>
-                    </div>
+                    {/* Section 1: Taxe sur la Valeur Ajoutée (TVA) */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-black text-primary uppercase tracking-wider border-s-4 border-primary ps-2.5 print:text-primary print:border-primary flex items-center gap-1.5">
+                          <Percent className="w-4 h-4 text-primary" />
+                          I. Taxe sur la Valeur Ajoutée (TVA - CTCA)
+                        </h3>
+                        <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-500 font-bold">Cadre A & B</span>
+                      </div>
 
-                    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
-                      <table className="w-full text-left border-collapse text-xs">
+                      <div className="overflow-x-auto scroll-smooth touch-pan-x border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
+                        <table className="w-full text-left border-collapse text-xs min-w-[580px]">
                         <thead>
                           <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400 print:bg-zinc-100 print:text-black">
                             <th className="p-3 w-16 text-center">Réf</th>
@@ -2533,14 +2503,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 font-mono">
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1M10</td>
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Ventes de marchandises & prestations (Taux Normal)</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{salesHT_19.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">19%</td>
                             <td className="p-3 text-right font-bold text-slate-900 dark:text-zinc-100">{(salesHT_19 * 0.19).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1M20</td>
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Ventes de produits de première nécessité (Taux Réduit)</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{salesHT_9.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
@@ -2554,14 +2524,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500">-</td>
                             <td className="p-3 text-right text-primary font-black">{tvaCollectee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1L10</td>
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">TVA Déductible sur Biens et Services (Achats du mois)</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{(purchasesHT_19 + purchasesHT_9).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">Mixte</td>
                             <td className="p-3 text-right font-bold text-amber-600 dark:text-amber-400">-{tvaDeductible.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1L30</td>
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Crédit de TVA reporté du mois précédent</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">-</td>
@@ -2590,8 +2560,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-500 font-bold">Cadre TAP & IRG</span>
                     </div>
 
-                    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
-                      <table className="w-full text-left border-collapse text-xs">
+                    <div className="overflow-x-auto scroll-smooth touch-pan-x border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
+                      <table className="w-full text-left border-collapse text-xs min-w-[580px]">
                         <thead>
                           <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400 print:bg-zinc-100 print:text-black">
                             <th className="p-3 w-16 text-center">Réf</th>
@@ -2602,14 +2572,14 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 font-mono">
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E2M10</td>
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">Taxe sur l'Activité Professionnelle (TAP)</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{totalSalesHT.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             <td className="p-3 text-center font-bold text-slate-900 dark:text-zinc-100">{tapRate}%</td>
                             <td className="p-3 text-right font-bold text-slate-900 dark:text-zinc-100">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-bold">E1B10</td>
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">IRG / Retenue à la source sur Traitements et Salaires</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">-</td>
@@ -2638,8 +2608,8 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                       <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-500 font-bold">Montants Nets</span>
                     </div>
 
-                    <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
-                      <table className="w-full text-left border-collapse text-xs">
+                    <div className="overflow-x-auto scroll-smooth touch-pan-x border border-slate-200 dark:border-zinc-800/80 rounded-2xl shadow-xs">
+                      <table className="w-full text-left border-collapse text-xs min-w-[580px]">
                         <thead>
                           <tr className="bg-slate-100 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-zinc-400 print:bg-zinc-100 print:text-black">
                             <th className="p-3">Rubrique Fiscale</th>
@@ -2648,17 +2618,17 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-zinc-800/60 font-mono">
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">1. Taxe sur la Valeur Ajoutée (TVA Nette)</td>
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-sans">Chèque / Virement / Télé-paiement</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{tvaDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">2. Taxe sur l'Activité Professionnelle (TAP)</td>
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-sans">Chèque / Virement</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{tapTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                           </tr>
-                          <tr className="hover:bg-slate-50 dark:hover:bg-zinc-900/30">
+                          <tr className="hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
                             <td className="p-3 font-sans font-medium text-slate-900 dark:text-zinc-100">3. IRG sur Traitements et Salaires</td>
                             <td className="p-3 text-center text-slate-500 dark:text-zinc-500 font-sans">Chèque / Virement</td>
                             <td className="p-3 text-right text-slate-800 dark:text-zinc-200">{irgSalaires.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
@@ -2856,6 +2826,42 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
         </div>
       )}
 
+      {/* Confirmation Modal */}
+      {isConfirmOpen && (
+        <div className="p-4 sm:p-6 bg-slate-900/60 dark:bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl w-full max-w-md shadow-xl p-6 space-y-4">
+            <div className="flex items-center gap-3 text-primary">
+              <div className="p-2.5 bg-primary/10 rounded-xl border border-primary/20">
+                <Send className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Confirmer l'envoi</h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">Déclaration mensuelle G50</p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+              Êtes-vous sûr de vouloir enregistrer et valider cette déclaration G50 pour le mois de {selectedMonth} ?
+            </p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                onClick={() => setIsConfirmOpen(false)}
+                className="px-4 py-2 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-zinc-700 shadow-xs"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={executeSaveDeclaration}
+                disabled={isSaving}
+                className="inline-flex items-center gap-2 px-4.5 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 shadow-xs"
+              >
+                {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Edit Modal */}
       {editingDeclaration && (
         <div className="p-4 sm:p-6 bg-slate-900/60 dark:bg-zinc-950/70 backdrop-blur-sm animate-fade-in overflow-y-auto fixed inset-0 z-[9999] flex items-center justify-center">
@@ -2911,7 +2917,7 @@ export default React.memo(function G50({ factures, ecritures, enterprise }: G50P
                 disabled={isUpdating}
                 className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs shadow-primary/20"
               >
-                {isUpdating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {isUpdating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 Mettre à jour
               </button>
             </div>
