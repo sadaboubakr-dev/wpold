@@ -951,7 +951,7 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 
 /* Refine page container in PDF export */
 .pdf-export-mode [id^="g50-page-"] {
-  padding: 40px !important;
+  padding: 0cm !important;
   border: none !important;
   box-shadow: none !important;
 }
@@ -980,9 +980,9 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
 /* Force standard desktop table spacing and fonts */
 .pdf-export-mode table th,
 .pdf-export-mode table td {
-  padding: 6px 12px !important;
+  padding: 3px 6px !important;
   font-size: 12px !important;
-  line-height: 1.5 !important;
+  line-height: 1.2 !important;
 }
 
 .pdf-export-mode table th {
@@ -996,35 +996,49 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   border-radius: 12px !important;
 }
 
-/* Enlarge text in PDF export */
+/* Enlarge text slightly in PDF export for readability without breaking layout */
 .pdf-export-mode [class*="text-[7.5px]"],
 .pdf-export-mode [class*="text-[8px]"] {
-  font-size: 11px !important;
+  font-size: 9px !important;
+  line-height: 1.1 !important;
 }
 .pdf-export-mode [class*="text-[9px]"],
 .pdf-export-mode [class*="text-[10px]"] {
-  font-size: 13px !important;
+  font-size: 11.5px !important;
+  line-height: 1.15 !important;
 }
 .pdf-export-mode [class*="text-[11px]"] {
-  font-size: 14px !important;
+  font-size: 12.5px !important;
+  line-height: 1.2 !important;
 }
 .pdf-export-mode [class*="text-[12px]"] {
-  font-size: 15px !important;
+  font-size: 13.5px !important;
+  line-height: 1.2 !important;
 }
 
-/* Enlarge character boxes */
+/* Enlarge character boxes slightly to fit text */
 .pdf-export-mode .w-4\.5 {
-  width: 22px !important;
+  width: 16px !important;
 }
 .pdf-export-mode .h-5 {
-  height: 24px !important;
+  height: 18px !important;
 }
 
-/* Fix flex direction for some items */
-.pdf-export-mode .flex-col {
-  flex-direction: row !important;
+/* Prevent text overflow in tables */
+.pdf-export-mode table,
+.pdf-export-mode [class*="min-w-[600px]"] {
+  white-space: normal !important;
+  word-break: break-word !important;
 }
-.pdf-export-mode .flex-col.print\:flex-col {
-  flex-direction: column !important;
+
+/* Ensure padding is minimal in official rows to prevent height issues */
+.pdf-export-mode .py-2,
+.pdf-export-mode .py-1\.5 {
+  padding-top: 0.15rem !important;
+  padding-bottom: 0.15rem !important;
+}
+.pdf-export-mode .py-1 {
+  padding-top: 0.1rem !important;
+  padding-bottom: 0.1rem !important;
 }
 
