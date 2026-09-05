@@ -29,7 +29,7 @@ import {
   PieChart,
   Percent
 } from 'lucide-react';
-import { exportToPDF, exportToXLS, exportToCSV } from '../utils/exportUtils';
+import { exportToPDF, exportToXLS, exportToCSV, preloadExportModules } from '../utils/exportUtils';
 
 interface BilanTCRProps {
   ecritures: Ecriture[];
@@ -487,6 +487,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
 
           <button
             onClick={() => handleExport('pdf')}
+            onMouseEnter={() => preloadExportModules('pdf')}
             className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-zinc-800 border border-zinc-700 text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md hover:bg-zinc-700 cursor-pointer active:scale-95"
             title="Exporter en PDF"
           >
@@ -496,6 +497,7 @@ export default function BilanTCR({ ecritures, comptes, enterprise }: BilanTCRPro
 
           <button
             onClick={() => handleExport('xls')}
+            onMouseEnter={() => preloadExportModules('excel')}
             className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-zinc-800 border border-zinc-700 text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md hover:bg-zinc-700 cursor-pointer active:scale-95"
             title="Exporter en Excel (XLS)"
           >

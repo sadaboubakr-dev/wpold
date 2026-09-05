@@ -138,7 +138,7 @@ export const ConfirmationStockModal: React.FC<ConfirmationStockModalProps> = ({
                     ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                     : 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
                 }`}>
-                  {isEntree ? "Entrée en Stock (BL Achat)" : "Sortie de Stock (BS Vente)"}
+                  {isEntree ? "Entrée en Stock (Bon d'Entrée d'Achat)" : "Sortie de Stock (BS Vente)"}
                 </span>
                 <span className="text-xs font-mono font-bold text-slate-500 dark:text-zinc-400">
                   {bon.numero}

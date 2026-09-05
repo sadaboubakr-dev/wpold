@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { Ecriture, Compte, EnterpriseInfo } from '../types';
 import { Search, FileText, ArrowRight, BookOpen, Calculator, Calendar, Download } from 'lucide-react';
-import { exportToPDF, exportToXLS, exportToCSV } from '../utils/exportUtils';
+import { exportToPDF, exportToXLS, exportToCSV, preloadExportModules } from '../utils/exportUtils';
 
 interface GrandLivreProps {
   ecritures: Ecriture[];
@@ -171,13 +171,25 @@ export default function GrandLivre({ ecritures, comptes, enterprise }: GrandLivr
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => handleExport('csv')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button 
+            onClick={() => handleExport('csv')} 
+            onMouseEnter={() => preloadExportModules('excel')}
+            className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer"
+          >
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
-          <button onClick={() => handleExport('xls')} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button 
+            onClick={() => handleExport('xls')} 
+            onMouseEnter={() => preloadExportModules('excel')}
+            className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold rounded-lg border border-zinc-700 transition-all flex items-center gap-1.5 cursor-pointer"
+          >
             <Download className="w-3.5 h-3.5" /> XLS
           </button>
-          <button onClick={() => handleExport('pdf')} className="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold rounded-lg border border-primary/20 transition-all flex items-center gap-1.5 cursor-pointer">
+          <button 
+            onClick={() => handleExport('pdf')} 
+            onMouseEnter={() => preloadExportModules('pdf')}
+            className="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold rounded-lg border border-primary/20 transition-all flex items-center gap-1.5 cursor-pointer"
+          >
             <Download className="w-3.5 h-3.5" /> PDF
           </button>
         </div>

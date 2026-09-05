@@ -654,11 +654,36 @@ body {
   }
 }
 
-/* Explicit export mode for dom-to-image-more to match print styles */
-.pdf-export-mode {
+/* Explicit export mode for dom-to-image-more / html-to-image to match preview styles */
+.pdf-export-mode,
+#g50-print-container,
+[id^="g50-page-"] {
   background-color: #ffffff !important;
   color: #000000 !important;
+  font-family: 'Cairo', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
 }
+
+.pdf-export-mode *,
+#g50-print-container *,
+[id^="g50-page-"] * {
+  font-family: 'Cairo', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.pdf-export-mode .font-mono,
+.pdf-export-mode [class*="font-mono"],
+#g50-print-container .font-mono,
+#g50-print-container [class*="font-mono"],
+[id^="g50-page-"] .font-mono,
+[id^="g50-page-"] [class*="font-mono"] {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+
+.font-arabic,
+.pdf-export-mode .font-arabic,
+[id^="g50-page-"] .font-arabic {
+  font-family: 'Cairo', ui-sans-serif, system-ui, sans-serif !important;
+}
+
 .pdf-export-mode .print\:hidden,
 .pdf-export-mode button {
   display: none !important;
@@ -671,7 +696,7 @@ body {
   appearance: none !important;
   -webkit-appearance: none !important;
   box-shadow: none !important;
-
+  font-family: inherit !important;
 }
 .pdf-export-mode .border-zinc-800\/80, .pdf-export-mode .border-zinc-850\/60 {
   border: none !important;
@@ -707,8 +732,14 @@ body {
   overflow: hidden !important;
 }
 
-.pdf-export-mode * {
-  color: #000000 !important;
+.pdf-export-mode .text-\[\#164e8c\],
+.pdf-export-mode [class*="text-[#164e8c]"] {
+  color: #164e8c !important;
+}
+
+.pdf-export-mode .border-\[\#164e8c\],
+.pdf-export-mode [class*="border-[#164e8c]"] {
+  border-color: #164e8c !important;
 }
 
 /* All H3 titles across the app styled in dark green */
@@ -721,6 +752,22 @@ h3,
 /* User overrides */
 div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(4) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1) {
   color: var(--color-primary) !important;
+}
+
+/* Dashboard Welcome Green Banner - Force pure crisp white text across all viewports (mobile, tablet, desktop) and themes */
+#dashboard-welcome-banner,
+#dashboard-welcome-banner *,
+#dashboard-welcome-banner h2,
+#dashboard-welcome-banner p,
+#dashboard-welcome-banner span,
+#dashboard-welcome-banner div,
+#dashboard-welcome-banner strong {
+  color: #ffffff !important;
+}
+
+#dashboard-welcome-banner svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
 }
 
 :root.theme-blue {

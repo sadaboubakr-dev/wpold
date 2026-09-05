@@ -608,7 +608,7 @@ export default React.memo(function Factures({
             }`}
           >
             <Package className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Bons de Livraison (BL Achat)</span>
+            <span>Bons d'Entrée d'Achat</span>
             <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-zinc-800 text-zinc-300 font-mono">
               {bonsMagasin.filter(b => b.type === 'BL_ACHAT').length}
             </span>

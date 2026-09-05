@@ -16,52 +16,62 @@ interface DashboardProps {
   ecritures: Ecriture[];
   comptes: Compte[];
   enterprise: EnterpriseInfo;
+  declarationsG50?: DeclarationG50[];
   onSetTab: (tab: string) => void;
 }
 
-export default React.memo(function Dashboard({ factures, ecritures, comptes, enterprise, onSetTab }: DashboardProps) {
+export default React.memo(function Dashboard({ 
+  factures, 
+  ecritures, 
+  comptes, 
+  enterprise, 
+  declarationsG50 = [],
+  onSetTab 
+}: DashboardProps) {
   const { t } = useI18n();
   const { token } = useAuth();
-  const [declarations, setDeclarations] = useState<DeclarationG50[]>([]);
+  const [declarations, setDeclarations] = useState<DeclarationG50[]>(() => {
+    if (Array.isArray(declarationsG50) && declarationsG50.length > 0) {
+      return declarationsG50;
+    }
+    try {
+      const raw = localStorage.getItem('accounting_demo_db');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const active = parsed.companies?.[parsed.activeCompanyId] || Object.values(parsed.companies || {})[0];
+        if (active?.declarationsG50 && Array.isArray(active.declarationsG50)) {
+          return active.declarationsG50;
+        }
+      }
+    } catch (_) {}
+    return [];
+  });
+
+  const [dismissedMonths, setDismissedMonths] = useState<Set<string>>(() => {
+    const set = new Set<string>();
+    try {
+      const raw = localStorage.getItem('g50_dismissed_months');
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) list.forEach(m => set.add(m));
+      }
+    } catch (_) {}
+    return set;
+  });
   const [isAlertDismissed, setIsAlertDismissed] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('ALL'); // 'ALL' or specific year 'YYYY' or month 'YYYY-MM'
 
-  useEffect(() => {
-    if (!token) return;
-    if (token === 'demo-token-12345') {
-      try {
-        const raw = localStorage.getItem('accounting_demo_db');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const active = parsed.companies?.[parsed.activeCompanyId] || Object.values(parsed.companies || {})[0];
-          if (active?.declarationsG50 && Array.isArray(active.declarationsG50)) {
-            setDeclarations(active.declarationsG50);
-            return;
-          }
-        }
-      } catch (_) {}
-    }
-    fetch('/api/declarations-g50', {
-      headers: { 
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/json'
-      }
-    })
-      .then(async res => {
-        if (res.ok) {
-          const data = await parseJsonSafe<DeclarationG50[]>(res, []);
-          return Array.isArray(data) ? data : [];
-        }
-        return [];
-      })
-      .then(data => setDeclarations(data))
-      .catch(() => setDeclarations([]));
-  }, [token]);
-
-  // Helper to normalize declaration month into YYYY-MM
+  // Normalize declaration month into YYYY-MM
   const normalizeG50Month = (dec: any): string => {
     if (!dec) return '';
-    if (typeof dec.month === 'string' && dec.month.includes('-')) {
+    if (typeof dec === 'string') {
+      const match = dec.match(/^(\d{4})-(\d{1,2})/);
+      if (match) return `${match[1]}-${match[2].padStart(2, '0')}`;
+      return dec;
+    }
+    if (typeof dec.month === 'string') {
+      const match = dec.month.match(/^(\d{4})-(\d{1,2})/);
+      if (match) return `${match[1]}-${match[2].padStart(2, '0')}`;
       return dec.month;
     }
     if (dec.year && dec.month) {
@@ -69,6 +79,97 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
     }
     return String(dec.month || '');
   };
+
+  // Dedicated loader for declarations from both localStorage and API
+  const loadDeclarations = React.useCallback(async () => {
+    let localList: DeclarationG50[] = [];
+    try {
+      const raw = localStorage.getItem('accounting_demo_db');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const active = parsed.companies?.[parsed.activeCompanyId] || Object.values(parsed.companies || {})[0];
+        if (active?.declarationsG50 && Array.isArray(active.declarationsG50)) {
+          localList = active.declarationsG50;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const res = await fetch('/api/declarations-g50', {
+        headers: { 
+          'Authorization': `Bearer ${token || 'demo-token-12345'}`,
+          'Accept': 'application/json'
+        }
+      });
+      if (res.ok) {
+        const data = await parseJsonSafe<DeclarationG50[]>(res, []);
+        if (Array.isArray(data) && data.length > 0) {
+          setDeclarations(data);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    if (localList.length > 0) {
+      setDeclarations(localList);
+    }
+  }, [token]);
+
+  // Sync when declarationsG50 prop updates from parent
+  useEffect(() => {
+    if (Array.isArray(declarationsG50) && declarationsG50.length > 0) {
+      setDeclarations(prev => {
+        const map = new Map<string, DeclarationG50>();
+        (Array.isArray(prev) ? prev : []).forEach(d => {
+          const m = normalizeG50Month(d);
+          if (m) map.set(m, d);
+        });
+        declarationsG50.forEach(d => {
+          const m = normalizeG50Month(d);
+          if (m) map.set(m, d);
+        });
+        return Array.from(map.values()).sort((a, b) => (b.month || '').localeCompare(a.month || ''));
+      });
+    }
+  }, [declarationsG50]);
+
+  // Initial load and event listeners for real-time G50 declaration synchronization
+  useEffect(() => {
+    loadDeclarations();
+
+    const handleDeclarationSaved = (e: any) => {
+      const saved = e.detail?.declaration;
+      const month = e.detail?.month;
+      if (saved || month) {
+        setDeclarations(prev => {
+          const normMonth = normalizeG50Month(saved || { month });
+          const filtered = (Array.isArray(prev) ? prev : []).filter(d => normalizeG50Month(d) !== normMonth && (!saved?.id || d.id !== saved.id));
+          return saved ? [saved, ...filtered] : filtered;
+        });
+      }
+      loadDeclarations();
+    };
+
+    const handleDeclarationDeleted = (e: any) => {
+      const id = e.detail?.id;
+      if (id) {
+        setDeclarations(prev => (Array.isArray(prev) ? prev : []).filter(d => d.id !== id && String(d.id) !== String(id)));
+      }
+      loadDeclarations();
+    };
+
+    window.addEventListener('g50-declaration-saved', handleDeclarationSaved);
+    window.addEventListener('g50-declaration-deleted', handleDeclarationDeleted);
+    window.addEventListener('storage', loadDeclarations);
+    window.addEventListener('focus', loadDeclarations);
+
+    return () => {
+      window.removeEventListener('g50-declaration-saved', handleDeclarationSaved);
+      window.removeEventListener('g50-declaration-deleted', handleDeclarationDeleted);
+      window.removeEventListener('storage', loadDeclarations);
+      window.removeEventListener('focus', loadDeclarations);
+    };
+  }, [loadDeclarations]);
 
   // Set of declared months (normalized YYYY-MM)
   const declaredMonthsSet = useMemo(() => {
@@ -82,25 +183,38 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
     return set;
   }, [declarations]);
 
-  // Months with accounting activity (invoices or entries)
+  // Months with accounting activity subject to G50 (invoices or operational entries)
   const activityMonths = useMemo(() => {
     const set = new Set<string>();
+    // Factures always generate VAT & turnover obligations
     factures.forEach(f => {
       if (f.date) {
         const m = f.date.substring(0, 7);
         if (m.match(/^\d{4}-\d{2}$/)) set.add(m);
       }
     });
+    // Operational journal entries (excluding opening balance / capital entries on 01/01)
     ecritures.forEach(e => {
-      if (e.date) {
-        const m = e.date.substring(0, 7);
-        if (m.match(/^\d{4}-\d{2}$/)) set.add(m);
+      if (!e.date) return;
+      const m = e.date.substring(0, 7);
+      if (!m.match(/^\d{4}-\d{2}$/)) return;
+
+      const isOpeningBalance = e.journal === 'OD' && (
+        (e.libelle && (e.libelle.toLowerCase().includes('à-nouveau') || e.libelle.toLowerCase().includes('a-nouveau') || e.libelle.toLowerCase().includes('capital') || e.libelle.toLowerCase().includes('ouverture')))
+      );
+      if (isOpeningBalance) return;
+
+      const isTaxableOperation = e.journal === 'VENTE' || e.journal === 'ACHAT' ||
+        e.lignes?.some(l => l.compteNumero?.startsWith('7') || l.compteNumero?.startsWith('60') || l.compteNumero?.startsWith('445') || l.compteNumero?.startsWith('63'));
+
+      if (isTaxableOperation) {
+        set.add(m);
       }
     });
     return Array.from(set).sort().reverse();
   }, [factures, ecritures]);
 
-  // Available unique years from activity
+  // Available unique years from activity and enterprise fiscal year
   const availableYears = useMemo(() => {
     const yearsSet = new Set<string>();
     if (enterprise.exercice) {
@@ -113,7 +227,7 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
     return Array.from(yearsSet).sort().reverse();
   }, [activityMonths, enterprise.exercice]);
 
-  const currentYearStr = String(new Date().getFullYear());
+  const currentYearStr = String(enterprise.exercice || new Date().getFullYear());
 
   // Target period (previous month YYYY-MM)
   const getPreviousMonthString = (): string => {
@@ -134,7 +248,7 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
   const prevMonthStr = getPreviousMonthString();
   const currMonthStr = getCurrentMonthString();
 
-  // Find undeclared activity periods strictly for the CURRENT YEAR
+  // Find undeclared activity periods strictly for the CURRENT FISCAL YEAR
   const currentYearActivityMonths = useMemo(() => {
     return activityMonths.filter(m => m.startsWith(currentYearStr));
   }, [activityMonths, currentYearStr]);
@@ -143,26 +257,45 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
     return currentYearActivityMonths.filter(m => !declaredMonthsSet.has(m));
   }, [currentYearActivityMonths, declaredMonthsSet]);
 
-  // Latest undeclared target period for current year
-  const targetPeriodToDeclare = undeclaredCurrentYearMonths[0] || (
-    prevMonthStr.startsWith(currentYearStr) && !declaredMonthsSet.has(prevMonthStr)
-      ? prevMonthStr
-      : (currMonthStr.startsWith(currentYearStr) && !declaredMonthsSet.has(currMonthStr) ? currMonthStr : null)
-  );
-
-  // Check if all relevant periods for the current year are declared
+  // Check if all relevant periods for the current fiscal year are declared
   const isG50FullyDeclared = currentYearActivityMonths.length > 0
     ? undeclaredCurrentYearMonths.length === 0
-    : (prevMonthStr.startsWith(currentYearStr) ? declaredMonthsSet.has(prevMonthStr) : true);
+    : (declarations.length > 0 || (prevMonthStr.startsWith(currentYearStr) ? declaredMonthsSet.has(prevMonthStr) : true));
+
+  // Latest undeclared target period for current year
+  const targetPeriodToDeclare = useMemo(() => {
+    if (undeclaredCurrentYearMonths.length > 0) {
+      return undeclaredCurrentYearMonths[0];
+    }
+    // If all active months are already declared, no pending target
+    if (currentYearActivityMonths.length > 0) {
+      return null;
+    }
+    // If no active commercial transactions yet in year, check prior month only if not declared
+    if (prevMonthStr.startsWith(currentYearStr) && !declaredMonthsSet.has(prevMonthStr)) {
+      return prevMonthStr;
+    }
+    return null;
+  }, [undeclaredCurrentYearMonths, currentYearActivityMonths, prevMonthStr, currentYearStr, declaredMonthsSet]);
 
   // G50 Deadline Alert (Deadline is 20th of each month in Algeria)
   const today = new Date();
   const currentDay = today.getDate();
   const daysUntilDeadline = 20 - currentDay;
 
-  // Notification rule:
-  // Show notification ONLY for the current year when there are undeclared months in current year
-  const showG50Alert = enterprise.regime === 'REEL' && !isG50FullyDeclared && !isAlertDismissed && !!targetPeriodToDeclare && targetPeriodToDeclare.startsWith(currentYearStr);
+  // Check if the target period has already been declared or dismissed
+  const isTargetPeriodDeclared = targetPeriodToDeclare ? declaredMonthsSet.has(targetPeriodToDeclare) : false;
+  const isTargetPeriodDismissed = targetPeriodToDeclare ? dismissedMonths.has(targetPeriodToDeclare) : false;
+
+  // Notification / Alert Rule:
+  // When G50 has been declared, erase / dismiss the alert in the dashboard immediately.
+  const showG50Alert = enterprise.regime === 'REEL' && 
+    !isG50FullyDeclared && 
+    !isAlertDismissed && 
+    !!targetPeriodToDeclare && 
+    !isTargetPeriodDeclared &&
+    !isTargetPeriodDismissed &&
+    targetPeriodToDeclare.startsWith(currentYearStr);
 
   // Filtered ecritures and factures according to selected period
   const filteredEcritures = useMemo(() => {
@@ -237,7 +370,19 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
           id="dashboard-g50-deadline-alert"
           severity="warning"
           variant="filled"
-          onClose={() => setIsAlertDismissed(true)}
+          onClose={() => {
+            setIsAlertDismissed(true);
+            if (targetPeriodToDeclare) {
+              setDismissedMonths(prev => {
+                const updated = new Set(prev);
+                updated.add(targetPeriodToDeclare);
+                try {
+                  localStorage.setItem('g50_dismissed_months', JSON.stringify(Array.from(updated)));
+                } catch (_) {}
+                return updated;
+              });
+            }
+          }}
           action={
             <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 1, mr: 0.5 }}>
               <Button
@@ -245,7 +390,14 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
                 color="inherit"
                 size="small"
                 variant="contained"
-                onClick={() => onSetTab('G50')}
+                onClick={() => {
+                  if (targetPeriodToDeclare) {
+                    try {
+                      localStorage.setItem('g50_target_month', targetPeriodToDeclare);
+                    } catch (_) {}
+                  }
+                  onSetTab('G50');
+                }}
                 endIcon={<ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />}
                 sx={{
                   bgcolor: 'rgba(0, 0, 0, 0.18)',
@@ -270,7 +422,19 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
                 size="small"
                 aria-label="close"
                 color="inherit"
-                onClick={() => setIsAlertDismissed(true)}
+                onClick={() => {
+                  setIsAlertDismissed(true);
+                  if (targetPeriodToDeclare) {
+                    setDismissedMonths(prev => {
+                      const updated = new Set(prev);
+                      updated.add(targetPeriodToDeclare);
+                      try {
+                        localStorage.setItem('g50_dismissed_months', JSON.stringify(Array.from(updated)));
+                      } catch (_) {}
+                      return updated;
+                    });
+                  }
+                }}
                 sx={{
                   opacity: 0.8,
                   '&:hover': { opacity: 1, bgcolor: 'rgba(0, 0, 0, 0.12)' }
@@ -335,7 +499,8 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
 
       {/* Welcome Banner - Custom Green Gradient matching Navigation */}
       <div 
-        className="relative rounded-2xl overflow-hidden p-4 sm:p-5 md:p-6 backdrop-blur-xl border transition-all duration-300 text-white dark:text-zinc-300"
+        id="dashboard-welcome-banner"
+        className="relative rounded-2xl overflow-hidden p-4 sm:p-5 md:p-6 backdrop-blur-xl border transition-all duration-300 text-white"
         style={{
           background: 'linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 92%, transparent) 0%, color-mix(in srgb, var(--color-primary-400) 88%, transparent) 100%)',
           borderColor: 'color-mix(in srgb, var(--color-primary) 40%, transparent)',
@@ -348,30 +513,30 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
         <div className="absolute -top-24 -right-24 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-primary-300/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 lg:gap-6">
+        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 lg:gap-6 text-white">
           {/* Left: Enterprise title & summary */}
-          <div className="space-y-4 max-w-xl">
+          <div className="space-y-4 max-w-xl text-white">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/20 backdrop-blur-md text-white dark:text-zinc-200 rounded-lg text-[10px] font-black tracking-widest uppercase border border-white/30 shadow-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/20 backdrop-blur-md text-white rounded-lg text-[10px] font-black tracking-widest uppercase border border-white/30 shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                 Système Comptable Financier (SCF) Algérien
               </span>
               
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/20 backdrop-blur-md text-white dark:text-zinc-200 rounded-lg text-[10px] font-black tracking-widest uppercase border border-white/30 shadow-sm">
-                <Calendar className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/20 backdrop-blur-md text-white rounded-lg text-[10px] font-black tracking-widest uppercase border border-white/30 shadow-sm">
+                <Calendar className="w-3.5 h-3.5 text-white" />
                 Exercice {enterprise.exercice}
               </span>
             </div>
             
-            <div className="flex items-start sm:items-center gap-4">
+            <div className="flex items-start sm:items-center gap-4 text-white">
               <div className="hidden sm:flex p-3.5 bg-white/20 backdrop-blur-md rounded-xl border border-white/30 shadow-sm text-white shrink-0">
-                <Building2 className="w-6 h-6" />
+                <Building2 className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h2 className="text-lg sm:text-xl lg:text-2xl font-black font-sans tracking-tight leading-tight text-white dark:text-white">
+                <h2 className="text-lg sm:text-xl lg:text-2xl font-black font-sans tracking-tight leading-tight text-white">
                   {enterprise.nom}
                 </h2>
-                <p className="text-sm text-white dark:text-zinc-300 mt-1 leading-relaxed font-medium">
+                <p className="text-sm text-white mt-1 leading-relaxed font-medium">
                   {t('dashboard.welcome')}
                 </p>
               </div>
@@ -379,40 +544,51 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
           </div>
           
           {/* Right: Consolidated Legal Info Tab */}
-          <div className="w-full xl:w-auto shrink-0 flex">
-            <div className="bg-white/10 backdrop-blur-md border border-white/20 shadow-sm rounded-xl p-4 flex flex-col gap-3 flex-1">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-primary-100 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5" /> Informations Légales
+          <div className="w-full xl:w-auto shrink-0 flex text-white">
+            <div className="bg-white/15 backdrop-blur-md border border-white/25 shadow-sm rounded-xl p-4 flex flex-col gap-3 flex-1 text-white">
+              <div className="flex items-center justify-between border-b border-white/20 pb-3 mb-1 text-white">
+                <span className="text-[10px] font-black uppercase tracking-widest text-white flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-white" /> Informations Légales
                 </span>
-                <span className="text-[9px] font-black uppercase tracking-widest text-primary-50 bg-white/10 px-2 py-1 rounded-md border border-white/10 flex items-center gap-1.5">
-                  <Award className="w-3 h-3" />
-                  {enterprise.regime === 'REEL' ? 'Régime du Réel' : `IFU (${enterprise.ifuRate}%)`}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-black uppercase tracking-widest text-white bg-white/20 px-2 py-1 rounded-md border border-white/25 flex items-center gap-1.5">
+                    <Award className="w-3 h-3 text-white" />
+                    {enterprise.regime === 'REEL' ? 'Régime du Réel' : `IFU (${enterprise.ifuRate}%)`}
+                  </span>
+                  {enterprise.regime === 'REEL' && isG50FullyDeclared && declarations.length > 0 && (
+                    <span 
+                      id="badge-g50-status-declared"
+                      className="text-[9px] font-black uppercase tracking-widest text-white bg-emerald-500/40 px-2 py-1 rounded-md border border-white/30 flex items-center gap-1.5 shadow-sm"
+                    >
+                      <CheckCircle className="w-3 h-3 text-white" />
+                      G50 Déclarée
+                    </span>
+                  )}
+                </div>
               </div>
               
-              <div className="grid grid-cols-2 gap-x-8 sm:gap-x-12 gap-y-3">
+              <div className="grid grid-cols-2 gap-x-8 sm:gap-x-12 gap-y-3 text-white">
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
-                    <Fingerprint className="w-3 h-3" /> NIF
+                  <span className="text-[9px] text-white font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Fingerprint className="w-3 h-3 text-white" /> NIF
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.nif || '—'}</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
-                    <Hash className="w-3 h-3" /> NIS
+                  <span className="text-[9px] text-white font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Hash className="w-3 h-3 text-white" /> NIS
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.nis || '—'}</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
-                    <Building2 className="w-3 h-3" /> RC
+                  <span className="text-[9px] text-white font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Building2 className="w-3 h-3 text-white" /> RC
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.rc || '—'}</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-primary-100/80 font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
-                    <Receipt className="w-3 h-3" /> Art. Impo (AI)
+                  <span className="text-[9px] text-white font-black uppercase tracking-widest flex items-center gap-1 mb-0.5">
+                    <Receipt className="w-3 h-3 text-white" /> Art. Impo (AI)
                   </span>
                   <span className="text-xs font-mono font-bold text-white truncate">{enterprise.ai || '—'}</span>
                 </div>
@@ -635,7 +811,10 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
                 <CheckCircle className="w-4 h-4 text-primary-400 drop-shadow-[0_0_8px_color-mix(in srgb, var(--color-primary-400) 50%, transparent)]" />
               </div>
               <div className="min-w-0">
-                <span className="block font-black text-zinc-900 dark:text-white text-xs sm:text-sm truncate tracking-wide">
+                <span 
+                  className="block font-black text-primary-400 text-xs sm:text-sm truncate tracking-wide"
+                  style={{ color: 'var(--color-primary-400)' }}
+                >
                   Conformité SCF Algérien
                 </span>
                 <span className="block text-[10px] text-zinc-600 dark:text-zinc-300 font-medium mt-0.5 opacity-90">
@@ -649,7 +828,7 @@ export default React.memo(function Dashboard({ factures, ecritures, comptes, ent
               style={{
                 background: 'color-mix(in srgb, var(--color-primary-400) 10%, transparent)',
                 border: '1px solid color-mix(in srgb, var(--color-primary-400) 30%, transparent)',
-                color: '#34d399',
+                color: 'var(--color-primary-400)',
                 boxShadow: '0 0 10px color-mix(in srgb, var(--color-primary-400) 10%, transparent)'
               }}
             >

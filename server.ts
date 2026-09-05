@@ -2707,7 +2707,7 @@ app.use('/api', (req: any, res: any, next: any) => {
     if (err) return next(err);
     
     // RBAC logic for all routes below
-    if (req.method === 'GET' || req.path === '/companies/select' || req.path === '/factures/scan' || req.path === '/saas/subscribe') return next();
+    if (req.method === 'GET' || req.path === '/companies/select' || req.path === '/factures/scan' || req.path === '/bons-magasin/scan' || req.path === '/saas/subscribe') return next();
     
     const userRole = req.user?.role;
     if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN' || isSuperAdminUser(req.user)) return next(); // Super Admin & Admin can do everything
@@ -4985,7 +4985,7 @@ app.post('/api/factures/scan', upload.array('files', 10), async (req: any, res) 
     // Retry logic with model fallbacks to mitigate temporary 503 Overloaded errors on specific model versions
     let response;
     let lastError: any = null;
-    const modelsToTry = ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-flash"];
+    const modelsToTry = ["gemini-3.8-flash", "gemini-2.5-flash"];
     
     for (const model of modelsToTry) {
       try {
@@ -5108,6 +5108,183 @@ app.post('/api/factures/scan', upload.array('files', 10), async (req: any, res) 
     if (req.files) req.files.forEach((file: any) => { if (file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path); });
     console.error("Erreur de scan Gemini :", error);
     res.status(500).json({ error: "Une erreur est survenue lors de l'analyse par l'IA : " + (error.message || error) });
+  }
+});
+
+// AI Delivery Note (Bon de Livraison Achat / Bon de Sortie Vente) Scan with Gemini
+app.post('/api/bons-magasin/scan', upload.array('files', 10), async (req: any, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      if (req.files) req.files.forEach((f: any) => { if (f.path && fs.existsSync(f.path)) fs.unlinkSync(f.path); });
+      return res.status(400).json({
+        error: "La clé API Gemini (GEMINI_API_KEY) n'est pas configurée. Veuillez l'ajouter dans les paramètres de l'application."
+      });
+    }
+
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: "Le(s) fichier(s) du bon de livraison (photo ou PDF) sont requis." });
+    }
+
+    // Prepare contents array for Gemini
+    const fileContents = req.files.map((file: any) => ({
+      inlineData: {
+        mimeType: file.mimetype,
+        data: fs.readFileSync(file.path).toString('base64')
+      }
+    }));
+    // Cleanup uploaded files
+    req.files.forEach((file: any) => {
+      if (file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path);
+    });
+
+    const { GoogleGenAI, Type } = await import('@google/genai');
+    const ai = new GoogleGenAI({
+      apiKey: apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
+
+    const modelsToTry = ["gemini-3.8-flash", "gemini-2.5-flash"];
+    let response;
+    let lastError: any = null;
+
+    for (const model of modelsToTry) {
+      try {
+        console.log(`Tentative d'analyse de bon de magasin avec Gemini : ${model}`);
+        response = await ai.models.generateContent({
+          model: model,
+          contents: [
+            ...fileContents,
+            "Analyse ce Bon de Livraison (BL), Bon de Réception, Bon d'Entrée ou Bon de Sortie (BS) selon les normes commerciales et comptables algériennes (Système Comptable Financier - SCF). Extrais toutes les informations requises avec rigueur et précision. Identifie s'il s'agit d'un Bon de Livraison d'Achat (BL_ACHAT : réception de marchandises chez un fournisseur) ou d'un Bon de Sortie de Vente (BS_VENTE : expédition/livraison vers un client). Extrais chaque ligne d'article (désignation complète, quantité exacte, prix unitaire HT si mentionné sinon 0, et compte de stock SCF suggéré : 30 pour marchandises, 31 pour matières premières, 32 pour approvisionnements consommables, 355 pour produits finis)."
+          ],
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                numero: {
+                  type: Type.STRING,
+                  description: "Le numéro du bon de livraison ou bon de sortie (ex: BL-2026-001, BS-042, N° 1245). S'il n'apparaît pas clairement, génère un identifiant adapté."
+                },
+                type: {
+                  type: Type.STRING,
+                  description: "Le type de mouvement magasin : 'BL_ACHAT' (s'il s'agit d'une réception/achat de marchandises d'un fournisseur) ou 'BS_VENTE' (s'il s'agit d'une sortie/vente/livraison à un client)."
+                },
+                date: {
+                  type: Type.STRING,
+                  description: "La date du bon au format YYYY-MM-DD. Si l'année n'est pas claire, utilise l'année en cours (2026)."
+                },
+                tiersNom: {
+                  type: Type.STRING,
+                  description: "Le nom ou raison sociale du partenaire (fournisseur expéditeur ou client destinataire)."
+                },
+                tiersNIF: {
+                  type: Type.STRING,
+                  description: "Le NIF (Numéro d'Identification Fiscale à 15 chiffres) du tiers s'il est mentionné."
+                },
+                tiersNIS: {
+                  type: Type.STRING,
+                  description: "Le NIS (Numéro d'Identification Statistique) du tiers s'il est mentionné."
+                },
+                tiersRC: {
+                  type: Type.STRING,
+                  description: "Le RC (Registre du Commerce) du tiers s'il est mentionné."
+                },
+                tiersAI: {
+                  type: Type.STRING,
+                  description: "L'Article d'Imposition (AI) du tiers s'il est mentionné."
+                },
+                depotNom: {
+                  type: Type.STRING,
+                  description: "Le lieu de stockage, dépôt ou magasin (ex: Magasin Central, Dépôt Alger, Entrepôt Oran)."
+                },
+                magasinier: {
+                  type: Type.STRING,
+                  description: "Le nom du magasinier, livreur, chauffeur ou agent récepteur s'il est mentionné."
+                },
+                motif: {
+                  type: Type.STRING,
+                  description: "La référence de commande ou motif (ex: 'Commande N° C-2026-112', 'Livraison de réassort')."
+                },
+                items: {
+                  type: Type.ARRAY,
+                  description: "La liste des articles et marchandises mentionnés sur le bon.",
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      description: {
+                        type: Type.STRING,
+                        description: "La désignation claire de la marchandise ou du produit."
+                      },
+                      quantity: {
+                        type: Type.NUMBER,
+                        description: "La quantité livrée ou réceptionnée."
+                      },
+                      unitPrice: {
+                        type: Type.NUMBER,
+                        description: "Le prix unitaire HT en DA s'il est indiqué sur le document, sinon 0."
+                      },
+                      compteStock: {
+                        type: Type.STRING,
+                        description: "Le compte de stock SCF : '30' (Marchandises), '31' (Matières premières), '32' (Approvisionnements), '355' (Produits finis)."
+                      }
+                    },
+                    required: ["description", "quantity", "unitPrice", "compteStock"]
+                  }
+                }
+              },
+              required: ["numero", "type", "date", "tiersNom", "items"]
+            }
+          }
+        });
+
+        if (response && response.text) {
+          lastError = null;
+          break;
+        }
+      } catch (err: any) {
+        console.warn(`Échec d'analyse de bon avec le modèle ${model} :`, err.message || err);
+        lastError = err;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+    }
+
+    if (lastError) {
+      throw lastError;
+    }
+
+    let parsedData: any = {};
+    try {
+      if (response && response.text) {
+        let textClean = response.text.trim();
+        if (textClean.startsWith("```json")) {
+          textClean = textClean.substring(7);
+        }
+        if (textClean.startsWith("```")) {
+          textClean = textClean.substring(3);
+        }
+        if (textClean.endsWith("```")) {
+          textClean = textClean.substring(0, textClean.length - 3);
+        }
+        textClean = textClean.trim();
+        parsedData = JSON.parse(textClean);
+      }
+    } catch (parseError) {
+      console.error("Erreur de parsing JSON de la réponse Gemini :", parseError, response?.text);
+      return res.status(500).json({
+        error: "La réponse de l'IA n'était pas au format JSON valide. Veuillez réessayer ou saisir le bon manuellement."
+      });
+    }
+
+    res.json({ success: true, data: parsedData });
+  } catch (error: any) {
+    if (req.files) req.files.forEach((file: any) => { if (file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path); });
+    console.error("Erreur de scan Gemini BL :", error);
+    res.status(500).json({ error: "Une erreur est survenue lors de l'analyse du bon par l'IA : " + (error.message || error) });
   }
 });
 
@@ -5518,11 +5695,18 @@ async function startServer() {
         ? path.join(process.cwd(), 'dist')
         : (typeof __dirname !== 'undefined' ? path.join(__dirname, '..', 'dist') : path.join(process.cwd(), 'dist'))
     );
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, {
+      maxAge: '1d',
+      setHeaders: (res: any, filePath: string) => {
+        if (filePath.includes('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      }
+    }));
     app.get('*', (req: any, res: any) => {
-  const fullDb = readFullDB();
       const indexPath = path.resolve(distPath, 'index.html');
       if (fs.existsSync(indexPath)) {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexPath);
       } else {
         res.status(404).send('Application index.html non trouvé.');

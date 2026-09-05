@@ -577,6 +577,7 @@ export default function App() {
         enterprise: active?.enterprise || DEFAULT_ENTERPRISE,
         factures: active?.factures || DEFAULT_FACTURES,
         ecritures: active?.ecritures || DEFAULT_ECRITURES,
+        declarationsG50: active?.declarationsG50 || [],
         activeCompanyId: demoDb.activeCompanyId || 'default',
         companiesList: Object.values(demoDb.companies || {}).map(c => ({
           id: c.id,
@@ -1356,7 +1357,16 @@ export default function App() {
   const activeComponent = React.useMemo(() => {
     switch (activeTab) {
       case 'DASHBOARD':
-        return <Dashboard factures={db?.factures || []} ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} onSetTab={setActiveTab} />;
+        return (
+          <Dashboard 
+            factures={db?.factures || []} 
+            ecritures={db?.ecritures || []} 
+            comptes={db?.comptes || []} 
+            enterprise={db?.enterprise} 
+            declarationsG50={db?.declarationsG50 || []}
+            onSetTab={setActiveTab} 
+          />
+        );
       case 'PLAN_COMPTABLE':
         return <PlanComptable comptes={db?.comptes || []} onAddOrUpdateCompte={handleAddOrUpdateCompte} onDeleteCompte={handleDeleteCompte} />;
       case 'FACTURES':
@@ -1399,7 +1409,16 @@ export default function App() {
       case 'BILAN_TCR':
         return <BilanTCR ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} />;
       case 'G50':
-        return <G50 factures={db?.factures || []} ecritures={db?.ecritures || []} enterprise={db?.enterprise} />;
+        return (
+          <G50 
+            factures={db?.factures || []} 
+            ecritures={db?.ecritures || []} 
+            enterprise={db?.enterprise} 
+            onDeclarationChange={(newDecs) => {
+              setDb(prev => prev ? ({ ...prev, declarationsG50: newDecs }) : prev);
+            }}
+          />
+        );
       case 'G12':
         return <G12 factures={db?.factures || []} enterprise={db?.enterprise} />;
       case 'COMPANIES':
@@ -1498,7 +1517,16 @@ export default function App() {
           />
         );
       default:
-        return <Dashboard factures={db?.factures || []} ecritures={db?.ecritures || []} comptes={db?.comptes || []} enterprise={db?.enterprise} onSetTab={setActiveTab} />;
+        return (
+          <Dashboard 
+            factures={db?.factures || []} 
+            ecritures={db?.ecritures || []} 
+            comptes={db?.comptes || []} 
+            enterprise={db?.enterprise} 
+            declarationsG50={db?.declarationsG50 || []}
+            onSetTab={setActiveTab} 
+          />
+        );
     }
   }, [activeTab, db, user, isMobile, handleGoToDashboard, handleGoToSubscription]);
 

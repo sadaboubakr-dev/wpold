@@ -173,14 +173,14 @@ export function genererPropositionsStockEcritures(bon: BonMagasin, comptes: Comp
   return {
     bon,
     titre: isEntree
-      ? `Écriture de Magasin : Entrée en Stock (BL d'Achat N° ${bon.numero})`
+      ? `Écriture de Magasin : Entrée en Stock (Bon d'Entrée d'Achat N° ${bon.numero})`
       : `Écriture de Magasin : Sortie de Stock (BS de Vente N° ${bon.numero})`,
     journal: journalType,
     journalNom,
     date: bon.date,
     pieceRef: bon.numero,
     libelle: isEntree
-      ? `Entrée magasin - BL ${bon.numero} - ${bon.tiersNom} (Automatique)`
+      ? `Entrée magasin - Bon d'Entrée ${bon.numero} - ${bon.tiersNom} (Automatique)`
       : `Sortie magasin - BS ${bon.numero} - ${bon.tiersNom} (Automatique)`,
     lignes,
     totalDebit,

@@ -169,8 +169,11 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              if (id.includes('xlsx') || id.includes('jspdf')) {
-                return 'vendor-export';
+              if (id.includes('xlsx')) {
+                return 'vendor-xlsx';
+              }
+              if (id.includes('jspdf') || id.includes('html-to-image') || id.includes('canvg') || id.includes('jspdf-autotable')) {
+                return 'vendor-pdf';
               }
               if (id.includes('lucide-react')) {
                 return 'vendor-icons';

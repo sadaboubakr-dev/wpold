@@ -30,8 +30,12 @@ import {
   Building2,
   Calendar,
   Sparkles,
-  Link2
+  Link2,
+  Upload,
+  Camera,
+  Loader2
 } from 'lucide-react';
+import { parseJsonSafe } from '../utils/apiUtils';
 
 interface BonsMagasinProps {
   type?: 'ALL' | 'BL_ACHAT' | 'BS_VENTE';
@@ -107,6 +111,14 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
   const [isProcessingAction, setIsProcessingAction] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // AI Delivery Note Scanner states & handlers
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const [scanSuccess, setScanSuccess] = useState('');
+  const [autoSaveOnScan, setAutoSaveOnScan] = useState(true);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+
   // Delete confirmation
   const [confirmDelete, setConfirmDelete] = useState<BonMagasin | null>(null);
 
@@ -136,11 +148,231 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
     setItemPrice(0);
     setItemStockAccount('30');
     setGenerateFactureOption(true);
+    setScanError('');
+    setScanSuccess('');
+    setPreviewImage(null);
   };
 
   const handleOpenCreateModal = (type: 'BL_ACHAT' | 'BS_VENTE' = 'BL_ACHAT') => {
     resetForm(type);
     setIsFormOpen(true);
+  };
+
+  // AI Scan Data Application & Auto-Save
+  const applyScannedData = async (data: any, forceAutoSave?: boolean) => {
+    const newType: 'BL_ACHAT' | 'BS_VENTE' = data.type === 'BS_VENTE' ? 'BS_VENTE' : 'BL_ACHAT';
+    setFormType(newType);
+
+    if (data.numero) setNumero(data.numero);
+    if (data.date) setDate(data.date);
+    if (data.tiersNom) setTiersNom(data.tiersNom);
+    if (data.tiersNIF) setTiersNIF(data.tiersNIF);
+    if (data.tiersNIS) setTiersNIS(data.tiersNIS);
+    if (data.tiersRC) setTiersRC(data.tiersRC);
+    if (data.tiersAI) setTiersAI(data.tiersAI);
+    if (data.depotNom) setDepotNom(data.depotNom);
+    if (data.magasinier) setMagasinier(data.magasinier);
+    if (data.motif) setMotif(data.motif);
+
+    const scannedItems: BonMagasinItem[] = Array.isArray(data.items) && data.items.length > 0
+      ? data.items.map((it: any, idx: number) => ({
+          id: 'it-scan-' + Date.now() + '-' + idx,
+          description: it.description || 'Article scanné',
+          quantity: typeof it.quantity === 'number' && it.quantity > 0 ? it.quantity : 1,
+          unitPrice: typeof it.unitPrice === 'number' && it.unitPrice >= 0 ? it.unitPrice : 0,
+          compteStock: it.compteStock || '30',
+          compteContrepartie: newType === 'BL_ACHAT' ? '380' : '600'
+        }))
+      : [
+          {
+            id: 'it-scan-' + Date.now(),
+            description: 'Marchandises réceptionnées',
+            quantity: 1,
+            unitPrice: 0,
+            compteStock: '30',
+            compteContrepartie: newType === 'BL_ACHAT' ? '380' : '600'
+          }
+        ];
+
+    setItems(scannedItems);
+
+    const shouldSave = forceAutoSave !== undefined ? forceAutoSave : autoSaveOnScan;
+    if (shouldSave && data.tiersNom && data.numero) {
+      const totalQ = scannedItems.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+      const totalH = scannedItems.reduce((s, it) => s + ((Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)), 0);
+
+      const bonToSave: BonMagasin = {
+        id: 'bon-' + Date.now(),
+        numero: data.numero.trim(),
+        type: newType,
+        date: data.date || new Date().toISOString().split('T')[0],
+        tiersNom: data.tiersNom.trim(),
+        tiersNIF: data.tiersNIF?.trim() || undefined,
+        tiersNIS: data.tiersNIS?.trim() || undefined,
+        tiersRC: data.tiersRC?.trim() || undefined,
+        tiersAI: data.tiersAI?.trim() || undefined,
+        depotNom: data.depotNom?.trim() || 'Magasin Central',
+        magasinier: data.magasinier?.trim() || undefined,
+        motif: data.motif?.trim() || (newType === 'BL_ACHAT' ? 'Réception marchandises (Scan IA)' : 'Sortie livraison client (Scan IA)'),
+        items: scannedItems,
+        totalQuantite: totalQ,
+        totalHT: totalH,
+        isAccounted: false
+      };
+
+      setIsSubmitting(true);
+      try {
+        const ok = await addOrUpdate(bonToSave, generateFactureOption);
+        if (ok) {
+          setScanSuccess(`✨ Le ${newType === 'BL_ACHAT' ? "Bon d'Entrée d'Achat" : "Bon de Sortie de Vente"} ${bonToSave.numero} a été analysé par l'IA et ENREGISTRÉ AUTOMATIQUEMENT dans la base de données ! ${generateFactureOption ? '(Facture liée créée)' : ''}`);
+          setFeedbackMsg({
+            type: 'success',
+            text: `Bon ${bonToSave.numero} scanné et enregistré avec succès dans la base de données !`
+          });
+        } else {
+          setScanSuccess("Données extraites avec succès ! Les champs ont été remplis, validez ci-dessous pour enregistrer.");
+        }
+      } catch {
+        setScanSuccess("Données extraites ! Les champs sont pré-remplis, vous pouvez les ajuster avant validation.");
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
+      setScanSuccess("Analyse IA réussie ! Les informations et articles ont été extraits et complétés ci-dessous.");
+    }
+  };
+
+  const handleFileScan = async (filesToProcess: FileList | File[] | null) => {
+    if (!filesToProcess || filesToProcess.length === 0) return;
+
+    setIsScanning(true);
+    setScanError('');
+    setScanSuccess('');
+
+    try {
+      const formData = new FormData();
+      for (let i = 0; i < filesToProcess.length; i++) {
+        const file = filesToProcess[i];
+        const isImage = file.type.startsWith('image/');
+        const isPdf = file.type === 'application/pdf';
+
+        if (!isImage && !isPdf) {
+          setScanError(`Le fichier ${file.name} n'est ni une image ni un PDF valide.`);
+          setIsScanning(false);
+          return;
+        }
+
+        let fileToSend: File | Blob = file;
+        if (isImage) {
+          const reader = new FileReader();
+          reader.onload = () => setPreviewImage(reader.result as string);
+          reader.readAsDataURL(file);
+
+          try {
+            const bitmap = await createImageBitmap(file);
+            const canvas = document.createElement('canvas');
+            let width = bitmap.width;
+            let height = bitmap.height;
+            const maxDim = 1280;
+
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(bitmap, 0, 0, width, height);
+              const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+              if (blob) {
+                fileToSend = blob;
+              }
+            }
+          } catch {
+            fileToSend = file;
+          }
+        }
+        formData.append('files', fileToSend, file.name);
+      }
+
+      const token = localStorage.getItem('token');
+      const response = await fetch('/api/bons-magasin/scan', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: formData
+      });
+
+      const resData = await parseJsonSafe<any>(response);
+      if (!response.ok || !resData || !resData.success) {
+        throw new Error(resData?.error || "Une erreur est survenue lors du scannage du bon de livraison.");
+      }
+
+      const data = resData.data;
+      await applyScannedData(data);
+    } catch (err: any) {
+      console.error("Scan BL error:", err);
+      setScanError(err.message || "Erreur de communication avec le serveur d'intelligence artificielle.");
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const triggerMockScanBL = (typeToMock?: 'BL_ACHAT' | 'BS_VENTE') => {
+    setIsScanning(true);
+    setScanError('');
+    setScanSuccess('');
+    const targetType = typeToMock || formType;
+
+    setTimeout(() => {
+      const isAchat = targetType === 'BL_ACHAT';
+      const mockData = isAchat ? {
+        numero: "BL-" + new Date().getFullYear() + "-088",
+        type: "BL_ACHAT",
+        date: new Date().toISOString().split('T')[0],
+        tiersNom: "SARL SOUMMAM DISTRIBUTION",
+        tiersNIF: "000216001234567",
+        tiersNIS: "199416000054321",
+        tiersRC: "16/00-1234567B16",
+        tiersAI: "16010045678",
+        depotNom: "Dépôt Central Alger",
+        magasinier: "Mourad B.",
+        motif: "Livraison réassort produits laitiers & jus",
+        items: [
+          { description: "Pack Lait Entier UHT 1L (Colis de 12)", quantity: 50, unitPrice: 1350, compteStock: "30" },
+          { description: "Yaourt Brassé Panaché 110g (Plateau de 24)", quantity: 40, unitPrice: 960, compteStock: "30" },
+          { description: "Jus d'Orange 100% Pur 1L (Carton de 8)", quantity: 25, unitPrice: 1600, compteStock: "30" }
+        ]
+      } : {
+        numero: "BS-" + new Date().getFullYear() + "-045",
+        type: "BS_VENTE",
+        date: new Date().toISOString().split('T')[0],
+        tiersNom: "ETS BOUALEM & FRERES",
+        tiersNIF: "099815000112233",
+        tiersNIS: "198816000099887",
+        tiersRC: "16/00-9876543A15",
+        tiersAI: "16020087654",
+        depotNom: "Magasin Central Alger",
+        magasinier: "Karim L.",
+        motif: "Livraison commande client N° CMD-941",
+        items: [
+          { description: "Pack Lait Entier UHT 1L (Colis de 12)", quantity: 20, unitPrice: 1550, compteStock: "30" },
+          { description: "Yaourt Brassé Panaché 110g (Plateau de 24)", quantity: 15, unitPrice: 1100, compteStock: "30" }
+        ]
+      };
+
+      applyScannedData(mockData);
+      setIsScanning(false);
+    }, 900);
   };
 
   const handleOpenEditModal = (bon: BonMagasin) => {
@@ -396,7 +628,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
-            Bons de Livraison (BL Achats - Entrées magasin) & Bons de Sortie (BS Ventes - Sorties magasin) avec écritures comptables vérifiables.
+            Bons d'Entrée d'Achat (Entrées magasin) & Bons de Sortie (BS Ventes - Sorties magasin) avec écritures comptables vérifiables.
           </p>
         </div>
 
@@ -406,7 +638,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
             className="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
           >
             <ArrowDownRight className="w-4 h-4" />
-            <span>Nouveau BL d'Achat (Entrée)</span>
+            <span>Nouveau Bon d'Entrée d'Achat</span>
           </button>
 
           <button
@@ -424,7 +656,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
         {/* Entrées (BL) */}
         <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/50 border border-slate-200 dark:border-zinc-800/80 shadow-xs hover:shadow-md hover:border-emerald-500/30 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">Entrées (BL Achats)</span>
+            <span className="text-xs font-black text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">Entrées (Bons d'Entrée d'Achat)</span>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
               <TrendingDown className="w-4 h-4" />
             </div>
@@ -523,7 +755,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
             }`}
           >
             <ArrowDownRight className="w-3.5 h-3.5" />
-            BL Achats ({bonsMagasin.filter(b => b.type === 'BL_ACHAT').length})
+            Bons d'Entrée d'Achat ({bonsMagasin.filter(b => b.type === 'BL_ACHAT').length})
           </button>
           <button
             onClick={() => setActiveTabFilter('BS_VENTE')}
@@ -576,7 +808,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                     <Package className="w-12 h-12 mx-auto mb-3 opacity-30 text-slate-400 dark:text-zinc-500" />
                     <p className="font-bold text-sm text-slate-800 dark:text-zinc-200">Aucun bon de magasin trouvé.</p>
                     <p className="text-xs text-slate-500 dark:text-zinc-500 mt-1">
-                      Créez un Bon de Livraison ou un Bon de Sortie pour suivre les flux physiques et générer vos écritures de stocks.
+                      Créez un Bon d'Entrée d'Achat ou un Bon de Sortie pour suivre les flux physiques et générer vos écritures de stocks.
                     </p>
                   </td>
                 </tr>
@@ -606,7 +838,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                                 isAchat ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                               }`}
                             >
-                              {isAchat ? 'BL Entrée (Achat)' : 'BS Sortie (Vente)'}
+                              {isAchat ? "Bon d'Entrée d'Achat" : 'BS Sortie (Vente)'}
                             </span>
                           </div>
                         </div>
@@ -755,7 +987,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-zinc-400">
                     {formType === 'BL_ACHAT'
-                      ? 'Bon de Livraison d\'Achat (Entrée de stock en magasin)'
+                      ? "Bon d'Entrée d'Achat (Entrée de stock en magasin)"
                       : 'Bon de Sortie de Vente (Livraison client / Déstockage)'}
                   </p>
                 </div>
@@ -787,7 +1019,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                     }`}
                   >
                     <ArrowDownRight className="w-4 h-4" />
-                    Bon de Livraison (Achat / Entrée)
+                    Bon d'Entrée d'Achat
                   </button>
                   <button
                     type="button"
@@ -804,6 +1036,187 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                     <ArrowUpRight className="w-4 h-4" />
                     Bon de Sortie (Vente / Livraison)
                   </button>
+                </div>
+              )}
+
+              {/* AI Scanner Container for Delivery Notes (BL / BS) */}
+              {!editingBon && (
+                <div id="bl-ai-scanner-section" className="bg-gradient-to-b from-primary/10 via-primary/5 to-slate-50/70 dark:to-zinc-950/40 p-5 rounded-2xl border border-primary/25 space-y-4 shadow-sm relative overflow-hidden">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-primary/15 pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary border border-primary/30 flex items-center justify-center shadow-xs">
+                        <Sparkles className="w-5 h-5 text-primary animate-pulse" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-black text-slate-900 dark:text-zinc-100">
+                            Scan Intelligent IA du Bon d'Entrée (Achat) & Sortie (BS)
+                          </h3>
+                          <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
+                            Gemini AI
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          Prenez une photo ou déposez un fichier pour extraire et ajouter automatiquement le bon dans la base de données.
+                        </p>
+                      </div>
+                    </div>
+
+                    {isScanning && (
+                      <div className="flex items-center gap-2 text-xs font-black text-primary animate-pulse bg-white/80 dark:bg-zinc-900/80 px-3 py-1.5 rounded-xl border border-primary/20">
+                        <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                        <span>Analyse du bon en cours...</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Auto-Save Toggle */}
+                  <div className="flex items-center justify-between p-3 bg-white/80 dark:bg-zinc-900/80 rounded-xl border border-primary/20 shadow-xs">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        id="autoSaveScanOption"
+                        checked={autoSaveOnScan}
+                        onChange={e => setAutoSaveOnScan(e.target.checked)}
+                        className="w-4 h-4 rounded accent-primary cursor-pointer"
+                      />
+                      <label htmlFor="autoSaveScanOption" className="text-xs font-bold text-slate-800 dark:text-zinc-200 cursor-pointer select-none">
+                        Ajouter automatiquement dans la base de données dès le scan terminé
+                        <span className="block text-[11px] font-normal text-slate-500 dark:text-zinc-400">
+                          Crée et enregistre directement le bon de magasin après l'extraction IA des informations et des articles.
+                        </span>
+                      </label>
+                    </div>
+                    <span className="hidden sm:inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                      Auto-Save Actif
+                    </span>
+                  </div>
+
+                  {/* Drag & Drop Area */}
+                  <div
+                    onDragOver={e => { e.preventDefault(); setIsDragOver(true); }}
+                    onDragLeave={() => setIsDragOver(false)}
+                    onDrop={e => {
+                      e.preventDefault();
+                      setIsDragOver(false);
+                      handleFileScan(e.dataTransfer.files);
+                    }}
+                    className={`relative border-2 border-dashed rounded-2xl p-4 text-center transition-all cursor-pointer flex flex-col justify-center min-h-[140px] ${
+                      isDragOver
+                        ? 'border-primary bg-primary/10 shadow-inner'
+                        : 'border-slate-300 dark:border-zinc-700/80 bg-white/70 dark:bg-zinc-950/70 hover:border-primary/60 hover:bg-slate-50/90 dark:hover:bg-zinc-900/60'
+                    }`}
+                  >
+                    <input
+                      id="bl-ai-file-input"
+                      type="file"
+                      accept="image/*,application/pdf"
+                      capture="environment"
+                      onChange={e => handleFileScan(e.target.files)}
+                      disabled={isScanning}
+                      className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                    />
+
+                    {previewImage ? (
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-4 py-1 relative z-20">
+                        <img
+                          src={previewImage}
+                          alt="Aperçu Bon scanné"
+                          className="w-20 h-20 object-cover rounded-xl border border-slate-300 dark:border-zinc-700 shadow-md"
+                        />
+                        <div className="text-left space-y-1">
+                          <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 block">
+                            Photo du bon chargée
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-zinc-400 block">
+                            Glissez un autre fichier pour remplacer
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewImage(null);
+                            }}
+                            className="text-[11px] text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
+                          >
+                            Supprimer la photo
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 relative z-0">
+                        <div className="mx-auto w-10 h-10 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary">
+                          <Camera className="w-5 h-5" />
+                        </div>
+                        <div className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                          Prenez une photo du bon ou glissez-déposez le document ici
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          Formats acceptés : Photos smartphone, scans JPG, PNG ou PDF (Bon d'Entrée Fournisseur ou BS Client)
+                        </p>
+                        <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerMockScanBL('BL_ACHAT');
+                            }}
+                            className="relative z-20 inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            Tester Exemple Bon d'Entrée d'Achat
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerMockScanBL('BS_VENTE');
+                            }}
+                            className="relative z-20 inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            Tester Exemple BS Vente
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Scan Status & Feedback notifications */}
+                  {scanSuccess && (
+                    <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex items-start gap-2.5 text-emerald-800 dark:text-emerald-300 text-xs">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <div className="flex-1 font-semibold leading-relaxed">
+                        {scanSuccess}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setScanSuccess('')}
+                        className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 cursor-pointer text-xs"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {scanError && (
+                    <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-500/30 rounded-xl flex items-start gap-2.5 text-rose-800 dark:text-rose-300 text-xs">
+                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                      <div className="flex-1 space-y-1">
+                        <p className="font-bold">{scanError}</p>
+                        <p className="text-[11px] text-rose-700/80 dark:text-rose-400/80">
+                          Vous pouvez réessayer avec une photo plus nette ou utiliser les boutons de démonstration pour tester la saisie automatique.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setScanError('')}
+                        className="text-rose-600 dark:text-rose-400 hover:text-rose-800 cursor-pointer text-xs"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1093,7 +1506,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
               <div className="flex items-center gap-2">
                 <Package className="w-5 h-5 text-primary" />
                 <h3 className="text-sm font-black text-slate-900 dark:text-zinc-100 uppercase tracking-wider">
-                  Document Officiel : {selectedBonForView.type === 'BL_ACHAT' ? 'Bon de Livraison d\'Achat' : 'Bon de Sortie de Vente'}
+                  Document Officiel : {selectedBonForView.type === 'BL_ACHAT' ? "Bon d'Entrée d'Achat" : 'Bon de Sortie de Vente'}
                 </h3>
               </div>
               <div className="flex items-center gap-2">
@@ -1136,7 +1549,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
                       : 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
                   }`}>
-                    {selectedBonForView.type === 'BL_ACHAT' ? 'BON DE LIVRAISON (ACHAT)' : 'BON DE SORTIE (VENTE)'}
+                    {selectedBonForView.type === 'BL_ACHAT' ? "BON D'ENTRÉE (ACHAT)" : 'BON DE SORTIE (VENTE)'}
                   </div>
                   <div className="text-lg font-black font-mono mt-1 text-slate-900 dark:text-zinc-100">
                     N° {selectedBonForView.numero}
