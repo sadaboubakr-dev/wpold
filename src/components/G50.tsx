@@ -720,12 +720,103 @@ export default React.memo(function G50({ factures, ecritures, enterprise, onDecl
     }
   };
 
-  // Exportation au format visuel fidèle à l'aperçu HTML mais 100% Vectoriel (via impression native du navigateur)
+  // Exportation directe au format visuel fidèle à l'aperçu HTML avec compression
   const handleExportVisualPDF = async () => {
-    showToast("Préparation du PDF Vectoriel... Veuillez choisir 'Enregistrer au format PDF' dans la fenêtre d'impression.", 'info');
-    setTimeout(() => {
-      window.print();
-    }, 1500);
+    setIsExporting(true);
+    const originalWarn = console.warn;
+    const originalError = console.error;
+    console.warn = () => {};
+    console.error = () => {};
+    
+    let wasHidden = false;
+    const container = document.getElementById('g50-print-container');
+
+    try {
+      if (!container) return;
+      wasHidden = container.classList.contains('hidden');
+      if (wasHidden) {
+        container.classList.remove('hidden');
+        container.classList.add('block');
+      }
+      if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      document.documentElement.classList.add("pdf-export-mode");
+      
+      const [{ jsPDF }, { toJpeg, getFontEmbedCSS }] = await Promise.all([
+        import('jspdf'),
+        import('html-to-image')
+      ]);
+      
+      await new Promise(resolve => setTimeout(resolve, 100));
+      let fontEmbedCSS: string | undefined = undefined;
+      try {
+        fontEmbedCSS = await getFontEmbedCSS(container);
+      } catch (_) {}
+
+      // Option de compression activée
+      const pdf = new jsPDF({
+        orientation: 'p',
+        unit: 'mm',
+        format: 'a4',
+        compress: true // COMPRESSION OPTION ACTIVÉE
+      });
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+
+      const pageIndices = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      const pageElements = pageIndices
+        .map(p => ({ p, el: document.getElementById(`g50-page-${p}`) }))
+        .filter(item => item.el !== null);
+
+      const capturedPages = await Promise.all(
+        pageElements.map(async ({ p, el }) => {
+          try {
+            const dataUrl = await toJpeg(el as HTMLElement, {
+              quality: 0.75, // Compression JPEG optimisée pour le poids
+              backgroundColor: '#ffffff',
+              pixelRatio: 1.5, // Équilibre entre netteté et poids du fichier
+              fontEmbedCSS: fontEmbedCSS || undefined,
+              cacheBust: false,
+              style: {
+                width: '794px',
+                fontFamily: '"Cairo", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              }
+            });
+            return { p, dataUrl };
+          } catch (_) {
+            return null;
+          }
+        })
+      );
+
+      let firstPage = true;
+      for (const item of capturedPages) {
+        if (!item || !item.dataUrl) continue;
+        if (!firstPage) pdf.addPage();
+        firstPage = false;
+        
+        // Dimensions strictes A4 (210x297mm) sans marges additionnelles pour respecter l'aperçu
+        pdf.addImage(item.dataUrl, 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+      }
+
+      const safeNom = (enterprise?.nom || 'Entreprise').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `G50_Fidele_Compressee_${safeNom}_${selectedMonth}.pdf`;
+      pdf.save(filename);
+      showToast('Exportation PDF directe générée et compressée avec succès !', 'success');
+    } catch (e) {
+      console.error("Erreur export capture:", e);
+      showToast("Erreur lors de l'exportation PDF", "error");
+    } finally {
+      document.documentElement.classList.remove("pdf-export-mode");
+      if (wasHidden && container) {
+        container.classList.remove('block');
+        container.classList.add('hidden');
+      }
+      setIsExporting(false);
+      console.warn = originalWarn;
+      console.error = originalError;
+    }
   };
 
   // Par défaut, l'exportation utilise l'Option Visuelle (pour respecter fidèlement le modèle aperçu).
@@ -3093,14 +3184,39 @@ export default React.memo(function G50({ factures, ecritures, enterprise, onDecl
         className="hidden print:block pdf-export-mode bg-white font-sans"
         style={{ fontFamily: '"Cairo", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}
       >
+        <style type="text/css" media="print">
+          {`
+            @page {
+              size: A4 portrait;
+              margin: 0;
+            }
+            body {
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+            .page-break-after-always {
+              page-break-after: always;
+              break-after: page;
+            }
+            /* Assurer que tous les tableaux utilisent le maximum de l'espace sans déborder */
+            #g50-print-container table {
+              max-width: 100% !important;
+            }
+          `}
+        </style>
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((p) => (
           <div 
             id={`g50-page-${p}`} 
             key={p} 
-            className="page-break-after-always bg-white w-full px-6 pt-2 pb-6 font-sans" 
+            className="page-break-after-always bg-white w-full px-[8mm] py-[8mm] font-sans flex flex-col" 
             style={{ 
               width: '210mm', 
-              margin: '0 auto',
+              height: '296.5mm', /* Strict A4 size slightly reduced to prevent extra blank pages */
+              boxSizing: 'border-box',
+              margin: '0',
+              overflow: 'hidden',
               fontFamily: '"Cairo", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' 
             }}
           >
