@@ -6,7 +6,7 @@ import {
   BookOpen, Download, CheckCircle, Edit2, Trash2, Calculator, Sparkles, Layers, 
   ChevronLeft, ChevronRight, TrendingUp, DollarSign, Receipt, CreditCard, LayoutDashboard, 
   Building2, Briefcase, CheckCircle2, PenTool, Coins, Users, Scale, FileSpreadsheet, 
-  ArrowRight, ArrowLeft, Sliders, Hash, Stamp, HelpCircle, Landmark, CheckCheck, ChevronUp, ChevronDown
+  ArrowRight, ArrowLeft, Sliders, Hash, Stamp, HelpCircle, Landmark, CheckCheck, ChevronUp, ChevronDown, FileUp
 } from 'lucide-react';
 import G50Instructions from './G50Instructions';
 import { useAuth } from '../contexts/AuthContext';
@@ -203,136 +203,29 @@ export default React.memo(function G50({ factures, ecritures, enterprise, onDecl
   }, [token]);
 
   
-  const handleExportPDF = async () => {
-    setIsExporting(true);
-    
-    // Silence console to prevent AI Studio error interceptor from thinking there's a fatal error
-    const originalWarn = console.warn;
-    const originalError = console.error;
-    console.warn = () => {};
-    console.error = () => {};
-    
-    let wasHidden = false;
-    const container = document.getElementById('g50-print-container');
+  // Option 4B: Template PDF Cerfa upload states
+  const [customTemplateBytes, setCustomTemplateBytes] = useState<Uint8Array | null>(null);
+  const [templateFileName, setTemplateFileName] = useState<string | null>(null);
+  const templateInputRef = useRef<HTMLInputElement>(null);
 
-    try {
-      if (!container) {
-        return;
-      }
-      
-      // Temporarily make it visible if it's hidden
-      wasHidden = container.classList.contains('hidden');
-      if (wasHidden) {
-        container.classList.remove('hidden');
-        container.classList.add('block');
-      }
-      
-      // Ensure fonts are fully loaded before capturing
-      if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
-      }
+  const handleTemplateUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const arrayBuffer = reader.result as ArrayBuffer;
+      setCustomTemplateBytes(new Uint8Array(arrayBuffer));
+      setTemplateFileName(file.name);
+      showToast(`Modèle Cerfa PDF "${file.name}" chargé avec succès pour le remplissage vectoriel !`, 'success');
+    };
+    reader.readAsArrayBuffer(file);
+  };
 
-      // Add print class for styling during export
-      document.documentElement.classList.add("pdf-export-mode");
-      
-      // Load modules on demand
-      const [{ jsPDF }, { toJpeg, getFontEmbedCSS }] = await Promise.all([
-        import('jspdf'),
-        import('html-to-image')
-      ]);
-
-      // Brief pause to ensure DOM styles settle
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      // Extract and embed Cairo webfont CSS once so all pages share identical font style as preview
-      let fontEmbedCSS: string | undefined = undefined;
-      try {
-        fontEmbedCSS = await getFontEmbedCSS(container);
-      } catch (err) {
-        console.warn("Could not pre-extract fontEmbedCSS, falling back to standard rendering", err);
-      }
-
-      const pdf = new jsPDF({
-        orientation: 'p',
-        unit: 'mm',
-        format: 'a4',
-        compress: true
-      });
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-
-      // Parallel capture of all 10 Cerfa pages preserving exact font style and crispness
-      const pageIndices = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-      const pageElements = pageIndices
-        .map(p => ({ p, el: document.getElementById(`g50-page-${p}`) }))
-        .filter(item => item.el !== null);
-
-      const capturedPages = await Promise.all(
-        pageElements.map(async ({ p, el }) => {
-          try {
-            const dataUrl = await toJpeg(el as HTMLElement, {
-              quality: 0.85,
-              backgroundColor: '#ffffff',
-              pixelRatio: 1.5, // 1.5x resolution for sharp typography
-              fontEmbedCSS: fontEmbedCSS || undefined,
-              cacheBust: false,
-              style: {
-                width: '794px', // Force portrait A4 width in pixels
-                fontFamily: '"Cairo", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-              }
-            });
-            return { p, dataUrl };
-          } catch (err) {
-            console.warn(`Error generating page ${p}`, err);
-            return null;
-          }
-        })
-      );
-
-      let firstPage = true;
-      for (const item of capturedPages) {
-        if (!item || !item.dataUrl) continue;
-
-        if (!firstPage) {
-          pdf.addPage();
-        }
-        firstPage = false;
-
-        const marginX = 6;
-        const marginTop = 6;
-        const availableWidth = pdfWidth - 2 * marginX;
-        const availableHeight = pdfHeight - marginTop - 6;
-
-        const imgProps = pdf.getImageProperties(item.dataUrl);
-        const imgRatio = imgProps.height / imgProps.width;
-
-        let renderWidth = availableWidth;
-        let renderHeight = availableWidth * imgRatio;
-
-        if (renderHeight > availableHeight) {
-          renderHeight = availableHeight;
-        }
-
-        pdf.addImage(item.dataUrl, 'JPEG', marginX, marginTop, renderWidth, renderHeight, undefined, 'FAST');
-      }
-
-      const safeNom = (enterprise?.nom || 'Entreprise').replace(/[^a-zA-Z0-9_-]/g, '_');
-      const filename = `G50_${safeNom}_${new Date().toISOString().split('T')[0]}.pdf`;
-      pdf.save(filename);
-
-    } catch (e) {
-      console.error("Erreur lors de l'export PDF:", e);
-    } finally {
-      // Guaranteed cleanup
-      document.documentElement.classList.remove("pdf-export-mode");
-      if (wasHidden && container) {
-        container.classList.remove('block');
-        container.classList.add('hidden');
-      }
-      setIsExporting(false);
-      console.warn = originalWarn;
-      console.error = originalError;
-    }
+  const handleClearTemplate = () => {
+    setCustomTemplateBytes(null);
+    setTemplateFileName(null);
+    if (templateInputRef.current) templateInputRef.current.value = '';
+    showToast('Modèle Cerfa réinitialisé (génération vectorielle standard active).', 'info');
   };
   
   const handlePrint = () => {
@@ -771,6 +664,73 @@ export default React.memo(function G50({ factures, ecritures, enterprise, onDecl
   const recap_total = (recap_1 || 0) + (recap_2 || 0) + (recap_3 || 0) + (recap_4 || 0) + (recap_5 || 0) + (recap_6 || 0) + (recap_7 || 0) + (recap_8 || 0) + (recap_9 || 0) + (recap_10 || 0) + (recap_11 || 0);
 
   const totalG50Payment = recap_total;
+
+  // ==========================================
+  // OPTION 4B: EXPORTATION PDF CERFA AVEC PDF-LIB
+  // ==========================================
+  const handleExportVectorPDF = async () => {
+    setIsExporting(true);
+    try {
+      const { downloadG50CerfaPdf } = await import('../utils/g50CerfaPdfLib');
+      await downloadG50CerfaPdf({
+        enterprise: enterprise || {},
+        selectedMonth,
+        salesHT_19,
+        salesHT_9,
+        purchasesHT_19,
+        purchasesHT_9,
+        tvaCollectee: finalTvaCollectee,
+        tvaDeductible: totalTvaDeductible,
+        previousTvaCredit,
+        tvaDue,
+        nextTvaCredit,
+        tapRate,
+        tapTax,
+        computedTimbre,
+        irgSalaires,
+        totalG50Payment,
+        customOfficialValues,
+        recapTotals: {
+          recap_1,
+          recap_2,
+          recap_3,
+          recap_4,
+          recap_5,
+          recap_6,
+          recap_7,
+          recap_8,
+          recap_9,
+          recap_10,
+          recap_11,
+          recap_total,
+        },
+      }, customTemplateBytes || undefined);
+
+      showToast(
+        customTemplateBytes 
+          ? `Formulaire Cerfa G50 rempli sur "${templateFileName}" avec succès (Option 4B pdf-lib) !`
+          : 'Liasse Cerfa G50 officielle (10 pages) générée avec succès en format vectoriel (Option 4B pdf-lib) !',
+        'success'
+      );
+    } catch (err) {
+      console.error("Erreur lors de l'exportation PDF Cerfa avec pdf-lib:", err);
+      showToast("Erreur lors de l'exportation PDF avec pdf-lib", 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Exportation au format visuel fidèle à l'aperçu HTML mais 100% Vectoriel (via impression native du navigateur)
+  const handleExportVisualPDF = async () => {
+    showToast("Préparation du PDF Vectoriel... Veuillez choisir 'Enregistrer au format PDF' dans la fenêtre d'impression.", 'info');
+    setTimeout(() => {
+      window.print();
+    }, 1500);
+  };
+
+  // Par défaut, l'exportation utilise l'Option Visuelle (pour respecter fidèlement le modèle aperçu).
+  // Si un modèle Cerfa PDF vierge est uploadé, on passe sur l'Option Vectorielle 4B.
+  const handleExportPDF = customTemplateBytes ? handleExportVectorPDF : handleExportVisualPDF;
 
   const isAlreadyDeclared = Array.isArray(declarations) && declarations.some(dec => dec.month === selectedMonth);
   const existingDeclarationForSelectedMonth = Array.isArray(declarations) ? declarations.find(dec => dec.month === selectedMonth) : null;
@@ -2299,27 +2259,57 @@ export default React.memo(function G50({ factures, ecritures, enterprise, onDecl
             Vérifier conformité G50
           </button>
 
+          {/* Hidden Template PDF Input */}
+          <input 
+            type="file" 
+            ref={templateInputRef} 
+            onChange={handleTemplateUpload} 
+            accept="application/pdf" 
+            className="hidden" 
+          />
+
+          {templateFileName && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-300 rounded-xl text-xs">
+              <FileUp className="w-3.5 h-3.5 text-blue-600" />
+              <span className="font-semibold max-w-[150px] truncate" title={templateFileName}>
+                Modèle: {templateFileName}
+              </span>
+              <button
+                onClick={handleClearTemplate}
+                className="ml-1 text-slate-400 hover:text-red-500 transition-colors"
+                title="Supprimer le modèle personnalisé"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => templateInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 rounded-xl text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-750 transition-all cursor-pointer shadow-xs"
+            title="Charger un modèle officiel Cerfa PDF vierge pour remplissage par pdf-lib"
+          >
+            <FileUp className="w-4 h-4 text-primary" />
+            <span className="hidden sm:inline">Modèle Cerfa</span>
+          </button>
+
           <button
             onClick={handleExportPDF}
-            onMouseEnter={() => {
-              try {
-                import('jspdf');
-                import('html-to-image');
-              } catch (_) {}
-            }}
             disabled={isExporting}
-            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-100 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-xs hover:bg-slate-50 dark:hover:bg-zinc-750 cursor-pointer active:scale-95 disabled:opacity-50"
-            title="Exporter en PDF officiel 10 pages"
+            className="inline-flex items-center gap-2 px-4.5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-lg shadow-primary/20 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+            title={customTemplateBytes ? "Exporter la liasse Cerfa G50 vectorielle (pdf-lib)" : "Exporter la liasse G50 en PDF (Fidèle à l'aperçu visuel)"}
           >
             {isExporting ? (
               <>
-                <RefreshCw className="w-4 h-4 text-primary animate-spin" />
-                <span>Export...</span>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Génération PDF...</span>
               </>
             ) : (
               <>
-                <Download className="w-4 h-4 text-primary" />
+                <Download className="w-4 h-4" />
                 <span>PDF (10P)</span>
+                {customTemplateBytes && <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-white/20 text-white font-bold">Vectoriel</span>}
               </>
             )}
           </button>
@@ -2781,25 +2771,20 @@ export default React.memo(function G50({ factures, ecritures, enterprise, onDecl
                     <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={handleExportPDF}
-                        onMouseEnter={() => {
-                          try {
-                            import('jspdf');
-                            import('html-to-image');
-                          } catch (_) {}
-                        }}
                         disabled={isExporting}
                         className="flex-1 sm:flex-initial px-3.5 py-2 sm:py-1.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
-                        title="Télécharger liasse PDF 10 pages"
+                        title={customTemplateBytes ? "Télécharger PDF vectoriel (pdf-lib)" : "Télécharger PDF (Fidèle à l'aperçu visuel)"}
                       >
                         {isExporting ? (
                           <>
                             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            <span>Export...</span>
+                            <span>Génération...</span>
                           </>
                         ) : (
                           <>
                             <Download className="w-3.5 h-3.5" />
                             <span>PDF (10P)</span>
+                            {customTemplateBytes && <span className="text-[8px] font-mono px-1 py-0.2 rounded bg-white/20 text-white font-bold">Vectoriel</span>}
                           </>
                         )}
                       </button>

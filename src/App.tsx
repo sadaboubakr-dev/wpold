@@ -663,6 +663,8 @@ export default function App() {
   let theme: any = 'light';
   const isMobile = useMediaQuery('(max-width: 899px)');
   const [activeTab, setActiveTab] = useState<string>('DASHBOARD');
+  const [externalViewFactureId, setExternalViewFactureId] = useState<string | null>(null);
+  const [externalViewBonId, setExternalViewBonId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
 
@@ -964,13 +966,15 @@ export default function App() {
   };
 
   // Facture Handlers
-  const handleAddOrUpdateFacture = async (facture: Facture, options?: { generateBonMagasin?: boolean; depotNom?: string; magasinier?: string }): Promise<boolean> => {
+  const handleAddOrUpdateFacture = async (facture: Facture, options?: { generateBonMagasin?: boolean; depotNom?: string; magasinier?: string; linkBonMagasinId?: string; unlinkBonMagasin?: boolean }): Promise<boolean> => {
     try {
       const payload = {
         ...facture,
         generateBonMagasin: options?.generateBonMagasin,
         depotNom: options?.depotNom,
-        magasinier: options?.magasinier
+        magasinier: options?.magasinier,
+        linkBonMagasinId: options?.linkBonMagasinId,
+        unlinkBonMagasin: options?.unlinkBonMagasin
       };
       const response = await fetchWithAuth('/api/factures', {
         method: 'POST',
@@ -1039,12 +1043,20 @@ export default function App() {
   };
 
   // Bon de Magasin (BL Achat & BS Vente) Handlers
-  const handleAddOrUpdateBonMagasin = async (bon: BonMagasin, generateFacture?: boolean): Promise<boolean> => {
+  const handleAddOrUpdateBonMagasin = async (bon: BonMagasin, generateFactureOrOptions?: boolean | { generateFacture?: boolean; linkFactureId?: string; unlinkFacture?: boolean }): Promise<boolean> => {
     try {
+      const opts = typeof generateFactureOrOptions === 'object' 
+        ? generateFactureOrOptions 
+        : { generateFacture: !!generateFactureOrOptions };
       const response = await fetchWithAuth('/api/bons-magasin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bon, generateFacture })
+        body: JSON.stringify({ 
+          bon, 
+          generateFacture: opts.generateFacture,
+          linkFactureId: opts.linkFactureId,
+          unlinkFacture: opts.unlinkFacture
+        })
       });
       if (response.ok) {
         const data = await parseJsonSafe<any>(response);
@@ -1376,6 +1388,8 @@ export default function App() {
             comptes={db?.comptes || []}
             bonsMagasin={db?.bonsMagasin || []}
             enterprise={db?.enterprise}
+            initialViewFactureId={externalViewFactureId}
+            onClearViewFactureId={() => setExternalViewFactureId(null)}
             onAddOrUpdateFacture={handleAddOrUpdateFacture}
             onComptabiliserFacture={handleComptabiliserFacture}
             onDeleteFacture={handleDeleteFacture}
@@ -1384,6 +1398,10 @@ export default function App() {
             onComptabiliserBonMagasin={handleComptabiliserBonMagasin}
             onGenerateFactureFromBon={handleGenerateFactureFromBon}
             onGenerateBonFromFacture={handleGenerateBonFromFacture}
+            onSelectBonMagasin={(bonId) => {
+              setExternalViewBonId(bonId);
+              setActiveTab('BONS_MAGASIN');
+            }}
           />
         );
       case 'BONS_MAGASIN':
@@ -1393,11 +1411,16 @@ export default function App() {
             factures={db?.factures || []}
             comptes={db?.comptes || []}
             enterprise={db?.enterprise}
+            initialViewBonId={externalViewBonId}
+            onClearViewBonId={() => setExternalViewBonId(null)}
             onAddOrUpdateBon={handleAddOrUpdateBonMagasin}
             onComptabiliserBon={handleComptabiliserBonMagasin}
             onDeleteBon={handleDeleteBonMagasin}
             onGenerateFactureFromBon={handleGenerateFactureFromBon}
-            onSelectFacture={() => setActiveTab('FACTURES')}
+            onSelectFacture={(factureId) => {
+              setExternalViewFactureId(factureId);
+              setActiveTab('FACTURES');
+            }}
           />
         );
       case 'TIERS':

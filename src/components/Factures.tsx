@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Facture, FactureItem, Compte, BonMagasin, EcritureLigne, EnterpriseInfo } from '../types';
-import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter, Package, Truck } from 'lucide-react';
+import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter, Package, Truck, Building2, Users, UserCheck, UserPlus, ChevronDown } from 'lucide-react';
 import { parseJsonSafe } from '../utils/apiUtils';
 import { GuideCategoriesAchatModal } from './GuideCategoriesAchatModal';
 import { CategorieAchatSelector } from './CategorieAchatSelector';
@@ -18,7 +18,7 @@ interface FacturesProps {
   comptes: Compte[];
   bonsMagasin?: BonMagasin[];
   enterprise?: EnterpriseInfo;
-  onAddOrUpdateFacture: (facture: Facture, options?: { generateBonMagasin?: boolean; depotNom?: string; magasinier?: string }) => Promise<boolean>;
+  onAddOrUpdateFacture: (facture: Facture, options?: { generateBonMagasin?: boolean; depotNom?: string; magasinier?: string; linkBonMagasinId?: string; unlinkBonMagasin?: boolean }) => Promise<boolean>;
   onComptabiliserFacture: (id: string) => Promise<boolean>;
   onDeleteFacture: (id: string) => Promise<boolean>;
   onAddOrUpdateBonMagasin?: (bon: BonMagasin, generateFacture?: boolean) => Promise<boolean>;
@@ -26,6 +26,9 @@ interface FacturesProps {
   onComptabiliserBonMagasin?: (id: string, customLignes?: EcritureLigne[]) => Promise<boolean>;
   onGenerateFactureFromBon?: (bonId: string) => Promise<boolean>;
   onGenerateBonFromFacture?: (factureId: string) => Promise<boolean>;
+  onSelectBonMagasin?: (bonId: string) => void;
+  initialViewFactureId?: string | null;
+  onClearViewFactureId?: () => void;
 }
 
 export default React.memo(function Factures({
@@ -40,11 +43,25 @@ export default React.memo(function Factures({
   onDeleteBonMagasin,
   onComptabiliserBonMagasin,
   onGenerateFactureFromBon,
-  onGenerateBonFromFacture
+  onGenerateBonFromFacture,
+  onSelectBonMagasin,
+  initialViewFactureId,
+  onClearViewFactureId
 }: FacturesProps) {
   const [activeTab, setActiveTab] = useState<'VENTE' | 'BS_VENTE' | 'ACHAT' | 'BL_ACHAT'>('VENTE');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedFacture, setSelectedFacture] = useState<Facture | null>(null);
+  const [viewBonId, setViewBonId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (initialViewFactureId && factures.length > 0) {
+      const facture = factures.find(f => f.id === initialViewFactureId);
+      if (facture) {
+        setSelectedFacture(facture);
+        setActiveTab(facture.type);
+      }
+    }
+  }, [initialViewFactureId, factures]);
 
   // Form states
   const [numero, setNumero] = useState('');
@@ -71,6 +88,8 @@ export default React.memo(function Factures({
   const [autoGenerateBon, setAutoGenerateBon] = useState(true);
   const [bonDepotNom, setBonDepotNom] = useState('Magasin Central');
   const [bonMagasinier, setBonMagasinier] = useState('');
+  // Selected Bon Magasin mode: '__NEW__' (generate new), '__NONE__' (no bon), or bon.id (link existing bon)
+  const [selectedBonId, setSelectedBonId] = useState<string>('__NEW__');
   const [generatingBonForFactureId, setGeneratingBonForFactureId] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
@@ -90,6 +109,160 @@ export default React.memo(function Factures({
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState('');
+
+  // Reference to tiersNom input for auto-focus
+  const tiersNomInputRef = useRef<HTMLInputElement>(null);
+
+  // Selected Tier in dropdown ('', '__NEW__', or partner name)
+  const [selectedTierValue, setSelectedTierValue] = useState<string>('');
+
+  // Extract unique tiers list from all factures and bonsMagasin
+  const availableTiers = useMemo(() => {
+    const map = new Map<string, {
+      nom: string;
+      type: 'CLIENT' | 'FOURNISSEUR' | 'MIXTE';
+      nif?: string;
+      nis?: string;
+      rc?: string;
+      ai?: string;
+    }>();
+
+    factures.forEach(f => {
+      const nom = f.tiersNom?.trim();
+      if (!nom) return;
+      const key = nom.toLowerCase();
+      const role: 'CLIENT' | 'FOURNISSEUR' = f.type === 'VENTE' ? 'CLIENT' : 'FOURNISSEUR';
+      
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          nom,
+          type: role,
+          nif: f.tiersNIF?.trim() || undefined,
+          nis: f.tiersNIS?.trim() || undefined,
+          rc: f.tiersRC?.trim() || undefined,
+          ai: f.tiersAI?.trim() || undefined,
+        });
+      } else {
+        if (existing.type !== role) {
+          existing.type = 'MIXTE';
+        }
+        if (!existing.nif && f.tiersNIF) existing.nif = f.tiersNIF.trim();
+        if (!existing.nis && f.tiersNIS) existing.nis = f.tiersNIS.trim();
+        if (!existing.rc && f.tiersRC) existing.rc = f.tiersRC.trim();
+        if (!existing.ai && f.tiersAI) existing.ai = f.tiersAI.trim();
+      }
+    });
+
+    bonsMagasin.forEach(b => {
+      const nom = b.tiersNom?.trim();
+      if (!nom) return;
+      const key = nom.toLowerCase();
+      const role: 'CLIENT' | 'FOURNISSEUR' = b.type === 'BS_VENTE' ? 'CLIENT' : 'FOURNISSEUR';
+
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          nom,
+          type: role,
+          nif: b.tiersNIF?.trim() || undefined,
+          nis: b.tiersNIS?.trim() || undefined,
+          rc: b.tiersRC?.trim() || undefined,
+          ai: b.tiersAI?.trim() || undefined,
+        });
+      } else {
+        if (existing.type !== role) {
+          existing.type = 'MIXTE';
+        }
+        if (!existing.nif && b.tiersNIF) existing.nif = b.tiersNIF.trim();
+        if (!existing.nis && b.tiersNIS) existing.nis = b.tiersNIS.trim();
+        if (!existing.rc && b.tiersRC) existing.rc = b.tiersRC.trim();
+        if (!existing.ai && b.tiersAI) existing.ai = b.tiersAI.trim();
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }));
+  }, [factures, bonsMagasin]);
+
+  // Primary tiers according to active tab (Clients for Vente, Fournisseurs for Achat)
+  const primaryTiers = useMemo(() => {
+    return activeTab === 'VENTE'
+      ? availableTiers.filter(t => t.type === 'CLIENT' || t.type === 'MIXTE')
+      : availableTiers.filter(t => t.type === 'FOURNISSEUR' || t.type === 'MIXTE');
+  }, [availableTiers, activeTab]);
+
+  // Other secondary tiers
+  const otherTiers = useMemo(() => {
+    return activeTab === 'VENTE'
+      ? availableTiers.filter(t => t.type === 'FOURNISSEUR')
+      : availableTiers.filter(t => t.type === 'CLIENT');
+  }, [availableTiers, activeTab]);
+
+  const handleSelectTier = (tierNomSelected: string) => {
+    if (tierNomSelected === '__NEW__') {
+      setSelectedTierValue('__NEW__');
+      setTiersNom('');
+      setTiersNIF('');
+      setTiersNIS('');
+      setTiersRC('');
+      setTiersAI('');
+      setTimeout(() => {
+        tiersNomInputRef.current?.focus();
+      }, 50);
+    } else if (!tierNomSelected) {
+      setSelectedTierValue('');
+    } else {
+      const tier = availableTiers.find(t => t.nom.toLowerCase() === tierNomSelected.toLowerCase());
+      if (tier) {
+        setSelectedTierValue(tier.nom);
+        setTiersNom(tier.nom);
+        setTiersNIF(tier.nif || '');
+        setTiersNIS(tier.nis || '');
+        setTiersRC(tier.rc || '');
+        setTiersAI(tier.ai || '');
+      } else {
+        setSelectedTierValue(tierNomSelected);
+        setTiersNom(tierNomSelected);
+      }
+    }
+  };
+
+  // Available Bons Magasin matching this invoice type (BL_ACHAT for ACHAT, BS_VENTE for VENTE)
+  const availableBons = useMemo(() => {
+    const isAchat = activeTab === 'ACHAT' || activeTab === 'BL_ACHAT';
+    const targetType = isAchat ? 'BL_ACHAT' : 'BS_VENTE';
+    return (bonsMagasin || []).filter(b => 
+      b.type === targetType && (!b.factureId || b.factureId === selectedFacture?.id)
+    );
+  }, [bonsMagasin, activeTab, selectedFacture]);
+
+  // Handle importing items and details from selected Bon Magasin into current invoice items
+  const handleImportItemsFromBon = (bonId: string) => {
+    const bon = (bonsMagasin || []).find(b => b.id === bonId);
+    if (!bon || !bon.items || bon.items.length === 0) return;
+
+    const isAchat = activeTab === 'ACHAT' || activeTab === 'BL_ACHAT';
+    const importedItems: FactureItem[] = bon.items.map((it, idx) => ({
+      id: 'it-import-' + Date.now() + '-' + idx,
+      description: it.description,
+      quantity: Number(it.quantity) || 1,
+      unitPrice: Number(it.unitPrice) || 0,
+      tvaRate: 19,
+      categorieAchat: isAchat ? '380' : undefined,
+      compteAchat: isAchat ? '380' : undefined,
+    }));
+
+    setItems(importedItems);
+    if (bon.tiersNom && !tiersNom.trim()) {
+      setTiersNom(bon.tiersNom);
+      if (bon.tiersNIF) setTiersNIF(bon.tiersNIF);
+      if (bon.tiersNIS) setTiersNIS(bon.tiersNIS);
+      if (bon.tiersRC) setTiersRC(bon.tiersRC);
+      if (bon.tiersAI) setTiersAI(bon.tiersAI);
+    }
+    setSuccessMsg(`✨ ${importedItems.length} article(s) importé(s) depuis le bon ${bon.numero} !`);
+    setTimeout(() => setSuccessMsg(''), 3500);
+  };
 
   const triggerMockScan = () => {
     setIsScanning(true);
@@ -204,7 +377,15 @@ export default React.memo(function Factures({
         // Populate fields with fallback to current state if empty/null
         if (data.numero) setNumero(data.numero);
         if (data.date) setDate(data.date);
-        if (data.tiersNom) setTiersNom(data.tiersNom);
+        if (data.tiersNom) {
+          setTiersNom(data.tiersNom);
+          const match = availableTiers.find(t => t.nom.toLowerCase() === data.tiersNom.trim().toLowerCase());
+          if (match) {
+            setSelectedTierValue(match.nom);
+          } else {
+            setSelectedTierValue('__NEW__');
+          }
+        }
         if (data.tiersNIF) setTiersNIF(data.tiersNIF);
         if (data.tiersNIS) setTiersNIS(data.tiersNIS);
         if (data.tiersRC) setTiersRC(data.tiersRC);
@@ -284,6 +465,7 @@ export default React.memo(function Factures({
     const tabType = activeTab === 'ACHAT' || activeTab === 'BL_ACHAT' ? 'ACHAT' : 'VENTE';
     setNumero(`FAC-${tabType}-${new Date().getFullYear()}-${String(factures.length + 1).padStart(3, '0')}`);
     setDate(new Date().toISOString().split('T')[0]);
+    setSelectedTierValue('');
     setTiersNom('');
     setTiersNIF('');
     setTiersNIS('');
@@ -296,6 +478,7 @@ export default React.memo(function Factures({
     setErrorMsg('');
     setSuccessMsg('');
     setIsAccountedForm(false);
+    setSelectedBonId('__NEW__');
     setAutoGenerateBon(true);
     setBonDepotNom('Magasin Central');
     setBonMagasinier('');
@@ -308,6 +491,14 @@ export default React.memo(function Factures({
     setNumero(facture.numero);
     setDate(facture.date);
     setTiersNom(facture.tiersNom);
+    const match = availableTiers.find(t => t.nom.toLowerCase() === facture.tiersNom.trim().toLowerCase());
+    if (match) {
+      setSelectedTierValue(match.nom);
+    } else if (facture.tiersNom) {
+      setSelectedTierValue('__NEW__');
+    } else {
+      setSelectedTierValue('');
+    }
     setTiersNIF(facture.tiersNIF || '');
     setTiersNIS(facture.tiersNIS || '');
     setTiersRC(facture.tiersRC || '');
@@ -319,9 +510,20 @@ export default React.memo(function Factures({
     setItems(facture.items);
     setErrorMsg('');
     setSuccessMsg('');
-    setAutoGenerateBon(false);
-    setBonDepotNom('Magasin Central');
-    setBonMagasinier('');
+    if (facture.bonMagasinId) {
+      setSelectedBonId(facture.bonMagasinId);
+      const linkedBon = (bonsMagasin || []).find(b => b.id === facture.bonMagasinId);
+      if (linkedBon) {
+        setBonDepotNom(linkedBon.depotNom || 'Magasin Central');
+        setBonMagasinier(linkedBon.magasinier || '');
+      }
+      setAutoGenerateBon(false);
+    } else {
+      setSelectedBonId('__NONE__');
+      setAutoGenerateBon(false);
+      setBonDepotNom('Magasin Central');
+      setBonMagasinier('');
+    }
     setIsAccountedForm(facture.isAccounted);
     setIsFormOpen(true);
   };
@@ -383,6 +585,11 @@ export default React.memo(function Factures({
 
     setIsSubmitting(true);
     const invoiceType = (activeTab === 'ACHAT' || activeTab === 'BL_ACHAT') ? 'ACHAT' : 'VENTE';
+
+    const isNewBon = selectedBonId === '__NEW__';
+    const isNoneBon = selectedBonId === '__NONE__';
+    const linkedBon = (!isNewBon && !isNoneBon) ? (bonsMagasin || []).find(b => b.id === selectedBonId) : undefined;
+
     const newFacture: Facture = {
       id: selectedFacture ? selectedFacture.id : 'f-' + Date.now(),
       numero: numero.trim(),
@@ -401,21 +608,25 @@ export default React.memo(function Factures({
       totalTTC,
       isAccounted: isAccountedForm,
       journalEntryId: selectedFacture ? selectedFacture.journalEntryId : undefined,
+      bonMagasinId: linkedBon ? linkedBon.id : (isNoneBon ? undefined : (selectedFacture && !isNewBon ? selectedFacture.bonMagasinId : undefined)),
+      bonMagasinNumero: linkedBon ? linkedBon.numero : (isNoneBon ? undefined : (selectedFacture && !isNewBon ? selectedFacture.bonMagasinNumero : undefined)),
       categorieAchat: invoiceType === 'ACHAT' ? categorieAchat : undefined,
       compteAchat: invoiceType === 'ACHAT' ? categorieAchat : undefined,
     };
 
     try {
       const success = await onAddOrUpdateFacture(newFacture, {
-        generateBonMagasin: !selectedFacture ? autoGenerateBon : false,
+        generateBonMagasin: isNewBon,
         depotNom: bonDepotNom,
-        magasinier: bonMagasinier
+        magasinier: bonMagasinier,
+        linkBonMagasinId: linkedBon ? linkedBon.id : undefined,
+        unlinkBonMagasin: isNoneBon && !!selectedFacture?.bonMagasinId
       });
       if (success) {
-        const bonGeneratedNotice = (!selectedFacture && autoGenerateBon)
-          ? (invoiceType === 'ACHAT' ? ' (Bon de Livraison BL généré)' : ' (Bon de Sortie BS généré)')
-          : '';
-        setSuccessMsg(`Facture enregistrée avec succès${bonGeneratedNotice} !`);
+        const bonNotice = isNewBon
+          ? (invoiceType === 'ACHAT' ? ' (Nouveau Bon de Livraison BL généré)' : ' (Nouveau Bon de Sortie BS généré)')
+          : (linkedBon ? ` (Liée au Bon ${linkedBon.numero})` : '');
+        setSuccessMsg(`Facture enregistrée avec succès${bonNotice} !`);
         setTimeout(() => {
           setIsFormOpen(false);
           setSuccessMsg('');
@@ -678,6 +889,8 @@ export default React.memo(function Factures({
           factures={factures}
           comptes={comptes}
           enterprise={enterprise}
+          initialViewBonId={viewBonId}
+          onClearViewBonId={() => setViewBonId(null)}
           onAddOrUpdateBonMagasin={onAddOrUpdateBonMagasin || (async () => false)}
           onDeleteBonMagasin={onDeleteBonMagasin || (async () => false)}
           onComptabiliserBonMagasin={onComptabiliserBonMagasin || (async () => false)}
@@ -699,6 +912,8 @@ export default React.memo(function Factures({
           factures={factures}
           comptes={comptes}
           enterprise={enterprise}
+          initialViewBonId={viewBonId}
+          onClearViewBonId={() => setViewBonId(null)}
           onAddOrUpdateBonMagasin={onAddOrUpdateBonMagasin || (async () => false)}
           onDeleteBonMagasin={onDeleteBonMagasin || (async () => false)}
           onComptabiliserBonMagasin={onComptabiliserBonMagasin || (async () => false)}
@@ -724,7 +939,7 @@ export default React.memo(function Factures({
             <h3 className="font-black text-sm uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
               {selectedFacture ? `Modifier : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'} N° ${selectedFacture.numero}` : `Nouveau Document : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'}`}
             </h3>
-            <button onClick={() => { setIsFormOpen(false); setSelectedFacture(null); }} className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-850 transition-colors cursor-pointer">
+            <button onClick={() => { setIsFormOpen(false); setSelectedFacture(null); if (onClearViewFactureId) onClearViewFactureId(); }} className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-850 transition-colors cursor-pointer">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -1023,19 +1238,142 @@ export default React.memo(function Factures({
             </div>
 
             {/* Partner Details */}
-            <div className="bg-zinc-950/40 p-4.5 rounded-2xl border border-zinc-850 space-y-4">
-              <h4 className="text-xs font-black uppercase tracking-widest text-zinc-500">
-                Informations du Tiers ({activeTab === 'VENTE' ? 'Client' : 'Fournisseur'})
-              </h4>
+            <div className="bg-zinc-950/40 p-5 rounded-2xl border border-zinc-850 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-zinc-850/80 pb-3">
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-widest text-zinc-300 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-primary" />
+                    Informations du Tiers ({activeTab === 'VENTE' ? 'Client' : 'Fournisseur'})
+                  </h4>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    Sélectionnez un tiers existant pour pré-remplir automatiquement ses identifiants fiscaux, ou ajoutez-en un nouveau.
+                  </p>
+                </div>
+                {availableTiers.length > 0 && (
+                  <span className="text-[11px] font-mono text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800 self-start sm:self-auto">
+                    {availableTiers.length} tiers en base
+                  </span>
+                )}
+              </div>
+
+              {/* Dropdown Selector for Existing or New Partner */}
+              <div className="bg-zinc-900/70 p-4 rounded-xl border border-zinc-800 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                  <label htmlFor="tier-select-dropdown" className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-primary" />
+                    Sélectionner dans la liste déroulante :
+                  </label>
+                  {selectedTierValue && selectedTierValue !== '__NEW__' && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+                      <UserCheck className="w-3 h-3" />
+                      Tiers existant sélectionné
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <select
+                      id="tier-select-dropdown"
+                      value={selectedTierValue}
+                      onChange={(e) => handleSelectTier(e.target.value)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors cursor-pointer appearance-none pr-10"
+                    >
+                      <option value="">
+                        -- Choisir un {activeTab === 'VENTE' ? 'client' : 'fournisseur'} existant ({availableTiers.length} disponible{availableTiers.length > 1 ? 's' : ''}) --
+                      </option>
+                      <option value="__NEW__" className="font-bold text-primary">
+                        ➕ + Ajouter un nouveau {activeTab === 'VENTE' ? 'client' : 'fournisseur'}
+                      </option>
+
+                      {primaryTiers.length > 0 && (
+                        <optgroup label={activeTab === 'VENTE' ? "Clients enregistrés" : "Fournisseurs enregistrés"}>
+                          {primaryTiers.map((t) => (
+                            <option key={`primary-${t.nom}`} value={t.nom}>
+                              {t.nom} {t.nif ? `• NIF: ${t.nif}` : ''} {t.type === 'MIXTE' ? '[Client & Fournisseur]' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+
+                      {otherTiers.length > 0 && (
+                        <optgroup label={activeTab === 'VENTE' ? "Autres partenaires (Fournisseurs)" : "Autres partenaires (Clients)"}>
+                          {otherTiers.map((t) => (
+                            <option key={`other-${t.nom}`} value={t.nom}>
+                              {t.nom} {t.nif ? `• NIF: ${t.nif}` : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-zinc-500">
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTier('__NEW__')}
+                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer border ${
+                      selectedTierValue === '__NEW__'
+                        ? 'bg-primary text-white border-primary shadow-sm shadow-primary/30'
+                        : 'bg-zinc-800 hover:bg-zinc-750 text-zinc-200 hover:text-white border-zinc-700'
+                    }`}
+                    title="Ajouter un nouveau tiers"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>+ Nouveau</span>
+                  </button>
+                </div>
+
+                {/* Status indicator / quick feedback */}
+                {selectedTierValue && selectedTierValue !== '__NEW__' ? (
+                  <div className="flex items-center justify-between text-[11px] text-zinc-400 bg-zinc-950/80 px-3 py-2 rounded-lg border border-zinc-850">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="truncate">
+                        Coordonnées de <strong>{selectedTierValue}</strong> pré-remplies. Vous pouvez les ajuster ci-dessous si nécessaire.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTier('__NEW__')}
+                      className="text-xs text-primary hover:underline font-semibold ml-2 shrink-0 cursor-pointer"
+                    >
+                      Effacer / Nouveau
+                    </button>
+                  </div>
+                ) : selectedTierValue === '__NEW__' ? (
+                  <div className="flex items-center gap-1.5 text-[11px] text-primary-400 bg-primary-500/10 px-3 py-2 rounded-lg border border-primary-500/20">
+                    <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>Nouveau {activeTab === 'VENTE' ? 'client' : 'fournisseur'} : saisissez les coordonnées complètes ci-dessous. Elles seront mémorisées pour vos prochaines factures.</span>
+                  </div>
+                ) : null}
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Dénomination ou Nom Complet</label>
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">
+                    Dénomination ou Nom Complet <span className="text-red-400">*</span>
+                  </label>
                   <input
+                    ref={tiersNomInputRef}
                     type="text"
                     required
                     placeholder="Ex: SARL West Distribution"
                     value={tiersNom}
-                    onChange={(e) => setTiersNom(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTiersNom(val);
+                      const match = availableTiers.find(t => t.nom.toLowerCase() === val.trim().toLowerCase());
+                      if (match) {
+                        setSelectedTierValue(match.nom);
+                      } else if (val.trim()) {
+                        setSelectedTierValue('__NEW__');
+                      } else {
+                        setSelectedTierValue('');
+                      }
+                    }}
                     className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold"
                   />
                 </div>
@@ -1419,44 +1757,151 @@ export default React.memo(function Factures({
               </div>
             </div>
 
-            {/* Option de Génération Automatique de Bon de Magasin (BL / BS) */}
-            {!selectedFacture && (
-              <div className="p-4 bg-zinc-950/80 rounded-2xl border border-zinc-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-xl border ${
-                      activeTab === 'ACHAT'
-                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                        : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
-                    }`}>
-                      <Package className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="text-xs font-black text-white block">
-                        {activeTab === 'ACHAT'
-                          ? "Générer automatiquement le Bon de Livraison (BL d'Entrée en Stock)"
-                          : "Générer automatiquement le Bon de Sortie (BS de Déstockage Vente)"}
-                      </span>
-                      <span className="text-[11px] text-zinc-400">
-                        {activeTab === 'ACHAT'
-                          ? "Crée immédiatement le document de réception magasin lié à cette facture d'achat."
-                          : "Crée immédiatement le document de déstockage / expédition client lié à cette facture de vente."}
-                      </span>
-                    </div>
+            {/* Gestion & Association du Bon de Magasin (Entrée BL / Sortie BS) */}
+            <div className="p-4 bg-zinc-950/80 rounded-2xl border border-zinc-800 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-zinc-850">
+                <div className="flex items-center gap-3">
+                  <div className={`p-2.5 rounded-xl border shrink-0 ${
+                    activeTab === 'ACHAT'
+                      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                      : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
+                  }`}>
+                    <Package className="w-5 h-5" />
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={autoGenerateBon}
-                      onChange={(e) => setAutoGenerateBon(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                  </label>
+                  <div>
+                    <span className="text-xs font-black text-white flex items-center gap-2">
+                      {activeTab === 'ACHAT'
+                        ? "Bon de Magasin Associé (Bon d'Entrée en Stock BL)"
+                        : "Bon de Magasin Associé (Bon de Sortie / Déstockage BS)"}
+                      {selectedBonId === '__NEW__' && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          Nouveau Bon
+                        </span>
+                      )}
+                      {selectedBonId !== '__NEW__' && selectedBonId !== '__NONE__' && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                          Bon Existant Lié
+                        </span>
+                      )}
+                      {selectedBonId === '__NONE__' && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-zinc-800 text-zinc-400 border border-zinc-700">
+                          Aucun Bon
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[11px] text-zinc-400">
+                      {activeTab === 'ACHAT'
+                        ? "Sélectionnez un Bon d'Entrée existant ou générez-en un nouveau automatiquement pour justifier la réception des stocks."
+                        : "Sélectionnez un Bon de Sortie existant ou générez-en un nouveau automatiquement pour justifier le déstockage client."}
+                    </span>
+                  </div>
                 </div>
 
-                {autoGenerateBon && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-zinc-850">
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBonId('__NEW__')}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      selectedBonId === '__NEW__'
+                        ? 'bg-primary text-black shadow-sm font-black'
+                        : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800'
+                    }`}
+                    title="Générer un nouveau bon automatique"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Nouveau Bon
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBonId('__NONE__')}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      selectedBonId === '__NONE__'
+                        ? 'bg-zinc-700 text-white font-black'
+                        : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border border-zinc-800'
+                    }`}
+                    title="Ne pas associer de bon de magasin"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Aucun
+                  </button>
+                </div>
+              </div>
+
+              {/* Dropdown Selector */}
+              <div>
+                <label className="block text-[11px] font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+                  Sélectionner ou Créer le Bon de Magasin :
+                </label>
+                <div className="relative">
+                  <select
+                    value={selectedBonId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedBonId(val);
+                      if (val !== '__NEW__' && val !== '__NONE__') {
+                        const b = (bonsMagasin || []).find(item => item.id === val);
+                        if (b) {
+                          setBonDepotNom(b.depotNom || 'Magasin Central');
+                          setBonMagasinier(b.magasinier || '');
+                        }
+                      }
+                    }}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500 appearance-none font-medium cursor-pointer"
+                  >
+                    <option value="__NEW__">
+                      ➕ + Générer un nouveau Bon {activeTab === 'ACHAT' ? "d'Entrée d'Achat (BL)" : "de Sortie de Vente (BS)"}
+                    </option>
+                    <option value="__NONE__">
+                      ❌ Ne pas associer de Bon de Magasin (Facture de prestation / sans mouvement de stock)
+                    </option>
+
+                    {/* Matching tier's existing available bons */}
+                    {(() => {
+                      const currentTiersLower = tiersNom.trim().toLowerCase();
+                      const matchingBons = availableBons.filter(b => currentTiersLower && b.tiersNom?.trim().toLowerCase() === currentTiersLower);
+                      const otherBons = availableBons.filter(b => !currentTiersLower || b.tiersNom?.trim().toLowerCase() !== currentTiersLower);
+
+                      return (
+                        <>
+                          {matchingBons.length > 0 && (
+                            <optgroup label={`Bons de magasin correspondant à "${tiersNom.trim()}" (${matchingBons.length})`}>
+                              {matchingBons.map(b => (
+                                <option key={b.id} value={b.id}>
+                                  🔗 {b.numero} • {b.date} • {Number(b.totalHT || 0).toLocaleString('fr-DZ')} DA ({b.items?.length || 0} art.) - {b.depotNom || 'Magasin Central'}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {otherBons.length > 0 && (
+                            <optgroup label={`Autres bons de magasin disponibles (${otherBons.length})`}>
+                              {otherBons.map(b => (
+                                <option key={b.id} value={b.id}>
+                                  📦 {b.numero} • {b.tiersNom} • {b.date} • {Number(b.totalHT || 0).toLocaleString('fr-DZ')} DA
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </select>
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400">
+                    <ChevronDown className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Case 1: Mode Nouveau Bon */}
+              {selectedBonId === '__NEW__' && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/15 text-[11px] text-emerald-400">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>
+                      À l'enregistrement de cette facture, un nouveau <strong>{activeTab === 'ACHAT' ? "Bon d'Entrée BL" : "Bon de Sortie BS"}</strong> sera automatiquement généré avec les articles, quantités et montants saisis ci-dessus.
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[10px] font-bold text-zinc-400 uppercase mb-1">
                         Dépôt / Magasin de Stockage
@@ -1482,15 +1927,65 @@ export default React.memo(function Factures({
                       />
                     </div>
                   </div>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+
+              {/* Case 2: Mode Bon Existant Sélectionné */}
+              {selectedBonId !== '__NEW__' && selectedBonId !== '__NONE__' && (() => {
+                const linkedBon = (bonsMagasin || []).find(b => b.id === selectedBonId);
+                if (!linkedBon) return null;
+                return (
+                  <div className="p-3.5 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center font-bold text-xs">
+                          {linkedBon.type === 'BL_ACHAT' ? 'BL' : 'BS'}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-white flex items-center gap-2">
+                            <span>{linkedBon.numero}</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono">
+                              Date : {linkedBon.date}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-zinc-400">
+                            Tiers : <span className="text-zinc-200 font-medium">{linkedBon.tiersNom}</span> • Dépôt : <span className="text-zinc-200">{linkedBon.depotNom || 'Magasin Central'}</span> • Total HT : <span className="font-mono text-zinc-200 font-bold">{Number(linkedBon.totalHT || 0).toLocaleString('fr-DZ')} DA</span> ({linkedBon.items?.length || 0} article(s))
+                          </div>
+                        </div>
+                      </div>
+
+                      {linkedBon.items && linkedBon.items.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleImportItemsFromBon(linkedBon.id)}
+                          className="px-3 py-1.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-300 hover:text-white text-xs font-bold transition-all flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                          title="Recopier les articles et prix du bon dans la facture"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          Importer les articles du bon ({linkedBon.items.length})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Case 3: Mode Aucun Bon */}
+              {selectedBonId === '__NONE__' && (
+                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 text-[11px] text-zinc-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-zinc-500 shrink-0" />
+                  <span>
+                    Cette facture sera enregistrée sans aucun Bon de Magasin (recommandé pour les prestations de services, honoraires, frais généraux ou transactions sans impact direct de stockage physique).
+                  </span>
+                </div>
+              )}
+            </div>
 
             {/* Form actions */}
             <div className="flex justify-end gap-3 pt-5 border-t border-zinc-800">
               <button
                 type="button"
-                onClick={() => { setIsFormOpen(false); setSelectedFacture(null); }}
+                onClick={() => { setIsFormOpen(false); setSelectedFacture(null); if (onClearViewFactureId) onClearViewFactureId(); }}
                 className="px-5 py-2.5 bg-zinc-850 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
               >
                 Annuler
@@ -1525,7 +2020,7 @@ export default React.memo(function Factures({
       {selectedFacture && !isFormOpen && (
         <div className="bg-zinc-900/50 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 p-6 space-y-6 relative print:border-none print:shadow-none animate-scale-in">
           <button
-            onClick={() => setSelectedFacture(null)}
+            onClick={() => { setSelectedFacture(null); if (onClearViewFactureId) onClearViewFactureId(); }}
             className="absolute end-4 top-4 text-zinc-500 hover:text-white p-1.5 hover:bg-zinc-800 rounded-lg transition-all cursor-pointer print:hidden"
           >
             <X className="w-5 h-5" />
@@ -1675,41 +2170,60 @@ export default React.memo(function Factures({
                 Imprimer
               </button>
 
-              {selectedFacture.bonMagasinNumero ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(selectedFacture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE');
-                  }}
-                  className="px-4 py-2 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-400 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Ouvrir le Bon de Magasin"
-                >
-                  <Package className="w-4 h-4" />
-                  <span>{selectedFacture.type === 'ACHAT' ? 'BL' : 'BS'} : {selectedFacture.bonMagasinNumero}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (onGenerateBonFromFacture) {
-                      setGeneratingBonForFactureId(selectedFacture.id);
-                      try {
-                        await onGenerateBonFromFacture(selectedFacture.id);
-                        setSuccessMsg(`Bon de magasin généré avec succès !`);
-                        setTimeout(() => setSuccessMsg(''), 3000);
-                      } finally {
-                        setGeneratingBonForFactureId(null);
+              {(() => {
+                const linkedBon = (bonsMagasin || []).find(b => 
+                  (selectedFacture.bonMagasinId && b.id === selectedFacture.bonMagasinId) || 
+                  (selectedFacture.bonMagasinNumero && b.numero === selectedFacture.bonMagasinNumero) ||
+                  b.factureId === selectedFacture.id
+                );
+                const bonNum = selectedFacture.bonMagasinNumero || linkedBon?.numero;
+                const targetBonId = linkedBon?.id || selectedFacture.bonMagasinId;
+
+                if (bonNum && targetBonId) {
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onSelectBonMagasin) {
+                          onSelectBonMagasin(targetBonId);
+                        } else {
+                          setViewBonId(targetBonId);
+                          setActiveTab(selectedFacture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE');
+                        }
+                      }}
+                      className="px-4 py-2 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-400 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer hover:scale-105"
+                      title="Ouvrir le Bon de Magasin dans le tableau de bord"
+                    >
+                      <Package className="w-4 h-4" />
+                      <span>{selectedFacture.type === 'ACHAT' ? 'BL' : 'BS'} : {bonNum}</span>
+                    </button>
+                  );
+                }
+
+                return (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (onGenerateBonFromFacture) {
+                        setGeneratingBonForFactureId(selectedFacture.id);
+                        try {
+                          await onGenerateBonFromFacture(selectedFacture.id);
+                          setSuccessMsg(`Bon de magasin généré avec succès !`);
+                          setTimeout(() => setSuccessMsg(''), 3000);
+                        } finally {
+                          setGeneratingBonForFactureId(null);
+                        }
                       }
-                    }
-                  }}
-                  disabled={generatingBonForFactureId === selectedFacture.id}
-                  className="px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-                  title={selectedFacture.type === 'ACHAT' ? "Créer le Bon de Livraison d'Entrée" : "Créer le Bon de Sortie Déstockage"}
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>{generatingBonForFactureId === selectedFacture.id ? 'Génération...' : (selectedFacture.type === 'ACHAT' ? 'Générer Bon de Livraison (BL)' : 'Générer Bon de Sortie (BS)')}</span>
-                </button>
-              )}
+                    }}
+                    disabled={generatingBonForFactureId === selectedFacture.id}
+                    className="px-4 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+                    title={selectedFacture.type === 'ACHAT' ? "Créer le Bon de Livraison d'Entrée" : "Créer le Bon de Sortie Déstockage"}
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>{generatingBonForFactureId === selectedFacture.id ? 'Génération...' : (selectedFacture.type === 'ACHAT' ? 'Générer Bon de Livraison (BL)' : 'Générer Bon de Sortie (BS)')}</span>
+                  </button>
+                );
+              })()}
 
               <button
                 onClick={() => handleDelete(selectedFacture.id)}
@@ -1821,7 +2335,14 @@ export default React.memo(function Factures({
                   {facture.bonMagasinNumero ? (
                     <button
                       type="button"
-                      onClick={() => setActiveTab(facture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE')}
+                      onClick={() => {
+                        if (onSelectBonMagasin && facture.bonMagasinId) {
+                          onSelectBonMagasin(facture.bonMagasinId);
+                        } else {
+                          setViewBonId(facture.bonMagasinId || null);
+                          setActiveTab(facture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE');
+                        }
+                      }}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 transition-colors cursor-pointer"
                     >
                       <Package className="w-3.5 h-3.5" />
@@ -1980,41 +2501,60 @@ export default React.memo(function Factures({
                       </div>
                     </td>
                     <td className="px-6 py-4 text-center">
-                      {facture.bonMagasinNumero ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveTab(facture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE');
-                          }}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 transition-colors cursor-pointer"
-                          title="Consulter le bon de magasin associé"
-                        >
-                          <Package className="w-3.5 h-3.5" />
-                          <span>{facture.bonMagasinNumero}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (onGenerateBonFromFacture) {
-                              setGeneratingBonForFactureId(facture.id);
-                              try {
-                                await onGenerateBonFromFacture(facture.id);
-                                setSuccessMsg(`Bon généré avec succès pour la facture ${facture.numero} !`);
-                                setTimeout(() => setSuccessMsg(''), 3000);
-                              } finally {
-                                setGeneratingBonForFactureId(null);
+                      {(() => {
+                        const linkedBon = (bonsMagasin || []).find(b => 
+                          (facture.bonMagasinId && b.id === facture.bonMagasinId) || 
+                          (facture.bonMagasinNumero && b.numero === facture.bonMagasinNumero) ||
+                          b.factureId === facture.id
+                        );
+                        const bonNum = facture.bonMagasinNumero || linkedBon?.numero;
+                        const targetBonId = linkedBon?.id || facture.bonMagasinId;
+
+                        if (bonNum && targetBonId) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onSelectBonMagasin) {
+                                  onSelectBonMagasin(targetBonId);
+                                } else {
+                                  setViewBonId(targetBonId);
+                                  setActiveTab(facture.type === 'ACHAT' ? 'BL_ACHAT' : 'BS_VENTE');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 hover:scale-105 transition-all cursor-pointer"
+                              title={`Accéder au ${facture.type === 'ACHAT' ? "Bon d'Entrée" : "Bon de Sortie"} ${bonNum} dans le tableau de bord des bons de magasin`}
+                            >
+                              <Package className="w-3.5 h-3.5" />
+                              <span>{bonNum}</span>
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (onGenerateBonFromFacture) {
+                                setGeneratingBonForFactureId(facture.id);
+                                try {
+                                  await onGenerateBonFromFacture(facture.id);
+                                  setSuccessMsg(`Bon généré avec succès pour la facture ${facture.numero} !`);
+                                  setTimeout(() => setSuccessMsg(''), 3000);
+                                } finally {
+                                  setGeneratingBonForFactureId(null);
+                                }
                               }
-                            }
-                          }}
-                          disabled={generatingBonForFactureId === facture.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-zinc-850 hover:bg-zinc-800 text-zinc-300 border border-zinc-750 hover:text-white transition-colors cursor-pointer disabled:opacity-60"
-                          title={facture.type === 'ACHAT' ? "Générer le Bon de Livraison (BL d'Entrée en Stock)" : "Générer le Bon de Sortie (BS de Vente Déstockage)"}
-                        >
-                          <PlusCircle className="w-3 h-3 text-emerald-400" />
-                          <span>{generatingBonForFactureId === facture.id ? '...' : (facture.type === 'ACHAT' ? '+ BL' : '+ BS')}</span>
-                        </button>
-                      )}
+                            }}
+                            disabled={generatingBonForFactureId === facture.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-zinc-850 hover:bg-zinc-800 text-zinc-300 border border-zinc-750 hover:text-white transition-colors cursor-pointer disabled:opacity-60"
+                            title={facture.type === 'ACHAT' ? "Générer le Bon de Livraison (BL d'Entrée en Stock)" : "Générer le Bon de Sortie (BS de Vente Déstockage)"}
+                          >
+                            <PlusCircle className="w-3 h-3 text-emerald-400" />
+                            <span>{generatingBonForFactureId === facture.id ? '...' : (facture.type === 'ACHAT' ? '+ BL' : '+ BS')}</span>
+                          </button>
+                        );
+                      })()}
                     </td>
                     <td className="px-6 py-4 text-end">
                       <div className="flex justify-end gap-1.5">

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { BonMagasin, BonMagasinItem, Facture, Compte, EnterpriseInfo, EcritureLigne } from '../types';
 import { ConfirmationStockModal } from './ConfirmationStockModal';
 import {
@@ -33,7 +33,11 @@ import {
   Link2,
   Upload,
   Camera,
-  Loader2
+  Loader2,
+  Users,
+  UserCheck,
+  UserPlus,
+  ChevronDown
 } from 'lucide-react';
 import { parseJsonSafe } from '../utils/apiUtils';
 
@@ -43,8 +47,8 @@ interface BonsMagasinProps {
   factures?: Facture[];
   comptes: Compte[];
   enterprise?: EnterpriseInfo;
-  onAddOrUpdateBon?: (bon: BonMagasin, generateFacture?: boolean) => Promise<boolean>;
-  onAddOrUpdateBonMagasin?: (bon: BonMagasin, generateFacture?: boolean) => Promise<boolean>;
+  onAddOrUpdateBon?: (bon: BonMagasin, generateFacture?: boolean | { generateFacture?: boolean; linkFactureId?: string; unlinkFacture?: boolean }) => Promise<boolean>;
+  onAddOrUpdateBonMagasin?: (bon: BonMagasin, generateFacture?: boolean | { generateFacture?: boolean; linkFactureId?: string; unlinkFacture?: boolean }) => Promise<boolean>;
   onComptabiliserBon?: (id: string, customLignes?: EcritureLigne[]) => Promise<boolean>;
   onComptabiliserBonMagasin?: (id: string, customLignes?: EcritureLigne[]) => Promise<boolean>;
   onDeleteBon?: (id: string) => Promise<boolean>;
@@ -52,6 +56,8 @@ interface BonsMagasinProps {
   onGenerateFactureFromBon?: (id: string) => Promise<boolean>;
   onSelectFacture?: (factureId: string) => void;
   onViewFacture?: (factureId: string) => void;
+  initialViewBonId?: string | null;
+  onClearViewBonId?: () => void;
 }
 
 export const BonsMagasin: React.FC<BonsMagasinProps> = ({
@@ -67,13 +73,15 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
   onDeleteBon,
   onDeleteBonMagasin,
   onGenerateFactureFromBon,
-  onSelectFacture,
-  onViewFacture
+  onSelectFacture: onSelectFactureProp,
+  onViewFacture,
+  initialViewBonId,
+  onClearViewBonId
 }) => {
   const addOrUpdate = onAddOrUpdateBon || onAddOrUpdateBonMagasin || (async () => false);
   const comptabiliser = onComptabiliserBon || onComptabiliserBonMagasin || (async () => false);
   const deleteBon = onDeleteBon || onDeleteBonMagasin || (async () => false);
-  const selectFacture = onSelectFacture || onViewFacture;
+  const selectFacture = onSelectFactureProp || onViewFacture;
 
   const [activeTabFilter, setActiveTabFilter] = useState<'ALL' | 'BL_ACHAT' | 'BS_VENTE'>(type || 'ALL');
   const [accountedFilter, setAccountedFilter] = useState<'ALL' | 'ACCOUNTED' | 'PENDING'>('ALL');
@@ -100,11 +108,21 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
   const [items, setItems] = useState<BonMagasinItem[]>([]);
   const [generateFactureOption, setGenerateFactureOption] = useState(true);
 
+  // Reference to tiersNom input for auto-focus
+  const tiersNomInputRef = useRef<HTMLInputElement>(null);
+
+  // Selected Tier in dropdown ('', '__NEW__', or partner name)
+  const [selectedTierValue, setSelectedTierValue] = useState<string>('');
+
+  // Selected Facture mode: '__NEW__' (generate new), '__NONE__' (no invoice), or facture.id (link existing invoice)
+  const [selectedFactureMode, setSelectedFactureMode] = useState<string>('__NEW__');
+
   // Current item inputs
   const [itemDesc, setItemDesc] = useState('');
   const [itemQty, setItemQty] = useState(1);
   const [itemPrice, setItemPrice] = useState(0);
   const [itemStockAccount, setItemStockAccount] = useState('30');
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
 
   // Loading & Feedback
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -121,6 +139,171 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
 
   // Delete confirmation
   const [confirmDelete, setConfirmDelete] = useState<BonMagasin | null>(null);
+
+  // Handle external view request
+  React.useEffect(() => {
+    if (initialViewBonId && bonsMagasin.length > 0) {
+      const bon = bonsMagasin.find(b => b.id === initialViewBonId);
+      if (bon) {
+        setSelectedBonForView(bon);
+        if (bon.type === 'BL_ACHAT' || bon.type === 'BS_VENTE') {
+          setActiveTabFilter(type || 'ALL'); // Just to ensure visibility or let parent handle active tab
+        }
+      }
+    }
+  }, [initialViewBonId, bonsMagasin]);
+
+  // Extract unique tiers list from all factures and bonsMagasin
+  const availableTiers = useMemo(() => {
+    const map = new Map<string, {
+      nom: string;
+      type: 'CLIENT' | 'FOURNISSEUR' | 'MIXTE';
+      nif?: string;
+      nis?: string;
+      rc?: string;
+      ai?: string;
+    }>();
+
+    (factures || []).forEach(f => {
+      const nom = f.tiersNom?.trim();
+      if (!nom) return;
+      const key = nom.toLowerCase();
+      const role: 'CLIENT' | 'FOURNISSEUR' = f.type === 'VENTE' ? 'CLIENT' : 'FOURNISSEUR';
+      
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          nom,
+          type: role,
+          nif: f.tiersNIF?.trim() || undefined,
+          nis: f.tiersNIS?.trim() || undefined,
+          rc: f.tiersRC?.trim() || undefined,
+          ai: f.tiersAI?.trim() || undefined,
+        });
+      } else {
+        if (existing.type !== role) {
+          existing.type = 'MIXTE';
+        }
+        if (!existing.nif && f.tiersNIF) existing.nif = f.tiersNIF.trim();
+        if (!existing.nis && f.tiersNIS) existing.nis = f.tiersNIS.trim();
+        if (!existing.rc && f.tiersRC) existing.rc = f.tiersRC.trim();
+        if (!existing.ai && f.tiersAI) existing.ai = f.tiersAI.trim();
+      }
+    });
+
+    (bonsMagasin || []).forEach(b => {
+      const nom = b.tiersNom?.trim();
+      if (!nom) return;
+      const key = nom.toLowerCase();
+      const role: 'CLIENT' | 'FOURNISSEUR' = b.type === 'BS_VENTE' ? 'CLIENT' : 'FOURNISSEUR';
+
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          nom,
+          type: role,
+          nif: b.tiersNIF?.trim() || undefined,
+          nis: b.tiersNIS?.trim() || undefined,
+          rc: b.tiersRC?.trim() || undefined,
+          ai: b.tiersAI?.trim() || undefined,
+        });
+      } else {
+        if (existing.type !== role) {
+          existing.type = 'MIXTE';
+        }
+        if (!existing.nif && b.tiersNIF) existing.nif = b.tiersNIF.trim();
+        if (!existing.nis && b.tiersNIS) existing.nis = b.tiersNIS.trim();
+        if (!existing.rc && b.tiersRC) existing.rc = b.tiersRC.trim();
+        if (!existing.ai && b.tiersAI) existing.ai = b.tiersAI.trim();
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }));
+  }, [factures, bonsMagasin]);
+
+  // Matching and other tiers based on formType
+  const { matchingTiers, otherTiers } = useMemo(() => {
+    const isAchat = formType === 'BL_ACHAT';
+    const targetType = isAchat ? 'FOURNISSEUR' : 'CLIENT';
+    const matching: typeof availableTiers = [];
+    const other: typeof availableTiers = [];
+
+    availableTiers.forEach(t => {
+      if (t.type === targetType || t.type === 'MIXTE') {
+        matching.push(t);
+      } else {
+        other.push(t);
+      }
+    });
+
+    return { matchingTiers: matching, otherTiers: other };
+  }, [availableTiers, formType]);
+
+  // Handler when user chooses tier from dropdown
+  const handleSelectTier = (val: string) => {
+    setSelectedTierValue(val);
+
+    if (val === '__NEW__') {
+      setTiersNom('');
+      setTiersNIF('');
+      setTiersNIS('');
+      setTiersRC('');
+      setTiersAI('');
+      setTimeout(() => {
+        tiersNomInputRef.current?.focus();
+      }, 50);
+      return;
+    }
+
+    if (!val) return;
+
+    const tier = availableTiers.find(t => t.nom === val);
+    if (tier) {
+      setTiersNom(tier.nom);
+      setTiersNIF(tier.nif || '');
+      setTiersNIS(tier.nis || '');
+      setTiersRC(tier.rc || '');
+      setTiersAI(tier.ai || '');
+    }
+  };
+
+  // Available factures matching this bon type (ACHAT for BL_ACHAT, VENTE for BS_VENTE)
+  const availableFactures = useMemo(() => {
+    const isAchat = formType === 'BL_ACHAT';
+    const targetType = isAchat ? 'ACHAT' : 'VENTE';
+    return (factures || []).filter(f => 
+      f.type === targetType && (!f.bonMagasinId || f.bonMagasinId === editingBon?.id)
+    );
+  }, [factures, formType, editingBon]);
+
+  // Import items from selected Facture into this bon
+  const handleImportItemsFromFacture = (factureId: string) => {
+    const fac = (factures || []).find(f => f.id === factureId);
+    if (!fac || !fac.items || fac.items.length === 0) return;
+
+    const importedItems: BonMagasinItem[] = fac.items.map((it, idx) => ({
+      id: 'it-from-fac-' + Date.now() + '-' + idx,
+      description: it.description,
+      quantity: Number(it.quantity) || 1,
+      unitPrice: Number(it.unitPrice) || 0,
+      compteStock: '30',
+      compteContrepartie: formType === 'BL_ACHAT' ? '380' : '600'
+    }));
+
+    setItems(importedItems);
+    if (fac.tiersNom && !tiersNom.trim()) {
+      setTiersNom(fac.tiersNom);
+      if (fac.tiersNIF) setTiersNIF(fac.tiersNIF);
+      if (fac.tiersNIS) setTiersNIS(fac.tiersNIS);
+      if (fac.tiersRC) setTiersRC(fac.tiersRC);
+      if (fac.tiersAI) setTiersAI(fac.tiersAI);
+    }
+    setFeedbackMsg({
+      type: 'success',
+      text: `✨ ${importedItems.length} article(s) importé(s) depuis la facture ${fac.numero} !`
+    });
+    setTimeout(() => setFeedbackMsg(null), 3500);
+  };
 
   // Reset form
   const resetForm = (typeToSet: 'BL_ACHAT' | 'BS_VENTE' = 'BL_ACHAT') => {
@@ -143,10 +326,13 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
     setMagasinier('');
     setMotif(isAchat ? 'Réception marchandises fournisseur' : 'Livraison commande client');
     setItems([]);
+    setEditingItemId(null);
     setItemDesc('');
     setItemQty(1);
     setItemPrice(0);
     setItemStockAccount('30');
+    setSelectedTierValue('');
+    setSelectedFactureMode('__NEW__');
     setGenerateFactureOption(true);
     setScanError('');
     setScanSuccess('');
@@ -381,6 +567,14 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
     setNumero(bon.numero);
     setDate(bon.date);
     setTiersNom(bon.tiersNom);
+    const matchTier = availableTiers.find(t => t.nom.toLowerCase() === bon.tiersNom.trim().toLowerCase());
+    if (matchTier) {
+      setSelectedTierValue(matchTier.nom);
+    } else if (bon.tiersNom) {
+      setSelectedTierValue('__NEW__');
+    } else {
+      setSelectedTierValue('');
+    }
     setTiersNIF(bon.tiersNIF || '');
     setTiersNIS(bon.tiersNIS || '');
     setTiersRC(bon.tiersRC || '');
@@ -388,23 +582,77 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
     setDepotNom(bon.depotNom || 'Magasin Central');
     setMagasinier(bon.magasinier || '');
     setMotif(bon.motif || '');
-    setItems(bon.items ? [...bon.items] : []);
-    setGenerateFactureOption(false);
+    const normalizedItems = (bon.items || []).map((it, idx) => ({
+      ...it,
+      id: it.id || ('it-bon-' + Date.now() + '-' + idx)
+    }));
+    setItems(normalizedItems);
+    setEditingItemId(null);
+    setItemDesc('');
+    setItemQty(1);
+    setItemPrice(0);
+    if (bon.factureId) {
+      setSelectedFactureMode(bon.factureId);
+      setGenerateFactureOption(false);
+    } else {
+      setSelectedFactureMode('__NONE__');
+      setGenerateFactureOption(false);
+    }
     setIsFormOpen(true);
+  };
+
+  const handleUpdateItem = (id: string, updates: Partial<BonMagasinItem>) => {
+    setItems(prev => prev.map(it => it.id === id ? { ...it, ...updates } : it));
+  };
+
+  const handleAddNewRow = () => {
+    const newItem: BonMagasinItem = {
+      id: 'it-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+      description: '',
+      quantity: 1,
+      unitPrice: 0,
+      compteStock: '30',
+      compteContrepartie: formType === 'BL_ACHAT' ? '380' : '600'
+    };
+    setItems(prev => [...prev, newItem]);
+  };
+
+  const handleEditItem = (it: BonMagasinItem) => {
+    setEditingItemId(it.id);
+    setItemDesc(it.description);
+    setItemQty(it.quantity || 1);
+    setItemPrice(it.unitPrice || 0);
+    setItemStockAccount(it.compteStock || '30');
   };
 
   const handleAddItem = () => {
     if (!itemDesc.trim()) return;
-    const newItem: BonMagasinItem = {
-      id: 'it-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
-      description: itemDesc.trim(),
-      quantity: Number(itemQty) > 0 ? Number(itemQty) : 1,
-      unitPrice: Number(itemPrice) >= 0 ? Number(itemPrice) : 0,
-      compteStock: itemStockAccount.trim() || '30',
-      compteContrepartie: formType === 'BL_ACHAT' ? '380' : '600'
-    };
+    
+    if (editingItemId) {
+      setItems(items.map(it => 
+        it.id === editingItemId 
+          ? { 
+              ...it, 
+              description: itemDesc.trim(), 
+              quantity: Number(itemQty) > 0 ? Number(itemQty) : 1, 
+              unitPrice: Number(itemPrice) >= 0 ? Number(itemPrice) : 0, 
+              compteStock: itemStockAccount.trim() || '30' 
+            } 
+          : it
+      ));
+      setEditingItemId(null);
+    } else {
+      const newItem: BonMagasinItem = {
+        id: 'it-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+        description: itemDesc.trim(),
+        quantity: Number(itemQty) > 0 ? Number(itemQty) : 1,
+        unitPrice: Number(itemPrice) >= 0 ? Number(itemPrice) : 0,
+        compteStock: itemStockAccount.trim() || '30',
+        compteContrepartie: formType === 'BL_ACHAT' ? '380' : '600'
+      };
+      setItems([...items, newItem]);
+    }
 
-    setItems([...items, newItem]);
     setItemDesc('');
     setItemQty(1);
     setItemPrice(0);
@@ -438,6 +686,10 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
     setIsSubmitting(true);
     setFeedbackMsg(null);
 
+    const isNewFacture = selectedFactureMode === '__NEW__';
+    const isNoneFacture = selectedFactureMode === '__NONE__';
+    const linkedFacture = (!isNewFacture && !isNoneFacture) ? (factures || []).find(f => f.id === selectedFactureMode) : undefined;
+
     const bonToSave: BonMagasin = {
       id: editingBon ? editingBon.id : 'bon-' + Date.now(),
       numero: numero.trim(),
@@ -456,16 +708,23 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
       totalHT,
       isAccounted: editingBon ? editingBon.isAccounted : false,
       journalEntryId: editingBon?.journalEntryId,
-      factureId: editingBon?.factureId,
-      factureNumero: editingBon?.factureNumero
+      factureId: linkedFacture ? linkedFacture.id : (isNoneFacture ? undefined : (editingBon && !isNewFacture ? editingBon.factureId : undefined)),
+      factureNumero: linkedFacture ? linkedFacture.numero : (isNoneFacture ? undefined : (editingBon && !isNewFacture ? editingBon.factureNumero : undefined))
     };
 
     try {
-      const success = await addOrUpdate(bonToSave, !editingBon && generateFactureOption);
+      const success = await addOrUpdate(bonToSave, {
+        generateFacture: isNewFacture,
+        linkFactureId: linkedFacture ? linkedFacture.id : undefined,
+        unlinkFacture: isNoneFacture && !!editingBon?.factureId
+      });
       if (success) {
+        const facNotice = isNewFacture
+          ? ` (${formType === 'BL_ACHAT' ? 'Facture d\'Achat' : 'Facture de Vente'} générée automatiquement)`
+          : (linkedFacture ? ` (Lié à la Facture ${linkedFacture.numero})` : '');
         setFeedbackMsg({
           type: 'success',
-          text: `Bon ${bonToSave.numero} enregistré avec succès ! ${!editingBon && generateFactureOption ? 'Facture générée automatiquement.' : ''}`
+          text: `Bon ${bonToSave.numero} enregistré avec succès !${facNotice}`
         });
         setIsFormOpen(false);
       } else {
@@ -1263,42 +1522,186 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                 </div>
               </div>
 
-              {/* Tiers Information */}
+              {/* Tiers Information with Dropdown Selector */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-950/80 border border-slate-200 dark:border-zinc-800 space-y-4">
-                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider block">
-                  {formType === 'BL_ACHAT' ? 'Fournisseur (Provenance)' : 'Client (Destinataire)'}
-                </span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-zinc-800/80 pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20">
+                      <Users className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 uppercase tracking-wider block">
+                        Identification du {formType === 'BL_ACHAT' ? 'Fournisseur (Provenance)' : 'Client (Destinataire)'}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        Sélectionnez un partenaire existant dans la liste déroulante ou ajoutez-en un nouveau.
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Dropdown for existing / new tiers */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <select
+                        value={selectedTierValue}
+                        onChange={(e) => handleSelectTier(e.target.value)}
+                        className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-750 focus:border-primary rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 dark:text-zinc-200 focus:outline-none appearance-none cursor-pointer shadow-sm transition-all"
+                      >
+                        <option value="">
+                          {formType === 'BL_ACHAT' ? '-- Sélectionner un Fournisseur existant --' : '-- Sélectionner un Client existant --'}
+                        </option>
+                        <option value="__NEW__" className="font-bold text-primary">
+                          ✨ + Ajouter un nouveau {formType === 'BL_ACHAT' ? 'fournisseur' : 'client'}
+                        </option>
+
+                        {matchingTiers.length > 0 && (
+                          <optgroup label={formType === 'BL_ACHAT' ? "Fournisseurs répertoriés" : "Clients répertoriés"}>
+                            {matchingTiers.map((t) => (
+                              <option key={`match-${t.nom}`} value={t.nom}>
+                                {t.nom} {t.nif ? `• NIF: ${t.nif}` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+
+                        {otherTiers.length > 0 && (
+                          <optgroup label={formType === 'BL_ACHAT' ? "Autres partenaires (Clients)" : "Autres partenaires (Fournisseurs)"}>
+                            {otherTiers.map((t) => (
+                              <option key={`other-${t.nom}`} value={t.nom}>
+                                {t.nom} {t.nif ? `• NIF: ${t.nif}` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 dark:text-zinc-500">
+                        <ChevronDown className="w-4 h-4" />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTier('__NEW__')}
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer border ${
+                        selectedTierValue === '__NEW__'
+                          ? 'bg-primary text-white border-primary shadow-sm shadow-primary/30'
+                          : 'bg-white hover:bg-slate-100 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white border-slate-300 dark:border-zinc-700'
+                      }`}
+                      title="Saisir un nouveau partenaire"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>+ Nouveau</span>
+                    </button>
+                  </div>
+
+                  {/* Status indicator / quick feedback */}
+                  {selectedTierValue && selectedTierValue !== '__NEW__' ? (
+                    <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-zinc-400 bg-white dark:bg-zinc-900/80 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span className="truncate">
+                          Coordonnées de <strong>{selectedTierValue}</strong> pré-remplies. Vous pouvez les ajuster ci-dessous.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTier('__NEW__')}
+                        className="text-xs text-primary hover:underline font-semibold ml-2 shrink-0 cursor-pointer"
+                      >
+                        Effacer / Nouveau
+                      </button>
+                    </div>
+                  ) : selectedTierValue === '__NEW__' ? (
+                    <div className="flex items-center gap-1.5 text-[11px] text-primary bg-primary/10 px-3 py-2 rounded-xl border border-primary/20">
+                      <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                      <span>Nouveau {formType === 'BL_ACHAT' ? 'fournisseur' : 'client'} : saisissez les coordonnées complètes ci-dessous.</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      Nom / Raison Sociale *
+                      Nom / Raison Sociale <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      ref={tiersNomInputRef}
                       type="text"
                       required
                       value={tiersNom}
-                      onChange={e => setTiersNom(e.target.value)}
-                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:border-primary focus:outline-none shadow-sm"
+                      onChange={e => {
+                        const val = e.target.value;
+                        setTiersNom(val);
+                        const match = availableTiers.find(t => t.nom.toLowerCase() === val.trim().toLowerCase());
+                        if (match) {
+                          setSelectedTierValue(match.nom);
+                        } else if (val.trim()) {
+                          setSelectedTierValue('__NEW__');
+                        } else {
+                          setSelectedTierValue('');
+                        }
+                      }}
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-bold focus:border-primary focus:outline-none shadow-sm"
                       placeholder="Ex: SARL Fournisseur Exemple"
                     />
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      NIF
+                      NIF (Identifiant Fiscal)
                     </label>
                     <input
                       type="text"
                       value={tiersNIF}
                       onChange={e => setTiersNIF(e.target.value)}
                       className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm"
-                      placeholder="000123456789012"
+                      placeholder="15 chiffres"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 dark:text-zinc-400 block mb-1">
+                      NIS (N° Statistique)
+                    </label>
+                    <input
+                      type="text"
+                      value={tiersNIS}
+                      onChange={e => setTiersNIS(e.target.value)}
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm"
+                      placeholder="N° NIS"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 dark:text-zinc-400 block mb-1">
+                      Registre de Commerce (RC)
+                    </label>
+                    <input
+                      type="text"
+                      value={tiersRC}
+                      onChange={e => setTiersRC(e.target.value)}
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm"
+                      placeholder="Ex: 16/00-1234567B15"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 dark:text-zinc-400 block mb-1">
+                      Article d'Imposition (AI)
+                    </label>
+                    <input
+                      type="text"
+                      value={tiersAI}
+                      onChange={e => setTiersAI(e.target.value)}
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm"
+                      placeholder="Ex: 16010023445"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 border-t border-slate-200 dark:border-zinc-800/60">
                   <div>
                     <label className="text-xs font-bold text-slate-500 dark:text-zinc-400 block mb-1">
                       Magasinier / Responsable
@@ -1327,30 +1730,52 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                 </div>
               </div>
 
-              {/* Items Section */}
+              {/* Items Section: Full Modification of Existing & New Articles */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Package className="w-4 h-4 text-primary" />
-                    Articles et Marchandises du Bon ({items.length})
-                  </span>
-                  <span className="text-xs font-mono font-bold text-slate-600 dark:text-zinc-400">
-                    Total HT : {totalHT.toLocaleString('fr-DZ')} DA ({totalQuantite} u.)
-                  </span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 dark:text-zinc-200 uppercase tracking-wider flex items-center gap-1.5">
+                      <Package className="w-4 h-4 text-primary" />
+                      Articles et Produits du Bon ({items.length})
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      Vous pouvez modifier directement la désignation, les quantités et les prix de chaque article ci-dessous.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono font-bold text-slate-700 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800">
+                      Total HT : <strong className="text-primary">{totalHT.toLocaleString('fr-DZ')} DA</strong> ({totalQuantite} u.)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAddNewRow}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-all flex items-center gap-1 cursor-pointer"
+                      title="Ajouter une nouvelle ligne d'article vide"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Ajouter une ligne</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Add Item Bar */}
+                {/* Quick Add Item Bar */}
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                   <div className="sm:col-span-5">
                     <label className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 block mb-1">
-                      Désignation de l'article *
+                      Désignation de l'article rapide
                     </label>
                     <input
                       type="text"
                       value={itemDesc}
                       onChange={e => setItemDesc(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddItem();
+                        }
+                      }}
                       className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:border-primary focus:outline-none shadow-sm"
-                      placeholder="Description de la marchandise"
+                      placeholder="Tapez le nom de l'article et appuyez sur Entrée"
                     />
                   </div>
 
@@ -1363,20 +1788,20 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                       min="1"
                       value={itemQty}
                       onChange={e => setItemQty(parseFloat(e.target.value) || 1)}
-                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm text-center"
                     />
                   </div>
 
                   <div className="sm:col-span-2">
                     <label className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 block mb-1">
-                      Prix Unitaire HT
+                      Prix Unitaire HT (DA)
                     </label>
                     <input
                       type="number"
                       min="0"
                       value={itemPrice}
                       onChange={e => setItemPrice(parseFloat(e.target.value) || 0)}
-                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm"
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-mono focus:border-primary focus:outline-none shadow-sm text-right"
                       placeholder="0.00"
                     />
                   </div>
@@ -1397,74 +1822,307 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                     </select>
                   </div>
 
-                  <div className="sm:col-span-1">
+                  <div className="sm:col-span-1 flex flex-col gap-2 justify-end pb-1">
                     <button
                       type="button"
                       onClick={handleAddItem}
                       disabled={!itemDesc.trim()}
-                      className="w-full py-2 rounded-xl bg-primary hover:opacity-90 text-white flex items-center justify-center disabled:opacity-40 cursor-pointer transition-colors shadow-sm"
-                      title="Ajouter l'article"
+                      className={`w-full py-2 rounded-xl text-white flex items-center justify-center disabled:opacity-40 cursor-pointer transition-colors shadow-sm ${editingItemId ? 'bg-amber-500 hover:bg-amber-600' : 'bg-primary hover:opacity-90'}`}
+                      title={editingItemId ? "Valider la modification" : "Ajouter l'article"}
                     >
-                      <Plus className="w-4 h-4" />
+                      {editingItemId ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    </button>
+                    {editingItemId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingItemId(null);
+                          setItemDesc('');
+                          setItemQty(1);
+                          setItemPrice(0);
+                        }}
+                        className="w-full py-1.5 rounded-xl text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/50 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Items Editable Table (Desktop) */}
+                <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden shadow-sm">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 font-bold uppercase text-[10px] tracking-wider">
+                        <th className="py-2.5 px-3 w-10 text-center">#</th>
+                        <th className="py-2.5 px-3 min-w-[240px]">Désignation / Produit (Modifiable)</th>
+                        <th className="py-2.5 px-3 w-28 text-center">Quantité</th>
+                        <th className="py-2.5 px-3 w-36 text-right">Prix Unit. HT (DA)</th>
+                        <th className="py-2.5 px-3 w-36">Compte Stock</th>
+                        <th className="py-2.5 px-3 w-36 text-right">Montant HT</th>
+                        <th className="py-2.5 px-3 w-14 text-center">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-850">
+                      {items.length > 0 ? (
+                        items.map((it, idx) => {
+                          const qty = Number(it.quantity) || 0;
+                          const price = Number(it.unitPrice) || 0;
+                          const subtotal = qty * price;
+                          return (
+                            <tr key={it.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-zinc-900/40 transition-colors group">
+                              <td className="py-2 px-3 text-center font-mono font-bold text-slate-400 dark:text-zinc-500">
+                                {idx + 1}
+                              </td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="text"
+                                  value={it.description}
+                                  onChange={e => handleUpdateItem(it.id, { description: e.target.value })}
+                                  placeholder="Nom ou désignation de l'article"
+                                  className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:border-primary rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-zinc-100 font-medium focus:outline-none transition-all shadow-none"
+                                />
+                              </td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={it.quantity}
+                                  onChange={e => handleUpdateItem(it.id, { quantity: Math.max(1, parseFloat(e.target.value) || 1) })}
+                                  className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:border-primary rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-zinc-100 font-mono font-bold text-center focus:outline-none"
+                                />
+                              </td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={it.unitPrice}
+                                  onChange={e => handleUpdateItem(it.id, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
+                                  className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:border-primary rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-zinc-100 font-mono font-bold text-right focus:outline-none"
+                                />
+                              </td>
+                              <td className="py-2 px-3">
+                                <select
+                                  value={it.compteStock || '30'}
+                                  onChange={e => handleUpdateItem(it.id, { compteStock: e.target.value })}
+                                  className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:border-primary rounded-lg px-2 py-1.5 text-[11px] text-slate-900 dark:text-zinc-100 font-mono focus:outline-none cursor-pointer"
+                                >
+                                  <option value="30">30 - Mds</option>
+                                  <option value="31">31 - Mat. 1ères</option>
+                                  <option value="32">32 - Approv.</option>
+                                  <option value="355">355 - Prod. finis</option>
+                                </select>
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-slate-800 dark:text-zinc-200">
+                                {subtotal.toLocaleString('fr-DZ')} DA
+                              </td>
+                              <td className="py-2 px-3 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveItem(it.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:text-zinc-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                                  title="Supprimer la ligne"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      ) : (
+                        <tr>
+                          <td colSpan={7} className="py-6 text-center text-slate-400 dark:text-zinc-500 italic">
+                            Aucun article pour le moment. Utilisez la barre ci-dessus ou cliquez sur "+ Ajouter une ligne".
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Items Editable Cards (Mobile) */}
+                <div className="md:hidden space-y-2">
+                  {items.map((it, idx) => (
+                    <div key={it.id || idx} className="p-3 bg-white dark:bg-zinc-950 rounded-2xl border border-slate-200 dark:border-zinc-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-xs text-slate-400 dark:text-zinc-500">Ligne #{idx + 1}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(it.id)}
+                          className="text-rose-500 p-1 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 block mb-1">Désignation</label>
+                        <input
+                          type="text"
+                          value={it.description}
+                          onChange={e => handleUpdateItem(it.id, { description: e.target.value })}
+                          className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs font-medium"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 block mb-1">Qté</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={it.quantity}
+                            onChange={e => handleUpdateItem(it.id, { quantity: Math.max(1, parseFloat(e.target.value) || 1) })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-xs font-mono text-center"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 block mb-1">Prix U. HT</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={it.unitPrice}
+                            onChange={e => handleUpdateItem(it.id, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg px-2 py-1 text-xs font-mono text-right"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Association & Liaison de la Facture (Achat / Vente) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-950/80 border border-slate-200 dark:border-zinc-800 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-zinc-800/80">
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2.5 rounded-xl border shrink-0 ${
+                      formType === 'BL_ACHAT'
+                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
+                    }`}>
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                        {formType === 'BL_ACHAT'
+                          ? "Facture d'Achat Associée (Fournisseur)"
+                          : "Facture de Vente Associée (Client)"}
+                        {selectedFactureMode === '__NEW__' && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            Nouvelle Facture
+                          </span>
+                        )}
+                        {selectedFactureMode !== '__NEW__' && selectedFactureMode !== '__NONE__' && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                            Facture Existante Liée
+                          </span>
+                        )}
+                        {selectedFactureMode === '__NONE__' && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-300 dark:border-zinc-700">
+                            Aucune Facture
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        {formType === 'BL_ACHAT'
+                          ? "Sélectionnez une facture d'achat existante ou générez-en une automatiquement pour valider l'entrée en stock."
+                          : "Sélectionnez une facture de vente existante ou générez-en une automatiquement pour valider la sortie."}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFactureMode('__NEW__')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        selectedFactureMode === '__NEW__'
+                          ? 'bg-primary text-white shadow-sm font-black'
+                          : 'bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800'
+                      }`}
+                      title="Générer une nouvelle facture automatique"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Nouvelle Facture
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFactureMode('__NONE__')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        selectedFactureMode === '__NONE__'
+                          ? 'bg-slate-700 text-white font-black'
+                          : 'bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
+                      }`}
+                      title="Ne pas associer de facture"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Aucune
                     </button>
                   </div>
                 </div>
 
-                {/* Items List */}
-                {items.length > 0 && (
-                  <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden divide-y divide-slate-100 dark:divide-zinc-800/60 shadow-sm">
-                    {items.map((it, idx) => (
-                      <div key={it.id || idx} className="p-3 flex items-center justify-between text-xs hover:bg-slate-50/70 dark:hover:bg-zinc-900/40 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <span className="font-bold text-slate-400 dark:text-zinc-500 font-mono">#{idx + 1}</span>
-                          <div>
-                            <span className="font-semibold text-slate-800 dark:text-zinc-200 block">{it.description}</span>
-                            <span className="text-[10px] text-slate-500 dark:text-zinc-500 font-mono">Compte Stock: {it.compteStock || '30'}</span>
+                {/* Dropdown Selector for Factures */}
+                <div className="space-y-3">
+                  <div className="relative">
+                    <select
+                      value={selectedFactureMode}
+                      onChange={(e) => setSelectedFactureMode(e.target.value)}
+                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-750 focus:border-primary rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 dark:text-zinc-200 focus:outline-none appearance-none cursor-pointer shadow-sm transition-all"
+                    >
+                      <option value="__NEW__">
+                        ✨ Générer automatiquement une nouvelle {formType === 'BL_ACHAT' ? "Facture d'Achat" : "Facture de Vente"}
+                      </option>
+                      <option value="__NONE__">
+                        🚫 Ne pas associer de facture (Bon autonome sans facture)
+                      </option>
+                      {availableFactures.length > 0 && (
+                        <optgroup label={formType === 'BL_ACHAT' ? "Factures d'Achat disponibles" : "Factures de Vente disponibles"}>
+                          {availableFactures.map((fac) => (
+                            <option key={fac.id} value={fac.id}>
+                              {fac.numero} • {fac.tiersNom} • {fac.date} • {Number(fac.totalTTC || 0).toLocaleString('fr-DZ')} DA TTC
+                              {fac.id === editingBon?.factureId ? ' (Actuellement liée)' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 dark:text-zinc-500">
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  {/* If an existing facture is selected, show info card & Import Items button */}
+                  {selectedFactureMode !== '__NEW__' && selectedFactureMode !== '__NONE__' && (() => {
+                    const linkedFac = (factures || []).find(f => f.id === selectedFactureMode);
+                    if (!linkedFac) return null;
+                    return (
+                      <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-black text-purple-700 dark:text-purple-300">{linkedFac.numero}</span>
+                            <span className="text-slate-600 dark:text-zinc-400">• {linkedFac.tiersNom}</span>
+                            <span className="font-mono text-slate-700 dark:text-zinc-300 font-bold">({Number(linkedFac.totalTTC || 0).toLocaleString('fr-DZ')} DA TTC)</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                            {linkedFac.items?.length || 0} article(s) sur cette facture.
                           </div>
                         </div>
-                        <div className="flex items-center gap-4 font-mono">
-                          <span className="text-slate-600 dark:text-zinc-400">
-                            {it.quantity} x {Number(it.unitPrice).toLocaleString('fr-DZ')} DA
-                          </span>
-                          <span className="font-bold text-slate-900 dark:text-zinc-100">
-                            {(Number(it.quantity) * Number(it.unitPrice)).toLocaleString('fr-DZ')} DA
-                          </span>
+
+                        {linkedFac.items && linkedFac.items.length > 0 && (
                           <button
                             type="button"
-                            onClick={() => handleRemoveItem(it.id)}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:text-zinc-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                            onClick={() => handleImportItemsFromFacture(linkedFac.id)}
+                            className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
+                            title="Remplacer les articles de ce bon par les articles de cette facture"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Importer les articles de la facture</span>
                           </button>
-                        </div>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Automatic Invoice Generation Option */}
-              {!editingBon && (
-                <div className="p-4 rounded-2xl bg-primary/5 border border-primary/20 flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    id="genFactureOpt"
-                    checked={generateFactureOption}
-                    onChange={e => setGenerateFactureOption(e.target.checked)}
-                    className="w-4 h-4 rounded mt-0.5 accent-primary cursor-pointer"
-                  />
-                  <label htmlFor="genFactureOpt" className="text-xs text-slate-700 dark:text-zinc-300 cursor-pointer select-none">
-                    <span className="font-bold text-slate-900 dark:text-zinc-100 block">
-                      {formType === 'BL_ACHAT'
-                        ? 'Générer automatiquement la Facture d\'Achat associée'
-                        : 'Générer automatiquement la Facture de Vente associée'}
-                    </span>
-                    <span className="text-slate-500 dark:text-zinc-400 text-[11px]">
-                      Créera automatiquement la facture correspondante (TVA 19% calculée) et la reliera à ce bon de magasin.
-                    </span>
-                  </label>
+                    );
+                  })()}
                 </div>
-              )}
+              </div>
 
               {/* Actions */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-zinc-800">
@@ -1497,7 +2155,13 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
 
       {/* MODAL: Printable View Document */}
       {selectedBonForView && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md overflow-y-auto"
+          onClick={() => {
+            setSelectedBonForView(null);
+            if (onClearViewBonId) onClearViewBonId();
+          }}
+        >
           <div
             className="relative w-full max-w-3xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700/80 rounded-3xl shadow-2xl overflow-hidden my-6 text-slate-900 dark:text-zinc-100"
             onClick={e => e.stopPropagation()}
@@ -1518,7 +2182,10 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                   Imprimer
                 </button>
                 <button
-                  onClick={() => setSelectedBonForView(null)}
+                  onClick={() => {
+                    setSelectedBonForView(null);
+                    if (onClearViewBonId) onClearViewBonId();
+                  }}
                   className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -1574,6 +2241,73 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                   {selectedBonForView.tiersRC && <div>RC: {selectedBonForView.tiersRC}</div>}
                 </div>
               </div>
+
+              {/* Linked Facture Notice & Direct Navigation */}
+              {(() => {
+                const linkedFacture = (factures || []).find(f => 
+                  (selectedBonForView.factureId && f.id === selectedBonForView.factureId) ||
+                  (selectedBonForView.factureNumero && f.numero === selectedBonForView.factureNumero) ||
+                  f.bonMagasinId === selectedBonForView.id
+                );
+                const linkedFacNumber = selectedBonForView.factureNumero || linkedFacture?.numero;
+                const linkedFacId = selectedBonForView.factureId || linkedFacture?.id;
+
+                if (linkedFacNumber || linkedFacId) {
+                  return (
+                    <div className="p-3.5 bg-purple-500/10 border border-purple-500/20 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
+                        <FileText className="w-4 h-4 shrink-0" />
+                        <div>
+                          <span className="font-bold">Facture {selectedBonForView.type === 'BL_ACHAT' ? "d'Achat" : "de Vente"} rattachée : </span>
+                          <span className="font-mono font-black">{linkedFacNumber || `ID: ${linkedFacId}`}</span>
+                        </div>
+                      </div>
+                      {selectFacture && linkedFacId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBonForView(null);
+                            if (onClearViewBonId) onClearViewBonId();
+                            selectFacture(linkedFacId);
+                          }}
+                          className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm shrink-0 self-end sm:self-center hover:scale-105"
+                          title="Ouvrir le document de la facture pour consultation"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Consulter la Facture</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="p-3 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl flex items-center justify-between gap-3 text-xs text-slate-600 dark:text-zinc-400">
+                    <span className="text-[11px]">Ce bon n'est pas encore lié à une facture.</span>
+                    {onGenerateFactureFromBon && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setIsProcessingAction(selectedBonForView.id);
+                          try {
+                            await onGenerateFactureFromBon(selectedBonForView.id);
+                            setFeedbackMsg({
+                              type: 'success',
+                              text: `Facture générée avec succès pour le bon ${selectedBonForView.numero} !`
+                            });
+                          } finally {
+                            setIsProcessingAction(null);
+                          }
+                        }}
+                        className="px-3 py-1 bg-primary text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Générer la Facture</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Table */}
               <table className="w-full text-left text-xs border-collapse">

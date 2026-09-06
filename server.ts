@@ -4000,8 +4000,26 @@ app.post('/api/factures', authenticateToken, (req: any, res) => {
 
   active.bonsMagasin = active.bonsMagasin || [];
 
-  // Auto-generate Bon de Magasin (BL for Achat, BS for Vente) if requested
-  if (req.body.generateBonMagasin && !factureData.bonMagasinId) {
+  // Link existing Bon de Magasin or auto-generate new one
+  if (req.body.linkBonMagasinId) {
+    const existingBon = active.bonsMagasin.find((b: any) => b.id === req.body.linkBonMagasinId);
+    if (existingBon) {
+      existingBon.factureId = factureData.id;
+      existingBon.factureNumero = factureData.numero;
+      factureData.bonMagasinId = existingBon.id;
+      factureData.bonMagasinNumero = existingBon.numero;
+    }
+  } else if (req.body.unlinkBonMagasin) {
+    if (factureData.bonMagasinId) {
+      const oldBon = active.bonsMagasin.find((b: any) => b.id === factureData.bonMagasinId);
+      if (oldBon && oldBon.factureId === factureData.id) {
+        oldBon.factureId = undefined;
+        oldBon.factureNumero = undefined;
+      }
+      factureData.bonMagasinId = undefined;
+      factureData.bonMagasinNumero = undefined;
+    }
+  } else if (req.body.generateBonMagasin && !factureData.bonMagasinId) {
     const isAchat = factureData.type === 'ACHAT';
     const bonId = 'bon-' + Date.now();
     const bonNum = (isAchat ? 'BL-' : 'BS-') + factureData.numero;
@@ -4082,8 +4100,26 @@ app.post('/api/bons-magasin', authenticateToken, (req: any, res) => {
   bonData.totalQuantite = totalQuantite;
   bonData.totalHT = totalHT;
 
-  // Auto-generate matching Facture if requested
-  if (generateFacture && !bonData.factureId) {
+  // Link existing Facture or auto-generate matching Facture if requested
+  if (req.body.linkFactureId) {
+    const existingFacture = (active.factures || []).find((f: any) => f.id === req.body.linkFactureId);
+    if (existingFacture) {
+      existingFacture.bonMagasinId = bonData.id;
+      existingFacture.bonMagasinNumero = bonData.numero;
+      bonData.factureId = existingFacture.id;
+      bonData.factureNumero = existingFacture.numero;
+    }
+  } else if (req.body.unlinkFacture) {
+    if (bonData.factureId) {
+      const oldFacture = (active.factures || []).find((f: any) => f.id === bonData.factureId);
+      if (oldFacture && oldFacture.bonMagasinId === bonData.id) {
+        oldFacture.bonMagasinId = undefined;
+        oldFacture.bonMagasinNumero = undefined;
+      }
+      bonData.factureId = undefined;
+      bonData.factureNumero = undefined;
+    }
+  } else if (generateFacture && !bonData.factureId) {
     const isAchat = bonData.type === 'BL_ACHAT';
     const invoiceNum = (isAchat ? 'FA-' : 'FV-') + bonData.numero.replace(/^(BL-|BS-)/, '');
     const totalTVA = Math.round(totalHT * 0.19 * 100) / 100;
