@@ -941,14 +941,19 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   background-color: #ffffff !important;
 }
 
-
 .pdf-export-mode [id^="g50-page-"] {
   width: 794px !important;
   max-width: 794px !important;
+  height: 1122px !important;
+  max-height: 1122px !important;
   margin: 0 auto !important;
   background-color: #ffffff !important;
   color: #000000 !important;
+  box-sizing: border-box !important;
+  padding: 6mm 7mm !important;
+  overflow: hidden !important;
 }
+
 .pdf-export-mode .md\:grid-cols-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
@@ -1038,13 +1043,6 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   display: inline !important;
 }
 
-/* Refine page container in PDF export */
-.pdf-export-mode [id^="g50-page-"] {
-  padding: 0cm !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
 /* Use official blue color for borders and text where applicable */
 .pdf-export-mode .border-zinc-850,
 .pdf-export-mode .border-zinc-800,
@@ -1065,36 +1063,36 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-
   overflow: hidden !important;
 }
 
-/* Force table text to 14px everywhere */
-[class*="min-w-[600px]"],
-[class*="min-w-[600px]"] *,
-.pdf-export-mode [class*="min-w-[600px]"],
-.pdf-export-mode [class*="min-w-[600px]"] * {
-  font-size: 14px !important;
-  line-height: 1.4 !important;
+/* AUTO FIT TABLES AND ROWS FOR PDF EXPORT & PRINT */
+.pdf-export-mode [class*="min-w-"],
+#g50-print-container [class*="min-w-"] {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
-/* AUTO FIT TABLES FOR PDF EXPORT */
-.pdf-export-mode [class*="min-w-[600px]"] {
+.pdf-export-mode .flex.border-b,
+#g50-print-container .flex.border-b {
+  min-width: 0 !important;
   width: 100% !important;
-  max-width: 100% !important;
   box-sizing: border-box !important;
 }
 
 /* Allow text to wrap and columns to shrink below their min-content size to fit the A4 page */
-.pdf-export-mode [class*="min-w-[600px]"] > div {
+.pdf-export-mode [class*="min-w-"] > div,
+#g50-print-container [class*="min-w-"] > div {
   white-space: normal !important;
   word-break: break-word !important;
   overflow-wrap: break-word !important;
   min-width: 0 !important;
-  flex-shrink: 1 !important;
 }
 
 /* Explicit rounded corners for all table wrappers in print and PDF export */
 .pdf-export-mode [class*="rounded-2xl"],
 .pdf-export-mode [class*="rounded-xl"],
 .pdf-export-mode .border.rounded-2xl {
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   overflow: hidden !important;
 }
 

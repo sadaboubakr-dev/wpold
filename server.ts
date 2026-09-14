@@ -79,7 +79,6 @@ const JWT_SECRET = process.env.JWT_SECRET || '';
 
 // Health check endpoints (respond immediately for Cloud Run probes)
 app.get('/sw.js', (req: any, res: any) => {
-  const fullDb = readFullDB();
   res.setHeader('Content-Type', 'application/javascript');
   res.send(`
     self.addEventListener('install', function(e) { self.skipWaiting(); });
@@ -90,7 +89,6 @@ app.get('/sw.js', (req: any, res: any) => {
 });
 
 app.use((req: any, res: any, next: any) => {
-  const fullDb = readFullDB();
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
@@ -101,7 +99,6 @@ app.use((req: any, res: any, next: any) => {
 });
 
 app.get(['/health', '/api/health', '/_health', '/api'], (req: any, res: any) => {
-  const fullDb = readFullDB();
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
@@ -121,7 +118,6 @@ app.use(cookieParser());
 
 let dbInitPromise: Promise<any> | null = null;
 app.use(async (req: any, res: any, next: any) => {
-  const fullDb = readFullDB();
   // Ensure DB is initialized in serverless environments before serving API requests
   if (!cachedDb && req.url.startsWith('/api') && !req.url.startsWith('/api/health')) {
     if (!dbInitPromise) {
@@ -138,7 +134,6 @@ app.use(async (req: any, res: any, next: any) => {
 
 // Vercel serverless path normalizer
 app.use((req: any, res: any, next: any) => {
-  const fullDb = readFullDB();
   if (req.url && !req.url.startsWith('/api') && !req.url.startsWith('/assets') && !req.url.startsWith('/favicon') && !req.url.startsWith('/@')) {
     const isApiRoute = req.url.startsWith('/auth') || 
                        req.url.startsWith('/debug') || 
@@ -191,7 +186,6 @@ function addApiDebugLog(log: ApiDebugLog) {
 
 // API Request Telemetry Logging Middleware
 app.use((req: any, res: any, next: any) => {
-  const fullDb = readFullDB();
   if (req.url && (req.url.startsWith('/api') || req.url.startsWith('/health'))) {
     const startTime = Date.now();
     const originalEnd = res.end;
@@ -247,7 +241,6 @@ async function ensureDBInitialized() {
 
 // 1. Lazy DB Warmup Middleware (for all /api routes)
 app.use(async (req: any, res: any, next: any) => {
-  const fullDb = readFullDB();
   if (req.url && (req.url.startsWith('/api') || req.url === '/api')) {
     if (req.url === '/api/health' || req.url === '/health') return next();
     try {
@@ -261,7 +254,6 @@ app.use(async (req: any, res: any, next: any) => {
 
 // 2. Serverless Write-Awaiter Middleware
 app.use((req: any, res: any, next: any) => {
-  const fullDb = readFullDB();
   const originalJson = res.json;
   const originalSend = res.send;
 
@@ -857,6 +849,12 @@ async function ensurePostgresSchema(client: any) {
       previous_state JSONB,
       new_state JSONB
     );
+
+    -- Performance Indexes for fast multitenant lookups
+    CREATE INDEX IF NOT EXISTS idx_comptes_company_id ON comptes(company_id);
+    CREATE INDEX IF NOT EXISTS idx_factures_company_id ON factures(company_id);
+    CREATE INDEX IF NOT EXISTS idx_ecritures_company_id ON ecritures(company_id);
+    CREATE INDEX IF NOT EXISTS idx_audit_logs_company_id ON audit_logs(company_id);
   `);
 }
 
