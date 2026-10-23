@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Compte, EnterpriseInfo, Facture, Ecriture, SubscriptionPlan, SaaSPlatformSettings, UserSubscription, BonMagasin } from './types.js';
+import { Compte, EnterpriseInfo, Facture, Ecriture, SubscriptionPlan, SaaSPlatformSettings, UserSubscription, BonMagasin, ArticleCatalogue, DevisClient, CommandeClient, ReglementClient, DemandeAchat, BonCommandeFournisseur, ReglementFournisseur } from './types.js';
 
 export const DEFAULT_COMPTES: Compte[] = [
   // Classe 1: Capitaux (Comptes de capitaux)
@@ -367,6 +367,412 @@ export const DEFAULT_ECRITURES: Ecriture[] = [
   }
 ];
 
+export const DEFAULT_CATALOGUE_ARTICLES: ArticleCatalogue[] = [
+  {
+    id: 'art-1',
+    reference: 'REF-IT-001',
+    designation: 'Ordinateur Portable Pro Core i7 16Go / 512Go SSD',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 115000,
+    prixVenteHT: 145000,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 28,
+    stockMin: 5
+  },
+  {
+    id: 'art-2',
+    reference: 'REF-TEL-010',
+    designation: 'Smartphone Professionnel 5G Dual SIM 256Go',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 25000,
+    prixVenteHT: 34500,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 65,
+    stockMin: 15
+  },
+  {
+    id: 'art-3',
+    reference: 'REF-ACC-104',
+    designation: 'Pack Accessoires Protection & Connectique USB-C',
+    categorie: 'MARCHANDISE',
+    unite: 'Lot',
+    prixAchatHT: 1200,
+    prixVenteHT: 2100,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 140,
+    stockMin: 30
+  },
+  {
+    id: 'art-4',
+    reference: 'SRV-INF-200',
+    designation: 'Installation Réseau & Déploiement Serveur Entreprise',
+    categorie: 'SERVICE',
+    unite: 'Forfait',
+    prixAchatHT: 0,
+    prixVenteHT: 85000,
+    tvaRate: 19,
+    compteVente: '704',
+    compteAchat: '604',
+    stockActuel: 999,
+    stockMin: 0
+  },
+  {
+    id: 'art-5',
+    reference: 'IMP-LAS-055',
+    designation: 'Imprimante Laser Multifonction Réseau Recto-Verso',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 42000,
+    prixVenteHT: 58000,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 12,
+    stockMin: 4
+  },
+  {
+    id: 'art-6',
+    reference: 'ART-001',
+    designation: 'Armoire Métallique de Bureau 2 Portes Battantes',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 22000,
+    prixVenteHT: 31000,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 18,
+    stockMin: 3
+  },
+  {
+    id: 'art-7',
+    reference: 'ART-002',
+    designation: 'Bureau Direction Ergonomique avec Retour 180cm',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 38000,
+    prixVenteHT: 52000,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 10,
+    stockMin: 2
+  },
+  {
+    id: 'art-8',
+    reference: 'ART-003',
+    designation: 'Chaise Opérateur Ergonomique Accoudoirs Réglables',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 14500,
+    prixVenteHT: 21000,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 35,
+    stockMin: 8
+  },
+  {
+    id: 'art-9',
+    reference: 'ECR-024',
+    designation: 'Écran Moniteur LED 24 Pouces Full HD IPS HDMI',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 24000,
+    prixVenteHT: 32500,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 22,
+    stockMin: 5
+  },
+  {
+    id: 'art-10',
+    reference: 'OND-600',
+    designation: 'Onduleur Line-Interactive 1500VA Protection Serveur',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 19500,
+    prixVenteHT: 27500,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 16,
+    stockMin: 4
+  },
+  {
+    id: 'art-11',
+    reference: 'PAP-700',
+    designation: 'Ramette Papier A4 80g Extra Blanc (Carton de 5 ramettes)',
+    categorie: 'MARCHANDISE',
+    unite: 'Carton',
+    prixAchatHT: 3200,
+    prixVenteHT: 4250,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 120,
+    stockMin: 25
+  },
+  {
+    id: 'art-12',
+    reference: 'ROU-800',
+    designation: 'Routeur Wi-Fi 6 Gigabit Professionnel Dual-Band',
+    categorie: 'MARCHANDISE',
+    unite: 'U',
+    prixAchatHT: 15000,
+    prixVenteHT: 22000,
+    tvaRate: 19,
+    compteVente: '700',
+    compteAchat: '380',
+    stockActuel: 19,
+    stockMin: 5
+  },
+  {
+    id: 'art-13',
+    reference: 'LOG-400',
+    designation: 'Licence Logiciel Gestion & Comptabilité Annuelle',
+    categorie: 'SERVICE',
+    unite: 'Licence',
+    prixAchatHT: 0,
+    prixVenteHT: 48000,
+    tvaRate: 19,
+    compteVente: '704',
+    compteAchat: '604',
+    stockActuel: 999,
+    stockMin: 0
+  },
+  {
+    id: 'art-14',
+    reference: 'FOR-300',
+    designation: 'Formation Équipe & Assistance Technique sur Site',
+    categorie: 'SERVICE',
+    unite: 'Jour',
+    prixAchatHT: 0,
+    prixVenteHT: 25000,
+    tvaRate: 9,
+    compteVente: '704',
+    compteAchat: '604',
+    stockActuel: 999,
+    stockMin: 0
+  }
+];
+
+export const DEFAULT_DEVIS_CLIENTS: DevisClient[] = [
+  {
+    id: 'dev-1',
+    numero: 'DEV-2026-001',
+    date: '2026-06-12',
+    dateValidite: '2026-07-12',
+    clientNom: 'EURL Boumerdes Distribution',
+    clientNIF: '001213098765432',
+    clientNIS: '199513110001234',
+    clientRC: '35/00-9876543B15',
+    clientAI: '35010045678',
+    clientAdresse: 'Zone Industrielle Corso, Boumerdès',
+    items: [
+      { id: 'di-1', description: 'Lot de téléphones mobiles', quantity: 50, unitPrice: 25000, tvaRate: 19 },
+      { id: 'di-2', description: 'Accessoires de protection (coques, vitres)', quantity: 100, unitPrice: 1200, tvaRate: 19 }
+    ],
+    totalHT: 1370000,
+    totalTVA: 260300,
+    totalTTC: 1630300,
+    statut: 'CONVERTI',
+    commandeId: 'cmd-c1',
+    factureId: 'f-1',
+    conditionsReglement: 'Virement bancaire sous 15 jours'
+  },
+  {
+    id: 'dev-2',
+    numero: 'DEV-2026-002',
+    date: '2026-06-25',
+    dateValidite: '2026-07-25',
+    clientNom: 'SPA Oran Logistics & Transit',
+    clientNIF: '000931012345678',
+    clientNIS: '199931010004455',
+    clientRC: '31/00-4455667B18',
+    clientAI: '31010099887',
+    clientAdresse: 'Boulevard Millénium, Oran',
+    items: [
+      { id: 'di-3', description: 'Ordinateur Portable Pro Core i7 16Go / 512Go SSD', quantity: 10, unitPrice: 145000, tvaRate: 19 },
+      { id: 'di-4', description: 'Installation Réseau & Déploiement Serveur Entreprise', quantity: 1, unitPrice: 85000, tvaRate: 19 }
+    ],
+    totalHT: 1535000,
+    totalTVA: 291650,
+    totalTTC: 1826650,
+    statut: 'ACCEPTE',
+    conditionsReglement: '50% à la commande, 50% à la livraison'
+  }
+];
+
+export const DEFAULT_COMMANDES_CLIENTS: CommandeClient[] = [
+  {
+    id: 'cmd-c1',
+    numero: 'BC-CLI-2026-001',
+    date: '2026-06-14',
+    dateLivraisonPrevue: '2026-06-15',
+    clientNom: 'EURL Boumerdes Distribution',
+    clientNIF: '001213098765432',
+    clientNIS: '199513110001234',
+    clientRC: '35/00-9876543B15',
+    clientAI: '35010045678',
+    items: [
+      { id: 'ci-1', description: 'Lot de téléphones mobiles', quantity: 50, unitPrice: 25000, tvaRate: 19 },
+      { id: 'ci-2', description: 'Accessoires de protection (coques, vitres)', quantity: 100, unitPrice: 1200, tvaRate: 19 }
+    ],
+    totalHT: 1370000,
+    totalTVA: 260300,
+    totalTTC: 1630300,
+    statut: 'FACTUREE',
+    devisId: 'dev-1',
+    bonMagasinId: 'bon-2',
+    bonMagasinNumero: 'BS-2026-001',
+    factureId: 'f-1',
+    factureNumero: 'FACT-2026-001'
+  },
+  {
+    id: 'cmd-c2',
+    numero: 'BC-CLI-2026-002',
+    date: '2026-06-26',
+    dateLivraisonPrevue: '2026-07-02',
+    clientNom: 'SARL Constantine Tech Services',
+    clientNIF: '001425087654321',
+    clientRC: '25/00-1122334B19',
+    items: [
+      { id: 'ci-3', description: 'Imprimante Laser Multifonction Réseau Recto-Verso', quantity: 4, unitPrice: 58000, tvaRate: 19 }
+    ],
+    totalHT: 232000,
+    totalTVA: 44080,
+    totalTTC: 276080,
+    statut: 'CONFIRMEE',
+    notes: 'Livraison urgente au siège social Nouvelle Ville Ali Mendjeli'
+  }
+];
+
+export const DEFAULT_REGLEMENTS_CLIENTS: ReglementClient[] = [
+  {
+    id: 'reg-c1',
+    numero: 'REG-CLI-2026-001',
+    date: '2026-06-16',
+    factureId: 'f-1',
+    factureNumero: 'FACT-2026-001',
+    clientNom: 'EURL Boumerdes Distribution',
+    montant: 1630300,
+    modePaiement: 'VIREMENT',
+    referencePaiement: 'VIR-BNA-884920',
+    compteTresorerie: '512',
+    notes: 'Règlement intégral par virement bancaire BNA'
+  }
+];
+
+export const DEFAULT_DEMANDES_ACHATS: DemandeAchat[] = [
+  {
+    id: 'da-1',
+    numero: 'DA-2026-001',
+    date: '2026-06-05',
+    demandeur: 'Karim Benali',
+    departement: 'Logistique & Approvisionnement',
+    priorite: 'HAUTE',
+    motif: 'Réapprovisionnement stock composants électroniques T2',
+    fournisseurSuggere: 'Grossiste Algiers Tech Spares',
+    items: [
+      { id: 'dai-1', description: 'Composants électroniques divers', quantity: 200, estimatedPrice: 3500, categorieAchat: '380' }
+    ],
+    totalEstimeHT: 700000,
+    statut: 'COMMANDEE',
+    bonCommandeId: 'bcf-1',
+    bonCommandeNumero: 'BC-FRN-2026-001'
+  },
+  {
+    id: 'da-2',
+    numero: 'DA-2026-002',
+    date: '2026-06-24',
+    demandeur: 'Amine Meziani',
+    departement: 'Direction Technique IT',
+    priorite: 'NORMALE',
+    motif: 'Renouvellement parc informatique département comptabilité',
+    fournisseurSuggere: 'Sarl Al-Djazair Equipement',
+    items: [
+      { id: 'dai-2', description: 'Postes de travail fixes Core i5 + Écrans 24"', quantity: 4, estimatedPrice: 95000, categorieAchat: '2183' }
+    ],
+    totalEstimeHT: 380000,
+    statut: 'APPROUVEE'
+  }
+];
+
+export const DEFAULT_BONS_COMMANDE_FOURNISSEURS: BonCommandeFournisseur[] = [
+  {
+    id: 'bcf-1',
+    numero: 'BC-FRN-2026-001',
+    date: '2026-06-07',
+    dateLivraisonPrevue: '2026-06-10',
+    fournisseurNom: 'Grossiste Algiers Tech Spares',
+    fournisseurNIF: '000516098112233',
+    fournisseurNIS: '198516110005544',
+    fournisseurRC: '16/00-5544332B15',
+    fournisseurAI: '16010055443',
+    categorieAchat: '380',
+    items: [
+      { id: 'bcfi-1', description: 'Composants électroniques divers', quantity: 200, unitPrice: 3500, tvaRate: 19, categorieAchat: '380', compteAchat: '380' },
+      { id: 'bcfi-2', description: 'Frais de transport d\'importation', quantity: 1, unitPrice: 45000, tvaRate: 9, categorieAchat: '624', compteAchat: '624' }
+    ],
+    totalHT: 745000,
+    totalTVA: 137050,
+    totalTTC: 882050,
+    statut: 'FACTURE',
+    demandeAchatId: 'da-1',
+    bonReceptionId: 'bon-1',
+    bonReceptionNumero: 'BL-2026-001',
+    factureId: 'f-2',
+    factureNumero: 'FACT-2026-002',
+    conditionsPaiement: 'Virement bancaire à réception'
+  },
+  {
+    id: 'bcf-2',
+    numero: 'BC-FRN-2026-002',
+    date: '2026-06-27',
+    dateLivraisonPrevue: '2026-07-04',
+    fournisseurNom: 'Sarl Al-Djazair Equipement',
+    fournisseurNIF: '001516091000234',
+    fournisseurNIS: '198816110009988',
+    fournisseurRC: '16/00-1234567B15',
+    fournisseurAI: '16010023445',
+    categorieAchat: '380',
+    items: [
+      { id: 'bcfi-3', description: 'Ordinateur Portable Pro Core i7 16Go / 512Go SSD', quantity: 15, unitPrice: 115000, tvaRate: 19, categorieAchat: '380', compteAchat: '380' }
+    ],
+    totalHT: 1725000,
+    totalTVA: 327750,
+    totalTTC: 2052750,
+    statut: 'CONFIRME',
+    conditionsPaiement: 'Paiement à 30 jours fin de mois'
+  }
+];
+
+export const DEFAULT_REGLEMENTS_FOURNISSEURS: ReglementFournisseur[] = [
+  {
+    id: 'reg-f1',
+    numero: 'REG-FRN-2026-001',
+    date: '2026-06-11',
+    factureId: 'f-2',
+    factureNumero: 'FACT-2026-002',
+    fournisseurNom: 'Grossiste Algiers Tech Spares',
+    montant: 882050,
+    modePaiement: 'VIREMENT',
+    referencePaiement: 'CHQ-BEA-40912',
+    compteTresorerie: '512',
+    notes: 'Règlement facture fournisseur Algiers Tech Spares'
+  }
+];
+
 export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
   {
     id: 'free',
@@ -382,6 +788,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     features: [
       '1 Société / Dossier',
       '20 Factures par mois',
+      'Module Gestion des Ventes & Achats',
       'Plan Comptable SCF complet',
       'Journal des écritures & Balance',
       'Sauvegarde cloud & locale'
@@ -389,6 +796,8 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     allowExportFEC: false,
     allowG50Export: false,
     allowBilanTCR: false,
+    allowModuleVentes: true,
+    allowModuleAchats: true,
     isPopular: false,
     isActive: true,
     badge: 'Essai gratuit'
@@ -407,6 +816,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     features: [
       'Jusqu\'à 3 Sociétés',
       '150 Factures par mois',
+      'Gestion complète des Ventes & Achats',
       'Déclaration TVA G50 & IFU G12',
       'Grand Livre & Balance générale',
       'Exports PDF & Excel officiels',
@@ -415,6 +825,8 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     allowExportFEC: true,
     allowG50Export: true,
     allowBilanTCR: false,
+    allowModuleVentes: true,
+    allowModuleAchats: true,
     isPopular: false,
     isActive: true,
     badge: 'PME & TPE'
@@ -433,6 +845,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     features: [
       'Jusqu\'à 20 Sociétés distinctes',
       'Factures et écritures illimitées',
+      'Modules complets Ventes & Achats (Devis, BC, BL, BS)',
       'Bilan comptable & TCR conforme SCF',
       'Fichier des Écritures Comptables (FEC)',
       'Déclarations fiscales complètes (G50/G12/DGI)',
@@ -443,6 +856,8 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     allowExportFEC: true,
     allowG50Export: true,
     allowBilanTCR: true,
+    allowModuleVentes: true,
+    allowModuleAchats: true,
     isPopular: true,
     isActive: true,
     badge: 'Le plus populaire'
@@ -461,6 +876,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     features: [
       'Nombre de sociétés illimité',
       'Utilisateurs & Collaborateurs illimités',
+      'Modules ERP Ventes & Achats complets',
       'Toutes les fonctionnalités SCF & Fiscales',
       'Pistes d\'audit & Journal d\'activité complet',
       'Support VIP dédié 7j/7 & Formation personnalisée',
@@ -469,6 +885,8 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     allowExportFEC: true,
     allowG50Export: true,
     allowBilanTCR: true,
+    allowModuleVentes: true,
+    allowModuleAchats: true,
     isPopular: false,
     isActive: true,
     badge: 'Sur-mesure'
@@ -483,6 +901,8 @@ export const DEFAULT_SAAS_SETTINGS: SaaSPlatformSettings = {
   allowPublicRegistration: true,
   paymentInstructions: 'Paiement par virement CCP / BaridiMob :\nRIP : 007 99999 0021345678 90\nCCP : 21345678 Clé 90\nEnvoyez votre reçu par email à contact@compta-algerie.dz pour validation immédiate.',
   plans: DEFAULT_SAAS_PLANS,
+  moduleVentesEnabled: true,
+  moduleAchatsEnabled: true,
   stripeEnabled: false,
   baridiMobEnabled: true,
   bankTransferEnabled: true,
@@ -501,6 +921,8 @@ export const DEFAULT_SUBSCRIPTION: UserSubscription = {
   expiresAt: '2027-01-01T00:00:00.000Z',
   autoRenew: true,
   monthlyFacturesCount: 4,
+  enableModuleVentes: true,
+  enableModuleAchats: true,
   paymentMethod: 'BARIDIMOB',
   lastPaymentDate: '2026-01-01T00:00:00.000Z'
 };

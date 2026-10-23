@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Facture, Compte } from '../types';
+import { getCustomTiersFromStorage } from './TiersAutocomplete';
 import { 
   Users, 
   Search, 
@@ -41,9 +42,34 @@ export default function Tiers({ factures, comptes }: TiersProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'CLIENT' | 'FOURNISSEUR'>('ALL');
   const [selectedTier, setSelectedTier] = useState<TierSummary | null>(null);
+  const [, setCustomTick] = useState(0);
 
-  // 1. Process invoices to extract unique partners (Tiers)
+  useEffect(() => {
+    const refresh = () => setCustomTick(t => t + 1);
+    window.addEventListener('custom-tiers-updated', refresh);
+    return () => window.removeEventListener('custom-tiers-updated', refresh);
+  }, []);
+
+  // 1. Process custom tiers + invoices to extract unique partners (Tiers)
   const tiersMap: { [key: string]: TierSummary } = {};
+
+  getCustomTiersFromStorage().forEach(ct => {
+    const nom = (ct.nom || '').trim();
+    if (!nom) return;
+    tiersMap[nom] = {
+      nom,
+      type: ct.type || 'CLIENT',
+      nif: ct.nif || '',
+      nis: ct.nis || '',
+      rc: ct.rc || '',
+      ai: ct.ai || '',
+      totalVolume: 0,
+      totalPaid: 0,
+      totalDue: 0,
+      invoiceCount: 0,
+      facturesList: []
+    };
+  });
 
   factures.forEach(f => {
     const nom = f.tiersNom.trim();

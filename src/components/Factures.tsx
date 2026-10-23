@@ -4,20 +4,26 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Facture, FactureItem, Compte, BonMagasin, EcritureLigne, EnterpriseInfo } from '../types';
-import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter, Package, Truck, Building2, Users, UserCheck, UserPlus, ChevronDown } from 'lucide-react';
+import { Facture, FactureItem, Compte, BonMagasin, EcritureLigne, EnterpriseInfo, ArticleCatalogue } from '../types';
+import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter, Package, Truck, Building2, Users, UserCheck, UserPlus, ChevronDown, ChevronUp, Printer } from 'lucide-react';
 import { parseJsonSafe } from '../utils/apiUtils';
 import { GuideCategoriesAchatModal } from './GuideCategoriesAchatModal';
 import { CategorieAchatSelector } from './CategorieAchatSelector';
 import { ConfirmationComptabilisationModal } from './ConfirmationComptabilisationModal';
 import { BonsMagasin } from './BonsMagasin';
 import { getCategorieAchat, CATEGORIES_FACTURE_ACHAT, GROUPES_CATEGORIES_ACHAT } from '../data/categoriesFactureAchat';
+import { DEFAULT_CATALOGUE_ARTICLES } from '../defaultData';
+import { ProductQuickAddBar, ProductLineAutocompleteInput } from './ProductAutocomplete';
+import { TiersAutocompleteInput, useAvailableTiers, saveCustomTierToStorage } from './TiersAutocomplete';
+import { FacturePrintPreviewModal } from './FacturePrintPreviewModal';
 
 interface FacturesProps {
   factures: Facture[];
   comptes: Compte[];
   bonsMagasin?: BonMagasin[];
   enterprise?: EnterpriseInfo;
+  catalogueArticles?: ArticleCatalogue[];
+  onUpdateCatalogue?: (articles: ArticleCatalogue[]) => Promise<boolean>;
   onAddOrUpdateFacture: (facture: Facture, options?: { generateBonMagasin?: boolean; depotNom?: string; magasinier?: string; linkBonMagasinId?: string; unlinkBonMagasin?: boolean }) => Promise<boolean>;
   onComptabiliserFacture: (id: string) => Promise<boolean>;
   onDeleteFacture: (id: string) => Promise<boolean>;
@@ -36,6 +42,8 @@ export default React.memo(function Factures({
   comptes,
   bonsMagasin = [],
   enterprise,
+  catalogueArticles: propCatalogue,
+  onUpdateCatalogue,
   onAddOrUpdateFacture,
   onComptabiliserFacture,
   onDeleteFacture,
@@ -48,6 +56,35 @@ export default React.memo(function Factures({
   initialViewFactureId,
   onClearViewFactureId
 }: FacturesProps) {
+  const catalogue = useMemo(() => {
+    const base = propCatalogue && propCatalogue.length > 0 ? [...propCatalogue] : [...DEFAULT_CATALOGUE_ARTICLES];
+    const seen = new Set(base.map(a => a.designation.toLowerCase()));
+    factures.forEach((f, fIdx) => {
+      (f.items || []).forEach((it, iIdx) => {
+        const desc = (it.description || '').trim();
+        if (!desc) return;
+        const cleanDesc = desc.replace(/^\[[^\]]+\]\s*/, '');
+        if (!seen.has(cleanDesc.toLowerCase()) && !seen.has(desc.toLowerCase())) {
+          seen.add(cleanDesc.toLowerCase());
+          base.push({
+            id: `hist-${fIdx}-${iIdx}`,
+            reference: `HIS-${String(base.length + 1).padStart(3, '0')}`,
+            designation: cleanDesc,
+            categorie: 'MARCHANDISE',
+            unite: 'U',
+            prixAchatHT: f.type === 'ACHAT' ? Number(it.unitPrice) || 0 : 0,
+            prixVenteHT: f.type === 'VENTE' ? Number(it.unitPrice) || 0 : Number(it.unitPrice) || 0,
+            tvaRate: Number(it.tvaRate) || 19,
+            compteVente: '700',
+            compteAchat: it.compteAchat || it.categorieAchat || '380',
+            stockActuel: 10,
+            stockMin: 2
+          });
+        }
+      });
+    });
+    return base;
+  }, [propCatalogue, factures]);
   const [activeTab, setActiveTab] = useState<'VENTE' | 'BS_VENTE' | 'ACHAT' | 'BL_ACHAT'>('VENTE');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedFacture, setSelectedFacture] = useState<Facture | null>(null);
@@ -110,79 +147,16 @@ export default React.memo(function Factures({
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState('');
 
-  // Reference to tiersNom input for auto-focus
+  // Reference to tiersNom input and collapsible form container
   const tiersNomInputRef = useRef<HTMLInputElement>(null);
+  const formSectionRef = useRef<HTMLDivElement>(null);
+  const [printPreviewData, setPrintPreviewData] = useState<{ facture: Facture; autoPrint?: boolean } | null>(null);
 
   // Selected Tier in dropdown ('', '__NEW__', or partner name)
   const [selectedTierValue, setSelectedTierValue] = useState<string>('');
 
-  // Extract unique tiers list from all factures and bonsMagasin
-  const availableTiers = useMemo(() => {
-    const map = new Map<string, {
-      nom: string;
-      type: 'CLIENT' | 'FOURNISSEUR' | 'MIXTE';
-      nif?: string;
-      nis?: string;
-      rc?: string;
-      ai?: string;
-    }>();
-
-    factures.forEach(f => {
-      const nom = f.tiersNom?.trim();
-      if (!nom) return;
-      const key = nom.toLowerCase();
-      const role: 'CLIENT' | 'FOURNISSEUR' = f.type === 'VENTE' ? 'CLIENT' : 'FOURNISSEUR';
-      
-      const existing = map.get(key);
-      if (!existing) {
-        map.set(key, {
-          nom,
-          type: role,
-          nif: f.tiersNIF?.trim() || undefined,
-          nis: f.tiersNIS?.trim() || undefined,
-          rc: f.tiersRC?.trim() || undefined,
-          ai: f.tiersAI?.trim() || undefined,
-        });
-      } else {
-        if (existing.type !== role) {
-          existing.type = 'MIXTE';
-        }
-        if (!existing.nif && f.tiersNIF) existing.nif = f.tiersNIF.trim();
-        if (!existing.nis && f.tiersNIS) existing.nis = f.tiersNIS.trim();
-        if (!existing.rc && f.tiersRC) existing.rc = f.tiersRC.trim();
-        if (!existing.ai && f.tiersAI) existing.ai = f.tiersAI.trim();
-      }
-    });
-
-    bonsMagasin.forEach(b => {
-      const nom = b.tiersNom?.trim();
-      if (!nom) return;
-      const key = nom.toLowerCase();
-      const role: 'CLIENT' | 'FOURNISSEUR' = b.type === 'BS_VENTE' ? 'CLIENT' : 'FOURNISSEUR';
-
-      const existing = map.get(key);
-      if (!existing) {
-        map.set(key, {
-          nom,
-          type: role,
-          nif: b.tiersNIF?.trim() || undefined,
-          nis: b.tiersNIS?.trim() || undefined,
-          rc: b.tiersRC?.trim() || undefined,
-          ai: b.tiersAI?.trim() || undefined,
-        });
-      } else {
-        if (existing.type !== role) {
-          existing.type = 'MIXTE';
-        }
-        if (!existing.nif && b.tiersNIF) existing.nif = b.tiersNIF.trim();
-        if (!existing.nis && b.tiersNIS) existing.nis = b.tiersNIS.trim();
-        if (!existing.rc && b.tiersRC) existing.rc = b.tiersRC.trim();
-        if (!existing.ai && b.tiersAI) existing.ai = b.tiersAI.trim();
-      }
-    });
-
-    return Array.from(map.values()).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }));
-  }, [factures, bonsMagasin]);
+  // Extract unique tiers list from all factures, bonsMagasin, and custom saved tiers
+  const availableTiers = useAvailableTiers({ factures, bonsMagasin });
 
   // Primary tiers according to active tab (Clients for Vente, Fournisseurs for Achat)
   const primaryTiers = useMemo(() => {
@@ -463,6 +437,13 @@ export default React.memo(function Factures({
 
   const handleOpenNew = () => {
     const tabType = activeTab === 'ACHAT' || activeTab === 'BL_ACHAT' ? 'ACHAT' : 'VENTE';
+    if (activeTab === 'BL_ACHAT') setActiveTab('ACHAT');
+    if (activeTab === 'BS_VENTE') setActiveTab('VENTE');
+    // Toggle off if already open on a new invoice
+    if (isFormOpen && !selectedFacture) {
+      setIsFormOpen(false);
+      return;
+    }
     setNumero(`FAC-${tabType}-${new Date().getFullYear()}-${String(factures.length + 1).padStart(3, '0')}`);
     setDate(new Date().toISOString().split('T')[0]);
     setSelectedTierValue('');
@@ -484,6 +465,9 @@ export default React.memo(function Factures({
     setBonMagasinier('');
     setIsFormOpen(true);
     setSelectedFacture(null);
+    setTimeout(() => {
+      formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 80);
   };
 
   const handleEditClick = (facture: Facture) => {
@@ -526,6 +510,9 @@ export default React.memo(function Factures({
     }
     setIsAccountedForm(facture.isAccounted);
     setIsFormOpen(true);
+    setTimeout(() => {
+      formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
   };
 
   const handleAddItem = () => {
@@ -585,6 +572,16 @@ export default React.memo(function Factures({
 
     setIsSubmitting(true);
     const invoiceType = (activeTab === 'ACHAT' || activeTab === 'BL_ACHAT') ? 'ACHAT' : 'VENTE';
+
+    // Persist client/fournisseur in custom tiers storage so 1st-letter suggestions always include it
+    saveCustomTierToStorage({
+      nom: tiersNom.trim(),
+      type: invoiceType === 'VENTE' ? 'CLIENT' : 'FOURNISSEUR',
+      nif: tiersNIF.trim(),
+      nis: tiersNIS.trim(),
+      rc: tiersRC.trim(),
+      ai: tiersAI.trim(),
+    });
 
     const isNewBon = selectedBonId === '__NEW__';
     const isNoneBon = selectedBonId === '__NONE__';
@@ -745,7 +742,12 @@ export default React.memo(function Factures({
             className="inline-flex items-center justify-center px-5 py-2.5 bg-primary hover:bg-primary/90 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-primary/20 gap-2 cursor-pointer active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            Saisir une Facture
+            <span>Ajouter une nouvelle facture</span>
+            {isFormOpen && !selectedFacture ? (
+              <ChevronUp className="w-4 h-4 ml-1" />
+            ) : (
+              <ChevronDown className="w-4 h-4 ml-1" />
+            )}
           </button>
         </div>
       </div>
@@ -932,12 +934,12 @@ export default React.memo(function Factures({
       {(activeTab === 'VENTE' || activeTab === 'ACHAT') && (
         <>
 
-      {/* New Invoice Form */}
+      {/* New / Edit Invoice Collapsible Section */}
       {isFormOpen && (
-        <div className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-zinc-800/80 shadow-xl shadow-black/10 dark:shadow-black/40 ring-1 ring-zinc-900/5 dark:ring-white/10 overflow-hidden">
+        <div ref={formSectionRef} className="bg-zinc-900/40 backdrop-blur-md rounded-2xl border border-emerald-500/40 shadow-2xl shadow-black/20 dark:shadow-black/50 ring-1 ring-emerald-500/20 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
           <div className="bg-zinc-950 px-6 py-4.5 flex justify-between items-center text-white border-b border-zinc-800/60">
             <h3 className="font-black text-sm uppercase tracking-wider text-[#007A3D] dark:text-[#007A3D]">
-              {selectedFacture ? `Modifier : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'} N° ${selectedFacture.numero}` : `Nouveau Document : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'}`}
+              {selectedFacture ? `Modifier : Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'} N° ${selectedFacture.numero}` : `Nouvelle Facture de ${activeTab === 'VENTE' ? 'Vente' : 'Achat'} (Section déroulante)`}
             </h3>
             <button onClick={() => { setIsFormOpen(false); setSelectedFacture(null); if (onClearViewFactureId) onClearViewFactureId(); }} className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-zinc-850 transition-colors cursor-pointer">
               <X className="w-5 h-5" />
@@ -1352,18 +1354,13 @@ export default React.memo(function Factures({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">
-                    Dénomination ou Nom Complet <span className="text-red-400">*</span>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-black text-emerald-400 mb-1.5 uppercase tracking-wider">
+                    Dénomination / Nom du {activeTab === 'VENTE' ? 'Client' : 'Fournisseur'} (Suggestions dès la 1ère lettre ou ajout rapide) <span className="text-red-400">*</span>
                   </label>
-                  <input
-                    ref={tiersNomInputRef}
-                    type="text"
-                    required
-                    placeholder="Ex: SARL West Distribution"
+                  <TiersAutocompleteInput
                     value={tiersNom}
-                    onChange={(e) => {
-                      const val = e.target.value;
+                    onChange={(val) => {
                       setTiersNom(val);
                       const match = availableTiers.find(t => t.nom.toLowerCase() === val.trim().toLowerCase());
                       if (match) {
@@ -1374,7 +1371,18 @@ export default React.memo(function Factures({
                         setSelectedTierValue('');
                       }
                     }}
-                    className="w-full bg-zinc-950 border border-zinc-850 rounded-xl p-2.5 text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold"
+                    onSelectTiers={(tier) => {
+                      setTiersNom(tier.nom);
+                      setSelectedTierValue(tier.nom);
+                      setTiersNIF(tier.nif || '');
+                      setTiersNIS(tier.nis || '');
+                      setTiersRC(tier.rc || '');
+                      setTiersAI(tier.ai || '');
+                    }}
+                    tiersList={availableTiers}
+                    filterRole={activeTab === 'VENTE' ? 'CLIENT' : 'FOURNISSEUR'}
+                    darkTheme={true}
+                    placeholder={`Tapez la 1ère lettre du ${activeTab === 'VENTE' ? 'client' : 'fournisseur'} (ex: S, E, B...) ou son NIF`}
                   />
                 </div>
                 <div>
@@ -1449,16 +1457,55 @@ export default React.memo(function Factures({
                 </span>
               </div>
               
+              {/* Ajout Rapide par 1ère lettre ou Référence directe */}
+              <ProductQuickAddBar
+                catalogue={catalogue}
+                mode={activeTab === 'ACHAT' ? 'ACHAT' : 'VENTE'}
+                darkTheme={true}
+                onCreateNewCatalogArticle={async newArt => {
+                  if (onUpdateCatalogue) {
+                    const current = propCatalogue && propCatalogue.length > 0 ? propCatalogue : DEFAULT_CATALOGUE_ARTICLES;
+                    await onUpdateCatalogue([...current, newArt]);
+                  }
+                }}
+                onSelectProduct={({ article, quantity, unitPrice, tvaRate, compteSCF }) => {
+                  const isAchat = activeTab === 'ACHAT';
+                  const catInfo = isAchat ? getCategorieAchat(compteSCF || itemCategorie || categorieAchat) : undefined;
+                  const newItem: FactureItem = {
+                    id: 'it-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                    description: `[${article.reference}] ${article.designation}`,
+                    quantity,
+                    unitPrice,
+                    tvaRate,
+                    categorieAchat: isAchat ? (catInfo?.id || compteSCF || '380') : undefined,
+                    compteAchat: isAchat ? (catInfo?.compteNumero || compteSCF || '380') : undefined
+                  };
+                  setItems(prev => [...prev, newItem]);
+                }}
+              />
+
               {/* Item Adder Form */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end p-4 bg-zinc-950/40 border border-zinc-850 rounded-2xl">
                 <div className={activeTab === 'ACHAT' ? 'sm:col-span-2 md:col-span-4' : 'sm:col-span-2 md:col-span-5'}>
-                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">Désignation</label>
-                  <input
-                    type="text"
-                    placeholder={activeTab === 'ACHAT' ? "Ex: Ordinateur portable i5, Loyer, Fournitures..." : "Ex: Prestation de conseil, Marchandise..."}
+                  <label className="block text-xs font-black text-[#686A6C] dark:text-[#686A6C] mb-1.5 uppercase tracking-wider">
+                    Désignation (1ère lettre ou Réf)
+                  </label>
+                  <ProductLineAutocompleteInput
                     value={itemDesc}
-                    onChange={(e) => setItemDesc(e.target.value)}
+                    catalogue={catalogue}
+                    mode={activeTab === 'ACHAT' ? 'ACHAT' : 'VENTE'}
+                    darkTheme={true}
+                    placeholder={activeTab === 'ACHAT' ? "Tapez 1ère lettre ou Réf (ex: ART-001)..." : "Tapez 1ère lettre ou Réf (ex: ART-001)..."}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 text-zinc-100 text-xs focus:outline-none focus:border-primary font-bold"
+                    onChange={val => setItemDesc(val)}
+                    onSelectArticle={art => {
+                      setItemDesc(`[${art.reference}] ${art.designation}`);
+                      setItemPrice(activeTab === 'ACHAT' ? (art.prixAchatHT || art.prixVenteHT) : art.prixVenteHT);
+                      setItemTva(art.tvaRate ?? 19);
+                      if (activeTab === 'ACHAT' && art.compteAchat) {
+                        setItemCategorie(art.compteAchat);
+                      }
+                    }}
                   />
                 </div>
                 {activeTab === 'ACHAT' && (
@@ -1648,12 +1695,21 @@ export default React.memo(function Factures({
                               <tr key={it.id || idx} className="hover:bg-zinc-800/20 transition-colors group">
                                 <td className="px-4 py-2.5">
                                   <div className="relative flex items-center">
-                                    <input
-                                      type="text"
+                                    <ProductLineAutocompleteInput
                                       value={desc}
-                                      onChange={(e) => handleUpdateItem(it.id, { description: e.target.value })}
-                                      placeholder="Désignation de l'article"
+                                      catalogue={catalogue}
+                                      mode={activeTab === 'ACHAT' ? 'ACHAT' : 'VENTE'}
+                                      darkTheme={true}
+                                      placeholder="Tapez 1ère lettre ou Réf (ex: ART-001)..."
                                       className="w-full bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 focus:border-primary-500 rounded-lg px-2.5 py-1.5 text-zinc-100 font-bold text-xs focus:outline-none transition-all"
+                                      onChange={val => handleUpdateItem(it.id, { description: val })}
+                                      onSelectArticle={art =>
+                                        handleUpdateItem(it.id, {
+                                          description: `[${art.reference}] ${art.designation}`,
+                                          unitPrice: activeTab === 'ACHAT' ? (art.prixAchatHT || art.prixVenteHT) : art.prixVenteHT,
+                                          tvaRate: art.tvaRate ?? 19
+                                        })
+                                      }
                                     />
                                     <Pencil className="w-3 h-3 text-zinc-600 group-hover:text-zinc-400 absolute end-2.5 pointer-events-none transition-colors" />
                                   </div>
@@ -2163,10 +2219,17 @@ export default React.memo(function Factures({
           <div className="flex justify-between items-center pt-4 border-t border-zinc-800/60 print:hidden">
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => window.print()}
+                onClick={() => handleEditClick(selectedFacture)}
+                className="px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <Pencil className="w-4 h-4" />
+                Éditer
+              </button>
+              <button
+                onClick={() => setPrintPreviewData({ facture: selectedFacture, autoPrint: true })}
                 className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
               >
-                <FileSpreadsheet className="w-4 h-4" />
+                <Printer className="w-4 h-4" />
                 Imprimer
               </button>
 
@@ -2388,7 +2451,7 @@ export default React.memo(function Factures({
                   </span>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-1 border-t border-zinc-850/60">
+                <div className="flex flex-wrap justify-end gap-2 pt-1 border-t border-zinc-850/60">
                   <button
                     onClick={() => { setSelectedFacture(facture); setIsFormOpen(false); }}
                     className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
@@ -2401,7 +2464,14 @@ export default React.memo(function Factures({
                     className="px-3 py-1.5 bg-primary-500/10 hover:bg-primary-500/20 text-primary-400 border border-primary-500/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Pencil className="w-3.5 h-3.5" />
-                    Modifier
+                    Éditer
+                  </button>
+                  <button
+                    onClick={() => setPrintPreviewData({ facture, autoPrint: true })}
+                    className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Imprimer
                   </button>
                   {!facture.isAccounted && (
                     <button
@@ -2560,17 +2630,27 @@ export default React.memo(function Factures({
                       <div className="flex justify-end gap-1.5">
                         <button
                           onClick={() => { setSelectedFacture(facture); setIsFormOpen(false); }}
-                          className="p-1.5 hover:text-primary hover:bg-zinc-800 rounded-lg transition-colors text-zinc-500 flex items-center gap-0.5 cursor-pointer"
-                          title="Visualiser l'original / imprimer"
+                          className="px-2 py-1.5 hover:text-primary hover:bg-zinc-800 rounded-lg transition-colors text-zinc-300 flex items-center gap-1 cursor-pointer text-[11px] font-bold"
+                          title="Voir la facture"
                         >
-                          <Eye className="w-4.5 h-4.5" />
+                          <Eye className="w-4 h-4" />
+                          <span className="hidden xl:inline">Voir</span>
                         </button>
                         <button
                           onClick={() => handleEditClick(facture)}
-                          className="p-1.5 hover:text-success hover:bg-zinc-800 rounded-lg transition-colors text-zinc-500 flex items-center gap-0.5 cursor-pointer"
-                          title="Modifier les données de la facture"
+                          className="px-2 py-1.5 hover:text-amber-400 hover:bg-zinc-800 rounded-lg transition-colors text-zinc-300 flex items-center gap-1 cursor-pointer text-[11px] font-bold"
+                          title="Éditer la facture"
                         >
-                          <Pencil className="w-4.5 h-4.5" />
+                          <Pencil className="w-4 h-4" />
+                          <span className="hidden xl:inline">Éditer</span>
+                        </button>
+                        <button
+                          onClick={() => setPrintPreviewData({ facture, autoPrint: true })}
+                          className="px-2 py-1.5 hover:text-emerald-400 hover:bg-zinc-800 rounded-lg transition-colors text-zinc-300 flex items-center gap-1 cursor-pointer text-[11px] font-bold"
+                          title="Imprimer la facture"
+                        >
+                          <Printer className="w-4 h-4" />
+                          <span className="hidden xl:inline">Imprimer</span>
                         </button>
                         {!facture.isAccounted && (
                           <button
@@ -2682,6 +2762,20 @@ export default React.memo(function Factures({
         }}
         onConfirm={handleConfirmComptabilisation}
       />
+
+      {/* Print / Full Preview Modal */}
+      {printPreviewData && (
+        <FacturePrintPreviewModal
+          facture={printPreviewData.facture}
+          companyConfig={enterprise}
+          autoPrint={printPreviewData.autoPrint}
+          onClose={() => setPrintPreviewData(null)}
+          onEdit={(fac) => {
+            setPrintPreviewData(null);
+            handleEditClick(fac);
+          }}
+        />
+      )}
     </div>
   );
 });

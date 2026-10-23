@@ -1,14 +1,6 @@
 {
   "users": [
     {
-      "id": "user_sadou_direct",
-      "name": "Sadou Aboubakr",
-      "email": "sadou.aboubakr@gmail.com",
-      "passwordHash": "$2b$10$syU47.Bat.5vvw8OPBgKguDTTwNn4hfavmCWs8aALzSbgbkK4bEq.",
-      "role": "SUPER_ADMIN",
-      "createdAt": "2026-08-31T22:41:00.527Z"
-    },
-    {
       "id": "user_1788115159841",
       "name": "SADMED",
       "email": "med@accounting.local",
@@ -84,6 +76,14 @@
       "id": "0a8861c1-34df-460d-ba8c-a43140c349d3",
       "name": "Sadou Aboubakr",
       "email": "sadaboubakr@gmail.com",
+      "passwordHash": "$2b$10$syU47.Bat.5vvw8OPBgKguDTTwNn4hfavmCWs8aALzSbgbkK4bEq.",
+      "role": "SUPER_ADMIN",
+      "createdAt": "2026-08-31T22:41:00.527Z"
+    },
+    {
+      "id": "user_sadou_direct",
+      "name": "Sadou Aboubakr",
+      "email": "sadou.aboubakr@gmail.com",
       "passwordHash": "$2b$10$syU47.Bat.5vvw8OPBgKguDTTwNn4hfavmCWs8aALzSbgbkK4bEq.",
       "role": "SUPER_ADMIN",
       "createdAt": "2026-08-31T22:41:00.527Z"
@@ -13529,6 +13529,51 @@
       "declarationsG12": [],
       "comptes": [
         {
+          "numero": "119",
+          "libelle": "Report à nouveau (solde débiteur)",
+          "classe": 1
+        },
+        {
+          "numero": "661",
+          "libelle": "Charges d'intérêts (Intérêts d'emprunts)",
+          "classe": 6
+        },
+        {
+          "numero": "732",
+          "libelle": "Production immobilisée d'actifs corporels",
+          "classe": 7
+        },
+        {
+          "numero": "218",
+          "libelle": "Matériel de transport, de bureau et informatique",
+          "classe": 2
+        },
+        {
+          "numero": "531",
+          "libelle": "Caisse centrale",
+          "classe": 5
+        },
+        {
+          "numero": "656",
+          "libelle": "Pertes sur créances irrécouvrables",
+          "classe": 6
+        },
+        {
+          "numero": "658",
+          "libelle": "Charges diverses de gestion courante",
+          "classe": 6
+        },
+        {
+          "numero": "203",
+          "libelle": "Frais de recherche et développement",
+          "classe": 2
+        },
+        {
+          "numero": "681",
+          "libelle": "Dotations aux amortissements et provisions (DAP non courants)",
+          "classe": 6
+        },
+        {
           "numero": "685",
           "libelle": "Dotations aux amortissements et provisions (actifs courants)",
           "classe": 6
@@ -13564,11 +13609,6 @@
           "classe": 7
         },
         {
-          "numero": "119",
-          "libelle": "Report à nouveau (solde débiteur)",
-          "classe": 1
-        },
-        {
           "numero": "665",
           "libelle": "Pertes de change",
           "classe": 6
@@ -13577,26 +13617,6 @@
           "numero": "641",
           "libelle": "Impôts directs et taxes assimilées (TAP, etc. hors IBS)",
           "classe": 6
-        },
-        {
-          "numero": "661",
-          "libelle": "Charges d'intérêts (Intérêts d'emprunts)",
-          "classe": 6
-        },
-        {
-          "numero": "732",
-          "libelle": "Production immobilisée d'actifs corporels",
-          "classe": 7
-        },
-        {
-          "numero": "218",
-          "libelle": "Matériel de transport, de bureau et informatique",
-          "classe": 2
-        },
-        {
-          "numero": "531",
-          "libelle": "Caisse centrale",
-          "classe": 5
         },
         {
           "numero": "628",
@@ -13611,26 +13631,6 @@
         {
           "numero": "645",
           "libelle": "Droits d'enregistrement et de timbre",
-          "classe": 6
-        },
-        {
-          "numero": "656",
-          "libelle": "Pertes sur créances irrécouvrables",
-          "classe": 6
-        },
-        {
-          "numero": "658",
-          "libelle": "Charges diverses de gestion courante",
-          "classe": 6
-        },
-        {
-          "numero": "203",
-          "libelle": "Frais de recherche et développement",
-          "classe": 2
-        },
-        {
-          "numero": "681",
-          "libelle": "Dotations aux amortissements et provisions (DAP non courants)",
           "classe": 6
         },
         {
@@ -14989,13 +14989,13 @@
           "classe": 4
         },
         {
-          "numero": "4455",
-          "libelle": "État - TVA à décaisser",
+          "numero": "457",
+          "libelle": "Associés - Dividendes à payer",
           "classe": 4
         },
         {
-          "numero": "457",
-          "libelle": "Associés - Dividendes à payer",
+          "numero": "4455",
+          "libelle": "État - TVA à décaisser",
           "classe": 4
         },
         {
@@ -15694,11 +15694,6 @@
           "classe": 7
         },
         {
-          "numero": "616",
-          "libelle": "Primes d'assurances",
-          "classe": 6
-        },
-        {
           "numero": "781",
           "libelle": "Reprises sur amortissements et provisions (actifs non courants)",
           "classe": 7
@@ -15767,21 +15762,6 @@
           "numero": "758",
           "libelle": "Produits divers de gestion courante",
           "classe": 7
-        },
-        {
-          "numero": "238",
-          "libelle": "Avances et acomptes sur commandes d'immobilisations",
-          "classe": 2
-        },
-        {
-          "numero": "413",
-          "libelle": "Clients - Effets à recevoir",
-          "classe": 4
-        },
-        {
-          "numero": "232",
-          "libelle": "Immobilisations corporelles en cours",
-          "classe": 2
         },
         {
           "numero": "275",
@@ -15909,11 +15889,6 @@
           "classe": 6
         },
         {
-          "numero": "4458",
-          "libelle": "État - TVA à régulariser / autres TVA",
-          "classe": 4
-        },
-        {
           "numero": "272",
           "libelle": "Prêts accordés",
           "classe": 2
@@ -15952,6 +15927,31 @@
           "numero": "698",
           "libelle": "Autres impôts sur les résultats",
           "classe": 6
+        },
+        {
+          "numero": "616",
+          "libelle": "Primes d'assurances",
+          "classe": 6
+        },
+        {
+          "numero": "238",
+          "libelle": "Avances et acomptes sur commandes d'immobilisations",
+          "classe": 2
+        },
+        {
+          "numero": "413",
+          "libelle": "Clients - Effets à recevoir",
+          "classe": 4
+        },
+        {
+          "numero": "232",
+          "libelle": "Immobilisations corporelles en cours",
+          "classe": 2
+        },
+        {
+          "numero": "4458",
+          "libelle": "État - TVA à régulariser / autres TVA",
+          "classe": 4
         },
         {
           "numero": "4455",
@@ -16419,11 +16419,6 @@
           "classe": 6
         },
         {
-          "numero": "658",
-          "libelle": "Charges diverses de gestion courante",
-          "classe": 6
-        },
-        {
           "numero": "700",
           "libelle": "Ventes de marchandises (revente en l'état)",
           "classe": 7
@@ -16446,11 +16441,6 @@
         {
           "numero": "204",
           "libelle": "Logiciels informatiques et assimilés",
-          "classe": 2
-        },
-        {
-          "numero": "205",
-          "libelle": "Concessions, brevets, licences, marques",
           "classe": 2
         },
         {
@@ -16549,11 +16539,6 @@
           "classe": 6
         },
         {
-          "numero": "608",
-          "libelle": "Frais accessoires d'achats",
-          "classe": 6
-        },
-        {
           "numero": "609",
           "libelle": "Rabais, remises et ristournes obtenus sur achats",
           "classe": 6
@@ -16596,11 +16581,6 @@
         {
           "numero": "628",
           "libelle": "Cotisations et divers autres services extérieurs",
-          "classe": 6
-        },
-        {
-          "numero": "631",
-          "libelle": "Rémunérations du personnel (Salaires de base)",
           "classe": 6
         },
         {
@@ -16714,16 +16694,6 @@
           "classe": 2
         },
         {
-          "numero": "665",
-          "libelle": "Pertes de change",
-          "classe": 6
-        },
-        {
-          "numero": "615",
-          "libelle": "Entretien, réparations et maintenance",
-          "classe": 6
-        },
-        {
           "numero": "104",
           "libelle": "Écarts d'évaluation",
           "classe": 1
@@ -16769,29 +16739,14 @@
           "classe": 3
         },
         {
-          "numero": "625",
-          "libelle": "Déplacements, missions et réceptions",
-          "classe": 6
-        },
-        {
           "numero": "703",
           "libelle": "Ventes de produits résiduels et sous-produits",
           "classe": 7
         },
         {
-          "numero": "207",
-          "libelle": "Écart d'acquisition (Goodwill)",
-          "classe": 2
-        },
-        {
           "numero": "785",
           "libelle": "Reprises sur amortissements et provisions (actifs courants)",
           "classe": 7
-        },
-        {
-          "numero": "232",
-          "libelle": "Immobilisations corporelles en cours",
-          "classe": 2
         },
         {
           "numero": "618",
@@ -16812,16 +16767,6 @@
           "numero": "645",
           "libelle": "Droits d'enregistrement et de timbre",
           "classe": 6
-        },
-        {
-          "numero": "698",
-          "libelle": "Autres impôts sur les résultats",
-          "classe": 6
-        },
-        {
-          "numero": "765",
-          "libelle": "Gains de change",
-          "classe": 7
         },
         {
           "numero": "447",
@@ -16862,6 +16807,61 @@
           "numero": "53",
           "libelle": "Caisse",
           "classe": 5
+        },
+        {
+          "numero": "658",
+          "libelle": "Charges diverses de gestion courante",
+          "classe": 6
+        },
+        {
+          "numero": "205",
+          "libelle": "Concessions, brevets, licences, marques",
+          "classe": 2
+        },
+        {
+          "numero": "608",
+          "libelle": "Frais accessoires d'achats",
+          "classe": 6
+        },
+        {
+          "numero": "631",
+          "libelle": "Rémunérations du personnel (Salaires de base)",
+          "classe": 6
+        },
+        {
+          "numero": "665",
+          "libelle": "Pertes de change",
+          "classe": 6
+        },
+        {
+          "numero": "615",
+          "libelle": "Entretien, réparations et maintenance",
+          "classe": 6
+        },
+        {
+          "numero": "625",
+          "libelle": "Déplacements, missions et réceptions",
+          "classe": 6
+        },
+        {
+          "numero": "207",
+          "libelle": "Écart d'acquisition (Goodwill)",
+          "classe": 2
+        },
+        {
+          "numero": "232",
+          "libelle": "Immobilisations corporelles en cours",
+          "classe": 2
+        },
+        {
+          "numero": "698",
+          "libelle": "Autres impôts sur les résultats",
+          "classe": 6
+        },
+        {
+          "numero": "765",
+          "libelle": "Gains de change",
+          "classe": 7
         },
         {
           "numero": "203",
@@ -17124,11 +17124,6 @@
           "classe": 1
         },
         {
-          "numero": "108",
-          "libelle": "Compte de l'exploitant",
-          "classe": 1
-        },
-        {
           "numero": "731",
           "libelle": "Production immobilisée d'actifs incorporels",
           "classe": 7
@@ -17184,11 +17179,6 @@
           "classe": 3
         },
         {
-          "numero": "401",
-          "libelle": "Fournisseurs de stocks et services",
-          "classe": 4
-        },
-        {
           "numero": "604",
           "libelle": "Achats d'études et prestations de services",
           "classe": 6
@@ -17204,11 +17194,6 @@
           "classe": 4
         },
         {
-          "numero": "4457",
-          "libelle": "État - TVA collectée",
-          "classe": 4
-        },
-        {
           "numero": "4458",
           "libelle": "État - TVA à régulariser / autres TVA",
           "classe": 4
@@ -17221,21 +17206,6 @@
         {
           "numero": "448",
           "libelle": "État - Autres impôts, charges à payer / TAP à payer",
-          "classe": 4
-        },
-        {
-          "numero": "272",
-          "libelle": "Prêts accordés",
-          "classe": 2
-        },
-        {
-          "numero": "457",
-          "libelle": "Associés - Dividendes à payer",
-          "classe": 4
-        },
-        {
-          "numero": "467",
-          "libelle": "Autres créditeurs ou débiteurs divers",
           "classe": 4
         },
         {
@@ -17509,11 +17479,6 @@
           "classe": 3
         },
         {
-          "numero": "211",
-          "libelle": "Terrains",
-          "classe": 2
-        },
-        {
           "numero": "33",
           "libelle": "En-cours de production de biens",
           "classe": 3
@@ -17552,6 +17517,41 @@
           "numero": "768",
           "libelle": "Autres produits financiers",
           "classe": 7
+        },
+        {
+          "numero": "108",
+          "libelle": "Compte de l'exploitant",
+          "classe": 1
+        },
+        {
+          "numero": "401",
+          "libelle": "Fournisseurs de stocks et services",
+          "classe": 4
+        },
+        {
+          "numero": "4457",
+          "libelle": "État - TVA collectée",
+          "classe": 4
+        },
+        {
+          "numero": "272",
+          "libelle": "Prêts accordés",
+          "classe": 2
+        },
+        {
+          "numero": "457",
+          "libelle": "Associés - Dividendes à payer",
+          "classe": 4
+        },
+        {
+          "numero": "467",
+          "libelle": "Autres créditeurs ou débiteurs divers",
+          "classe": 4
+        },
+        {
+          "numero": "211",
+          "libelle": "Terrains",
+          "classe": 2
         },
         {
           "numero": "765",
@@ -17949,11 +17949,6 @@
           "classe": 4
         },
         {
-          "numero": "601",
-          "libelle": "Achats de matières premières consommées",
-          "classe": 6
-        },
-        {
           "numero": "781",
           "libelle": "Reprises sur amortissements et provisions (actifs non courants)",
           "classe": 7
@@ -17967,11 +17962,6 @@
           "numero": "35",
           "libelle": "Stocks de produits (Finis, intermédiaires, sous-produits)",
           "classe": 3
-        },
-        {
-          "numero": "120",
-          "libelle": "Résultat de l'exercice (Bénéfice)",
-          "classe": 1
         },
         {
           "numero": "419",
@@ -18037,11 +18027,6 @@
           "numero": "732",
           "libelle": "Production immobilisée d'actifs corporels",
           "classe": 7
-        },
-        {
-          "numero": "487",
-          "libelle": "Produits constatés d'avance",
-          "classe": 4
         },
         {
           "numero": "218",
@@ -18119,11 +18104,6 @@
           "classe": 2
         },
         {
-          "numero": "635",
-          "libelle": "Cotisations aux organismes sociaux (CNAS - part patronale)",
-          "classe": 6
-        },
-        {
           "numero": "486",
           "libelle": "Charges constatées d'avance",
           "classe": 4
@@ -18172,16 +18152,6 @@
           "numero": "34",
           "libelle": "En-cours de production de services",
           "classe": 3
-        },
-        {
-          "numero": "355",
-          "libelle": "Stocks de produits finis",
-          "classe": 3
-        },
-        {
-          "numero": "656",
-          "libelle": "Pertes sur créances irrécouvrables",
-          "classe": 6
         },
         {
           "numero": "658",
@@ -18247,6 +18217,36 @@
           "numero": "705",
           "libelle": "Études et prestations de services facturées",
           "classe": 7
+        },
+        {
+          "numero": "601",
+          "libelle": "Achats de matières premières consommées",
+          "classe": 6
+        },
+        {
+          "numero": "120",
+          "libelle": "Résultat de l'exercice (Bénéfice)",
+          "classe": 1
+        },
+        {
+          "numero": "487",
+          "libelle": "Produits constatés d'avance",
+          "classe": 4
+        },
+        {
+          "numero": "635",
+          "libelle": "Cotisations aux organismes sociaux (CNAS - part patronale)",
+          "classe": 6
+        },
+        {
+          "numero": "355",
+          "libelle": "Stocks de produits finis",
+          "classe": 3
+        },
+        {
+          "numero": "656",
+          "libelle": "Pertes sur créances irrécouvrables",
+          "classe": 6
         },
         {
           "numero": "531",
@@ -18479,18 +18479,8 @@
       "declarationsG12": [],
       "comptes": [
         {
-          "numero": "411",
-          "libelle": "Clients (ordinaires)",
-          "classe": 4
-        },
-        {
           "numero": "232",
           "libelle": "Immobilisations corporelles en cours",
-          "classe": 2
-        },
-        {
-          "numero": "211",
-          "libelle": "Terrains",
           "classe": 2
         },
         {
@@ -18522,41 +18512,6 @@
           "numero": "280",
           "libelle": "Amortissements des immobilisations incorporelles",
           "classe": 2
-        },
-        {
-          "numero": "281",
-          "libelle": "Amortissements des immobilisations corporelles",
-          "classe": 2
-        },
-        {
-          "numero": "30",
-          "libelle": "Stocks de marchandises",
-          "classe": 3
-        },
-        {
-          "numero": "701",
-          "libelle": "Ventes de produits finis",
-          "classe": 7
-        },
-        {
-          "numero": "261",
-          "libelle": "Titres de participation",
-          "classe": 2
-        },
-        {
-          "numero": "705",
-          "libelle": "Études et prestations de services facturées",
-          "classe": 7
-        },
-        {
-          "numero": "706",
-          "libelle": "Autres produits des activités annexes",
-          "classe": 7
-        },
-        {
-          "numero": "723",
-          "libelle": "Variation des stocks de produits (En-cours et produits)",
-          "classe": 7
         },
         {
           "numero": "425",
@@ -18659,6 +18614,11 @@
           "classe": 7
         },
         {
+          "numero": "411",
+          "libelle": "Clients (ordinaires)",
+          "classe": 4
+        },
+        {
           "numero": "503",
           "libelle": "Valeurs mobilières de placement (Actions)",
           "classe": 5
@@ -18727,6 +18687,46 @@
           "numero": "585",
           "libelle": "Virements de fonds (Virements internes)",
           "classe": 5
+        },
+        {
+          "numero": "211",
+          "libelle": "Terrains",
+          "classe": 2
+        },
+        {
+          "numero": "281",
+          "libelle": "Amortissements des immobilisations corporelles",
+          "classe": 2
+        },
+        {
+          "numero": "30",
+          "libelle": "Stocks de marchandises",
+          "classe": 3
+        },
+        {
+          "numero": "701",
+          "libelle": "Ventes de produits finis",
+          "classe": 7
+        },
+        {
+          "numero": "261",
+          "libelle": "Titres de participation",
+          "classe": 2
+        },
+        {
+          "numero": "705",
+          "libelle": "Études et prestations de services facturées",
+          "classe": 7
+        },
+        {
+          "numero": "706",
+          "libelle": "Autres produits des activités annexes",
+          "classe": 7
+        },
+        {
+          "numero": "723",
+          "libelle": "Variation des stocks de produits (En-cours et produits)",
+          "classe": 7
         },
         {
           "numero": "781",
@@ -19153,7 +19153,7 @@
       "factures": []
     }
   },
-  "activeCompanyId": "default",
+  "activeCompanyId": "comp-1787094708903",
   "auditLogs": [
     {
       "id": "audit-1788643733727-m6r94ra",

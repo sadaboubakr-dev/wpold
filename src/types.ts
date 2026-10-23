@@ -164,6 +164,8 @@ export interface SubscriptionPlan {
   allowExportFEC: boolean;
   allowG50Export: boolean;
   allowBilanTCR: boolean;
+  allowModuleVentes?: boolean;
+  allowModuleAchats?: boolean;
   isPopular?: boolean;
   isActive: boolean;
   badge?: string;
@@ -182,6 +184,8 @@ export interface UserSubscription {
   customMaxCompanies?: number;
   customMaxFactures?: number;
   customMaxUsers?: number;
+  enableModuleVentes?: boolean;
+  enableModuleAchats?: boolean;
   paymentMethod?: string;
   lastPaymentDate?: string;
 }
@@ -194,6 +198,8 @@ export interface SaaSPlatformSettings {
   allowPublicRegistration: boolean;
   paymentInstructions: string;
   plans: SubscriptionPlan[];
+  moduleVentesEnabled?: boolean;
+  moduleAchatsEnabled?: boolean;
   stripeEnabled?: boolean;
   baridiMobEnabled?: boolean;
   bankTransferEnabled?: boolean;
@@ -207,6 +213,146 @@ export interface SaaSPlatformSettings {
   recaptchaV3ProtectAuth?: boolean;
   recaptchaV3ProtectAdmin?: boolean;
   recaptchaV3ProtectCloud?: boolean;
+}
+
+export interface ArticleCatalogue {
+  id: string;
+  reference: string;
+  designation: string;
+  categorie: 'MARCHANDISE' | 'PRODUIT_FINI' | 'MATIERE_PREMIERE' | 'SERVICE' | 'EQUIPEMENT';
+  unite: string; // 'U', 'Lot', 'Kg', 'M', 'Forfait', 'Heure'
+  prixAchatHT: number;
+  prixVenteHT: number;
+  tvaRate: number; // 0, 9, 19
+  compteVente: string; // '700', '701', '704', '706'
+  compteAchat: string; // '380', '381', '604', '606', '2183'
+  stockActuel: number;
+  stockMin: number;
+}
+
+export interface DevisClient {
+  id: string;
+  numero: string;
+  date: string;
+  dateValidite: string;
+  clientNom: string;
+  clientNIF?: string;
+  clientNIS?: string;
+  clientRC?: string;
+  clientAI?: string;
+  clientAdresse?: string;
+  items: FactureItem[];
+  totalHT: number;
+  totalTVA: number;
+  totalTTC: number;
+  statut: 'BROUILLON' | 'ENVOYE' | 'ACCEPTE' | 'REFUSE' | 'CONVERTI';
+  commandeId?: string;
+  factureId?: string;
+  conditionsReglement?: string;
+  notes?: string;
+}
+
+export interface CommandeClient {
+  id: string;
+  numero: string;
+  date: string;
+  dateLivraisonPrevue?: string;
+  clientNom: string;
+  clientNIF?: string;
+  clientNIS?: string;
+  clientRC?: string;
+  clientAI?: string;
+  items: FactureItem[];
+  totalHT: number;
+  totalTVA: number;
+  totalTTC: number;
+  statut: 'EN_ATTENTE' | 'CONFIRMEE' | 'EN_PREPARATION' | 'LIVREE' | 'FACTUREE' | 'ANNULEE';
+  devisId?: string;
+  bonMagasinId?: string;
+  bonMagasinNumero?: string;
+  factureId?: string;
+  factureNumero?: string;
+  notes?: string;
+}
+
+export interface ReglementClient {
+  id: string;
+  numero: string;
+  date: string;
+  factureId?: string;
+  factureNumero: string;
+  clientNom: string;
+  montant: number;
+  modePaiement: 'CASH' | 'BANK' | 'CHEQUE' | 'VIREMENT' | 'CCP';
+  referencePaiement?: string;
+  compteTresorerie: string; // '512', '515', '53'
+  journalEntryId?: string;
+  notes?: string;
+}
+
+export interface DemandeAchatItem {
+  id: string;
+  description: string;
+  quantity: number;
+  estimatedPrice: number;
+  categorieAchat?: string;
+}
+
+export interface DemandeAchat {
+  id: string;
+  numero: string;
+  date: string;
+  demandeur: string;
+  departement: string;
+  priorite: 'BASSE' | 'NORMALE' | 'HAUTE' | 'URGENTE';
+  motif: string;
+  fournisseurSuggere?: string;
+  items: DemandeAchatItem[];
+  totalEstimeHT: number;
+  statut: 'EN_ATTENTE' | 'APPROUVEE' | 'COMMANDEE' | 'REJETEE';
+  bonCommandeId?: string;
+  bonCommandeNumero?: string;
+  notes?: string;
+}
+
+export interface BonCommandeFournisseur {
+  id: string;
+  numero: string;
+  date: string;
+  dateLivraisonPrevue?: string;
+  fournisseurNom: string;
+  fournisseurNIF?: string;
+  fournisseurNIS?: string;
+  fournisseurRC?: string;
+  fournisseurAI?: string;
+  items: FactureItem[];
+  categorieAchat?: string;
+  totalHT: number;
+  totalTVA: number;
+  totalTTC: number;
+  statut: 'BROUILLON' | 'ENVOYE' | 'CONFIRME' | 'RECEPTIONNE' | 'FACTURE' | 'ANNULE';
+  demandeAchatId?: string;
+  bonReceptionId?: string;
+  bonReceptionNumero?: string;
+  factureId?: string;
+  factureNumero?: string;
+  conditionsPaiement?: string;
+  notes?: string;
+}
+
+export interface ReglementFournisseur {
+  id: string;
+  numero: string;
+  date: string;
+  factureId?: string;
+  factureNumero: string;
+  fournisseurNom: string;
+  montant: number;
+  modePaiement: 'CASH' | 'BANK' | 'CHEQUE' | 'VIREMENT' | 'TRAITE';
+  referencePaiement?: string;
+  compteTresorerie: string; // '512', '515', '53'
+  journalEntryId?: string;
+  notes?: string;
 }
 
 export interface User {
@@ -226,6 +372,13 @@ export interface DatabaseState {
   ecritures: Ecriture[];
   factures: Facture[];
   bonsMagasin?: BonMagasin[];
+  catalogueArticles?: ArticleCatalogue[];
+  devisClients?: DevisClient[];
+  commandesClients?: CommandeClient[];
+  reglementsClients?: ReglementClient[];
+  demandesAchats?: DemandeAchat[];
+  bonsCommandeFournisseurs?: BonCommandeFournisseur[];
+  reglementsFournisseurs?: ReglementFournisseur[];
   enterprise: EnterpriseInfo;
   declarationsG50?: DeclarationG50[];
   activeCompanyId?: string;

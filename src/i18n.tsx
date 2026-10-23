@@ -13,6 +13,8 @@ const defaultTranslations: Translations = {
   // Navigation
   'nav.dashboard': { fr: 'Tableau de bord', ar: 'لوحة القيادة' },
   'nav.presentation': { fr: 'Présentation & Guide', ar: 'دليل وتفاصيل التطبيق' },
+  'nav.ventes': { fr: 'Gestion des Ventes', ar: 'إدارة المبيعات' },
+  'nav.achats': { fr: 'Gestion des Achats', ar: 'إدارة المشتريات' },
   'nav.planComptable': { fr: 'Plan Comptable (SCF)', ar: 'المخطط المحاسبي (SCF)' },
   'nav.factures': { fr: 'Factures & Pièces', ar: 'الفواتير والمستندات' },
   'nav.ecritures': { fr: 'Saisie des Écritures', ar: 'إدخال القيود' },

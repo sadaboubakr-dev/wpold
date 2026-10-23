@@ -43,8 +43,8 @@ process.on('unhandledRejection', (reason) => {
 });
 
 
-import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS, DEFAULT_SUBSCRIPTION, DEFAULT_CLOUDFLARE_CONFIG } from './src/defaultData.js';
-import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription, CloudflareServiceConfig, BonMagasin, BonMagasinItem } from './src/types.js';
+import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS, DEFAULT_SUBSCRIPTION, DEFAULT_CLOUDFLARE_CONFIG, DEFAULT_CATALOGUE_ARTICLES, DEFAULT_DEVIS_CLIENTS, DEFAULT_COMMANDES_CLIENTS, DEFAULT_REGLEMENTS_CLIENTS, DEFAULT_DEMANDES_ACHATS, DEFAULT_BONS_COMMANDE_FOURNISSEURS, DEFAULT_REGLEMENTS_FOURNISSEURS } from './src/defaultData.js';
+import { Compte, Ecriture, EcritureLigne, Facture, EnterpriseInfo, User, UserRole, CustomRole, AuditLog, SubscriptionPlan, SaaSPlatformSettings, UserSubscription, CloudflareServiceConfig, BonMagasin, BonMagasinItem, ArticleCatalogue, DevisClient, CommandeClient, ReglementClient, DemandeAchat, BonCommandeFournisseur, ReglementFournisseur } from './src/types.js';
 
 const isRunningFromDist = (typeof __filename !== 'undefined' && (__filename.endsWith('server.cjs') || __filename.endsWith('server.js'))) || (typeof __dirname !== 'undefined' && path.basename(__dirname) === 'dist');
 const isServerlessEnv = !!(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);
@@ -75,7 +75,7 @@ const APP_ROOT = getAppRoot();
 const app = express();
 app.set("trust proxy", 1);
 const PORT = 3000;
-const JWT_SECRET = process.env.JWT_SECRET || '';
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SUPABASE_SECRET_KEY || 'compta-scf-app-jwt-secret-key-2026-production-hardening';
 
 // Health check endpoints (respond immediately for Cloud Run probes)
 app.get('/sw.js', (req: any, res: any) => {
@@ -111,6 +111,14 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
 });
 app.use('/api/', apiLimiter);
+
+const aiScanLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Trop de requêtes d'analyse de documents. Veuillez patienter avant de renouveler l'opération." }
+});
 
 app.use(compression());
 app.use(express.json({ limit: '50mb' }));
@@ -149,6 +157,8 @@ app.use((req: any, res: any, next: any) => {
                        req.url.startsWith('/storage') || 
                        req.url.startsWith('/enterprise') || 
                        req.url.startsWith('/audit') ||
+                       req.url.startsWith('/ventes') ||
+                       req.url.startsWith('/achats') ||
                        req.url.startsWith('/health');
     if (isApiRoute) {
       req.url = '/api' + req.url;
@@ -315,6 +325,13 @@ interface CompanyData {
   ecritures: Ecriture[];
   factures: Facture[];
   bonsMagasin?: BonMagasin[];
+  catalogueArticles?: ArticleCatalogue[];
+  devisClients?: DevisClient[];
+  commandesClients?: CommandeClient[];
+  reglementsClients?: ReglementClient[];
+  demandesAchats?: DemandeAchat[];
+  bonsCommandeFournisseurs?: BonCommandeFournisseur[];
+  reglementsFournisseurs?: ReglementFournisseur[];
   declarationsG50?: any[];
   declarationsG12?: any[];
 }
@@ -664,7 +681,14 @@ function createDefaultState(): MultiCompanyDB {
         enterprise: DEFAULT_ENTERPRISE,
         comptes: DEFAULT_COMPTES,
         ecritures: DEFAULT_ECRITURES,
-        factures: DEFAULT_FACTURES
+        factures: DEFAULT_FACTURES,
+        catalogueArticles: DEFAULT_CATALOGUE_ARTICLES,
+        devisClients: DEFAULT_DEVIS_CLIENTS,
+        commandesClients: DEFAULT_COMMANDES_CLIENTS,
+        reglementsClients: DEFAULT_REGLEMENTS_CLIENTS,
+        demandesAchats: DEFAULT_DEMANDES_ACHATS,
+        bonsCommandeFournisseurs: DEFAULT_BONS_COMMANDE_FOURNISSEURS,
+        reglementsFournisseurs: DEFAULT_REGLEMENTS_FOURNISSEURS
       }
     }
   };
@@ -674,8 +698,8 @@ function createDefaultState(): MultiCompanyDB {
 const rawResolvedUrl = process.env.DIRECT_URL 
   || process.env.DATABASE_URL 
   || process.env.POSTGRES_URL
-  || (process.env.SUPABASE_DB_HOST 
-      ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD || '')}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}`
+  || (process.env.SUPABASE_DB_HOST && process.env.SUPABASE_DB_PASSWORD
+      ? `postgres://${encodeURIComponent(process.env.SUPABASE_DB_USER || 'postgres')}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD)}@${process.env.SUPABASE_DB_HOST}:${process.env.SUPABASE_DB_PORT || '5432'}/${process.env.SUPABASE_DB_NAME || 'postgres'}`
       : undefined);
 
 function sanitizePostgresConnectionString(uri?: string): string | undefined {
@@ -1812,52 +1836,59 @@ export const authenticateToken = (req: any, res: any, next: any) => {
 
   if (!token) return res.status(401).json({ error: 'Accès refusé. Token manquant.' });
 
-  jwt.verify(token, JWT_SECRET, (err: any, decodedUser: any) => {
+  jwt.verify(token, JWT_SECRET, async (err: any, decodedUser: any) => {
     if (err) {
-      // Try decoding as Supabase token
-      try {
-        const decoded: any = jwt.decode(token);
-        if (decoded && (decoded.iss?.includes('supabase') || decoded.role === 'anon' || decoded.role === 'authenticated' || decoded.aud === 'authenticated')) {
-          const email = decoded.email || decoded.user_metadata?.email || 'supabase-user@example.com';
-          const id = decoded.sub || decoded.id;
-          
-          const fullDb = readFullDB();
-          let dbUser = fullDb.users.find(u => u.id === id || u.email === email);
-          if (!dbUser) {
-            dbUser = {
-              id: id,
-              name: email.split('@')[0],
-              email: email,
-              passwordHash: '',
-              role: 'ADMIN',
-              createdAt: new Date().toISOString()
-            };
-            fullDb.users.push(dbUser);
-            writeFullDB(fullDb);
-            console.log(`Auto-provisioned Supabase user in backend: ${email}`);
+      // If server has a Supabase client configured, verify cryptographically via Supabase Auth service
+      if (supabaseServer) {
+        try {
+          const { data: { user: sbUser }, error: sbErr } = await supabaseServer.auth.getUser(token);
+          if (!sbErr && sbUser && sbUser.email) {
+            const fullDb = readFullDB();
+            let dbUser = fullDb.users.find(u => u.id === sbUser.id || u.email.toLowerCase() === sbUser.email!.toLowerCase());
+            if (!dbUser) {
+              const defaultRole: UserRole = isSuperAdminUser({ email: sbUser.email }) ? 'SUPER_ADMIN' : 'ACCOUNTANT';
+              dbUser = {
+                id: sbUser.id,
+                name: (sbUser.user_metadata?.name || sbUser.email!.split('@')[0]),
+                email: sbUser.email!.toLowerCase(),
+                passwordHash: '',
+                role: defaultRole,
+                createdAt: new Date().toISOString()
+              };
+              fullDb.users.push(dbUser);
+              writeFullDB(fullDb);
+              console.log(`Auto-provisioned verified Supabase user: ${sbUser.email} (role: ${defaultRole})`);
+            }
+            let role = dbUser.role;
+            if (isSuperAdminUser(dbUser)) {
+              role = 'SUPER_ADMIN';
+            }
+            req.user = { id: dbUser.id, email: dbUser.email, role, name: dbUser.name };
+            return next();
           }
-          
-          req.user = { id: dbUser.id, email: dbUser.email, role: dbUser.role, name: dbUser.name };
-          return next();
+        } catch (sbEx) {
+          console.error('Cryptographic Supabase token verification failed:', sbEx);
         }
-      } catch (decodeErr) {
-        console.error('Error decoding Supabase token:', decodeErr);
       }
       return res.status(401).json({ error: 'Session invalide ou expirée.' });
     }
     
     // Fetch latest user from DB to get the most up-to-date role
     const fullDb = readFullDB();
-    const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email === decodedUser.email);
+    const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email.toLowerCase() === decodedUser.email?.toLowerCase());
     
     if (dbUser) {
-      if (false) {
-        dbUser.role = 'ADMIN';
-        writeFullDB(fullDb);
+      let role = dbUser.role;
+      if (isSuperAdminUser(dbUser)) {
+        role = 'SUPER_ADMIN';
       }
-      req.user = { ...decodedUser, role: dbUser.role };
+      req.user = { ...decodedUser, id: dbUser.id, email: dbUser.email, role, name: dbUser.name };
     } else {
-      req.user = decodedUser;
+      let role = decodedUser.role;
+      if (isSuperAdminUser(decodedUser)) {
+        role = 'SUPER_ADMIN';
+      }
+      req.user = { ...decodedUser, role };
     }
     
     next();
@@ -1868,61 +1899,57 @@ export const authenticateTokenQuery = (req: any, res: any, next: any) => {
   const token = req.query.token;
   if (!token) return res.status(401).json({ error: 'Accès refusé. Token manquant.' });
 
-  if (token === 'demo-token-12345') {
-    req.user = {
-      id: 'demo-admin',
-      email: 'demo@accounting.local',
-      role: 'ADMIN',
-      name: 'Utilisateur Démo'
-    };
-    return next();
-  }
-
-  jwt.verify(token as string, JWT_SECRET, (err: any, decodedUser: any) => {
+  jwt.verify(token as string, JWT_SECRET, async (err: any, decodedUser: any) => {
     if (err) {
-      // Try decoding as Supabase token
-      try {
-        const decoded: any = jwt.decode(token as string);
-        if (decoded && (decoded.iss?.includes('supabase') || decoded.role === 'anon' || decoded.role === 'authenticated' || decoded.aud === 'authenticated')) {
-          const email = decoded.email || decoded.user_metadata?.email || 'supabase-user@example.com';
-          const id = decoded.sub || decoded.id;
-          
-          const fullDb = readFullDB();
-          let dbUser = fullDb.users.find(u => u.id === id || u.email === email);
-          if (!dbUser) {
-            dbUser = {
-              id: id,
-              name: email.split('@')[0],
-              email: email,
-              passwordHash: '',
-              role: 'ADMIN',
-              createdAt: new Date().toISOString()
-            };
-            fullDb.users.push(dbUser);
-            writeFullDB(fullDb);
-            console.log(`Auto-provisioned Supabase user in backend via query token: ${email}`);
+      if (supabaseServer) {
+        try {
+          const { data: { user: sbUser }, error: sbErr } = await supabaseServer.auth.getUser(token as string);
+          if (!sbErr && sbUser && sbUser.email) {
+            const fullDb = readFullDB();
+            let dbUser = fullDb.users.find(u => u.id === sbUser.id || u.email.toLowerCase() === sbUser.email!.toLowerCase());
+            if (!dbUser) {
+              const defaultRole: UserRole = isSuperAdminUser({ email: sbUser.email }) ? 'SUPER_ADMIN' : 'ACCOUNTANT';
+              dbUser = {
+                id: sbUser.id,
+                name: (sbUser.user_metadata?.name || sbUser.email!.split('@')[0]),
+                email: sbUser.email!.toLowerCase(),
+                passwordHash: '',
+                role: defaultRole,
+                createdAt: new Date().toISOString()
+              };
+              fullDb.users.push(dbUser);
+              writeFullDB(fullDb);
+              console.log(`Auto-provisioned verified Supabase user via query token: ${sbUser.email} (role: ${defaultRole})`);
+            }
+            let role = dbUser.role;
+            if (isSuperAdminUser(dbUser)) {
+              role = 'SUPER_ADMIN';
+            }
+            req.user = { id: dbUser.id, email: dbUser.email, role, name: dbUser.name };
+            return next();
           }
-          
-          req.user = { id: dbUser.id, email: dbUser.email, role: dbUser.role, name: dbUser.name };
-          return next();
+        } catch (sbEx) {
+          console.error('Cryptographic Supabase token verification failed:', sbEx);
         }
-      } catch (decodeErr) {
-        console.error('Error decoding Supabase token:', decodeErr);
       }
       return res.status(401).json({ error: 'Session invalide ou expirée.' });
     }
     
     const fullDb = readFullDB();
-    const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email === decodedUser.email);
+    const dbUser = fullDb.users.find(u => u.id === decodedUser.id || u.email.toLowerCase() === decodedUser.email?.toLowerCase());
     
     if (dbUser) {
-      if (false) {
-        dbUser.role = 'ADMIN';
-        writeFullDB(fullDb);
+      let role = dbUser.role;
+      if (isSuperAdminUser(dbUser)) {
+        role = 'SUPER_ADMIN';
       }
-      req.user = { ...decodedUser, role: dbUser.role };
+      req.user = { ...decodedUser, id: dbUser.id, email: dbUser.email, role, name: dbUser.name };
     } else {
-      req.user = decodedUser;
+      let role = decodedUser.role;
+      if (isSuperAdminUser(decodedUser)) {
+        role = 'SUPER_ADMIN';
+      }
+      req.user = { ...decodedUser, role };
     }
     
     next();
@@ -1931,7 +1958,7 @@ export const authenticateTokenQuery = (req: any, res: any, next: any) => {
 
 export const authorizeRole = (roles: UserRole[]) => (req: any, res: any, next: any) => {
   if (!req.user || (!roles.includes(req.user.role) && req.user.role !== 'SUPER_ADMIN' && !isSuperAdminUser(req.user))) {
-    return res.status(400).json({ error: 'Autorisation refusée pour ce rôle.' });
+    return res.status(403).json({ error: 'Autorisation refusée pour ce rôle.' });
   }
   next();
 };
@@ -1941,7 +1968,7 @@ app.get('/api/health', (req: any, res) => {
   res.json({ status: 'ok' });
 });
 
-app.get('/api/admin/sys-records', (req: any, res: any) => {
+app.get('/api/admin/sys-records', authenticateToken, authorizeRole(['ADMIN']), (req: any, res: any) => {
   const fullDb = readFullDB();
   res.json({
     success: true,
@@ -1960,7 +1987,7 @@ app.get('/api/admin/sys-records', (req: any, res: any) => {
   });
 });
 
-app.delete('/api/admin/sys-records', (req: any, res: any) => {
+app.delete('/api/admin/sys-records', authenticateToken, authorizeRole(['ADMIN']), (req: any, res: any) => {
   const fullDb = readFullDB();
   apiDebugLogs.length = 0;
   res.json({ success: true, message: 'Logs de débogage API réinitialisés.' });
@@ -2057,16 +2084,16 @@ const dbHealthHandler = async (req: any, res: any) => {
   res.json(status);
 };
 
-app.get('/api/admin/db-health', dbHealthHandler);
-app.get('/api/debug/db-status', dbHealthHandler);
-app.get('/api/db-status', dbHealthHandler);
-app.get('/api/debug/status', dbHealthHandler);
-app.get('/admin/db-health', dbHealthHandler);
-app.get('/debug/db-status', dbHealthHandler);
-app.get('/db-status', dbHealthHandler);
+app.get('/api/admin/db-health', authenticateToken, authorizeRole(['ADMIN']), dbHealthHandler);
+app.get('/api/debug/db-status', authenticateToken, authorizeRole(['ADMIN']), dbHealthHandler);
+app.get('/api/db-status', authenticateToken, authorizeRole(['ADMIN']), dbHealthHandler);
+app.get('/api/debug/status', authenticateToken, authorizeRole(['ADMIN']), dbHealthHandler);
+app.get('/admin/db-health', authenticateToken, authorizeRole(['ADMIN']), dbHealthHandler);
+app.get('/debug/db-status', authenticateToken, authorizeRole(['ADMIN']), dbHealthHandler);
+app.get('/db-status', authenticateToken, authorizeRole(['ADMIN']), dbHealthHandler);
 
 // Force sync to Supabase via Server-Side Admin REST API Client (Push current state)
-app.post('/api/supabase/sync-push', async (req: any, res: any) => {
+app.post('/api/supabase/sync-push', authenticateToken, authorizeRole(['ADMIN']), async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     await saveStateToSupabaseClient(fullDb);
@@ -2082,7 +2109,7 @@ app.post('/api/supabase/sync-push', async (req: any, res: any) => {
 });
 
 // Force sync from Supabase via Server-Side Admin REST API Client (Pull latest live data)
-app.post('/api/supabase/sync-pull', async (req: any, res: any) => {
+app.post('/api/supabase/sync-pull', authenticateToken, authorizeRole(['ADMIN']), async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     const loadedDb = await initializeDBFromSupabaseClient();
@@ -2141,7 +2168,7 @@ async function initDefaultStorageBuckets() {
 initDefaultStorageBuckets().catch(() => {});
 
 // GET /api/storage/status - Check Supabase Storage health
-app.get('/api/storage/status', async (req: any, res: any) => {
+app.get('/api/storage/status', authenticateToken, async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     const supabase = getSupabaseStorage();
@@ -2161,7 +2188,7 @@ app.get('/api/storage/status', async (req: any, res: any) => {
 });
 
 // GET /api/storage/buckets - List storage buckets
-app.get('/api/storage/buckets', async (req: any, res: any) => {
+app.get('/api/storage/buckets', authenticateToken, async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     const supabase = getSupabaseStorage();
@@ -2176,7 +2203,7 @@ app.get('/api/storage/buckets', async (req: any, res: any) => {
 });
 
 // POST /api/storage/buckets - Create bucket
-app.post('/api/storage/buckets', async (req: any, res: any) => {
+app.post('/api/storage/buckets', authenticateToken, authorizeRole(['ADMIN']), async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     const { name, public: isPublic = true } = req.body;
@@ -2191,7 +2218,7 @@ app.post('/api/storage/buckets', async (req: any, res: any) => {
 });
 
 // GET /api/storage/files - List files in bucket
-app.get('/api/storage/files', async (req: any, res: any) => {
+app.get('/api/storage/files', authenticateToken, async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     const bucket = (req.query.bucket as string) || 'documents';
@@ -2222,7 +2249,7 @@ app.get('/api/storage/files', async (req: any, res: any) => {
 });
 
 // POST /api/storage/upload - Upload file to Supabase Storage
-app.post('/api/storage/upload', upload.single('file'), async (req: any, res: any) => {
+app.post('/api/storage/upload', authenticateToken, upload.single('file'), async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     if (!req.file) return res.status(400).json({ error: 'Fichier manquant.' });
@@ -2271,7 +2298,7 @@ app.post('/api/storage/upload', upload.single('file'), async (req: any, res: any
 });
 
 // DELETE /api/storage/files - Delete file from Supabase Storage
-app.delete('/api/storage/files', async (req: any, res: any) => {
+app.delete('/api/storage/files', authenticateToken, async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
     const { bucket = 'documents', path: filePath } = req.body;
@@ -2332,13 +2359,17 @@ app.post('/api/auth/register', async (req: any, res) => {
   if (exist) return res.status(400).json({ error: 'Un compte avec cet email existe déjà.' });
 
   const passwordHash = await bcrypt.hash(password, 10);
+  const isFirstUser = fullDb.users.length === 0;
+  const isSuper = isSuperAdminUser({ email });
+  const assignedRole: UserRole = isSuper ? 'SUPER_ADMIN' : (isFirstUser ? 'ADMIN' : 'ACCOUNTANT');
+
   const newUser: User = {
     id: 'user_' + Date.now(),
     name: name || email.split('@')[0],
     email: email.toLowerCase(),
     phone: phone ? String(phone).trim() : undefined,
     passwordHash: passwordHash,
-    role: 'ADMIN',
+    role: assignedRole,
     createdAt: new Date().toISOString()
   };
 
@@ -2681,14 +2712,7 @@ app.use('/api', (req: any, res: any, next: any) => {
   const fullDb = readFullDB();
   // Allow public/unprotected endpoints
   if (
-    req.path === '/download-zip' ||
     req.path === '/health' ||
-    req.path === '/debug/db-status' ||
-    req.path === '/debug/status' ||
-    req.path === '/db-status' ||
-    req.path === '/admin/db-health' ||
-    req.path === '/cache/clear' ||
-    req.path === '/clear-cache' ||
     req.path === '/saas/settings' ||
     req.path === '/recaptcha/config' ||
     req.path === '/recaptcha/verify' ||
@@ -2713,18 +2737,21 @@ app.use('/api', (req: any, res: any, next: any) => {
     if (userRole === 'ACCOUNTANT') {
       // Accountants cannot manage enterprise info, companies, reset, or backup imports
       if (req.path === '/enterprise' || req.path === '/companies' || req.path.startsWith('/companies/') || req.path === '/reset' || req.path === '/db/import' || req.path === '/db/import-json' || req.path.startsWith('/saas/')) {
-        return res.status(400).json({ error: 'Action réservée aux administrateurs.' });
+        return res.status(403).json({ error: 'Action réservée aux administrateurs.' });
       }
       return next();
     }
     
     // VIEWER or unknown role
-    return res.status(400).json({ error: 'Accès en lecture seule. Vous ne pouvez pas modifier les données.' });
+    return res.status(403).json({ error: 'Accès en lecture seule. Vous ne pouvez pas modifier les données.' });
   });
 });
 
 // API Routes
-app.get('/api/download-zip', (req: any, res) => {
+app.get('/api/download-zip', authenticateToken, (req: any, res) => {
+  if (!isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Accès refusé. Téléchargement du code source réservé exclusivement au Super Administrateur.' });
+  }
   const fullDb = readFullDB();
   res.attachment('project.zip');
   const archive = archiver('zip', { zlib: { level: 9 } });
@@ -2737,7 +2764,20 @@ app.get('/api/download-zip', (req: any, res) => {
   
   archive.glob('**/*', {
     cwd: APP_ROOT,
-    ignore: ['node_modules/**', 'dist/**', '.git/**']
+    ignore: [
+      'node_modules/**', 
+      'dist/**', 
+      '.git/**', 
+      '.env*', 
+      'database.json', 
+      '*.sqlite*', 
+      '*.log', 
+      '*.pem', 
+      '*.key',
+      '*.cjs',
+      '*.bak'
+    ],
+    dot: false
   });
   
   archive.finalize();
@@ -2778,15 +2818,29 @@ app.get(['/api/db', '/api/db/'], authenticateToken, (req: any, res) => {
 
     const userSub = fullDb.subscriptions?.[userId] || { ...DEFAULT_SUBSCRIPTION, userId };
 
+    const rawSaas = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+    const safeSaas = isSuperAdmin ? rawSaas : {
+      ...rawSaas,
+      chargilyApiKey: rawSaas.chargilyApiKey ? '••••••••' : '',
+      recaptchaV3SecretKey: undefined
+    };
+
     res.json({
       noCompany: !active,
       comptes: active?.comptes || [],
       enterprise: active?.enterprise || DEFAULT_ENTERPRISE,
       factures: active?.factures || [],
       bonsMagasin: active?.bonsMagasin || [],
+      catalogueArticles: active?.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES,
+      devisClients: active?.devisClients || DEFAULT_DEVIS_CLIENTS,
+      commandesClients: active?.commandesClients || DEFAULT_COMMANDES_CLIENTS,
+      reglementsClients: active?.reglementsClients || DEFAULT_REGLEMENTS_CLIENTS,
+      demandesAchats: active?.demandesAchats || DEFAULT_DEMANDES_ACHATS,
+      bonsCommandeFournisseurs: active?.bonsCommandeFournisseurs || DEFAULT_BONS_COMMANDE_FOURNISSEURS,
+      reglementsFournisseurs: active?.reglementsFournisseurs || DEFAULT_REGLEMENTS_FOURNISSEURS,
       ecritures: active?.ecritures || [],
       activeCompanyId: activeId || '',
-      saasSettings: fullDb.saasSettings || DEFAULT_SAAS_SETTINGS,
+      saasSettings: safeSaas,
       activeUserSubscription: userSub,
       allSubscriptions: isSuperAdmin ? Object.values(fullDb.subscriptions || {}) : [],
       users: fullDb.users.filter(u => isSuperAdmin || u.createdBy === userId || u.id === userId).map(u => ({ id: u.id, email: u.email, name: u.name, role: u.role, createdAt: u.createdAt })),
@@ -2804,8 +2858,26 @@ app.get(['/api/db', '/api/db/'], authenticateToken, (req: any, res) => {
 app.get('/api/saas/settings', (req: any, res) => {
   const fullDb = readFullDB();
   try {
-    const settings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
-    res.json({ success: true, settings });
+    const rawSettings = fullDb.saasSettings || DEFAULT_SAAS_SETTINGS;
+    // Check if caller is super admin via Authorization header if present
+    let isSuper = false;
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+    if (token) {
+      try {
+        const decoded: any = jwt.verify(token, JWT_SECRET);
+        if (decoded && isSuperAdminUser(decoded)) {
+          isSuper = true;
+        }
+      } catch (_) {}
+    }
+
+    const safeSettings = isSuper ? rawSettings : {
+      ...rawSettings,
+      chargilyApiKey: rawSettings.chargilyApiKey ? '••••••••' : '',
+      recaptchaV3SecretKey: undefined
+    };
+    res.json({ success: true, settings: safeSettings });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -2888,6 +2960,12 @@ app.post('/api/saas/settings', authenticateToken, (req: any, res) => {
     if (!updatedSettings || !Array.isArray(updatedSettings.plans)) {
       return res.status(400).json({ error: 'Données de configuration SaaS invalides.' });
     }
+    if (updatedSettings.chargilyApiKey === '••••••••' || !updatedSettings.chargilyApiKey) {
+      updatedSettings.chargilyApiKey = fullDb.saasSettings?.chargilyApiKey || '';
+    }
+    if ((updatedSettings as any).recaptchaV3SecretKey === '••••••••' || !(updatedSettings as any).recaptchaV3SecretKey) {
+      (updatedSettings as any).recaptchaV3SecretKey = (fullDb.saasSettings as any)?.recaptchaV3SecretKey || '';
+    }
     fullDb.saasSettings = updatedSettings;
     writeFullDB(fullDb);
     broadcastDbUpdate(fullDb);
@@ -2942,6 +3020,53 @@ app.post('/api/saas/subscriptions/:userId', authenticateToken, (req: any, res) =
     writeFullDB(fullDb);
     broadcastDbUpdate(fullDb);
     res.json({ success: true, subscription: fullDb.subscriptions[userId] });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 4b. Instant SaaS Module Toggle (Global Platform, Plan, or User Subscription)
+app.post('/api/saas/toggle-module', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  if (!isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Accès réservé au Super Administrateur de la plateforme.' });
+  }
+  try {
+    const { scope, moduleKey, enabled, planId, userId } = req.body;
+    if (!fullDb.saasSettings) fullDb.saasSettings = { ...DEFAULT_SAAS_SETTINGS };
+
+    if (scope === 'GLOBAL') {
+      if (moduleKey === 'VENTES') {
+        fullDb.saasSettings.moduleVentesEnabled = Boolean(enabled);
+      } else if (moduleKey === 'ACHATS') {
+        fullDb.saasSettings.moduleAchatsEnabled = Boolean(enabled);
+      }
+    } else if (scope === 'PLAN' && planId) {
+      fullDb.saasSettings.plans = (fullDb.saasSettings.plans || []).map((p: SubscriptionPlan) => {
+        if (p.id !== planId) return p;
+        return {
+          ...p,
+          allowModuleVentes: moduleKey === 'VENTES' ? Boolean(enabled) : p.allowModuleVentes,
+          allowModuleAchats: moduleKey === 'ACHATS' ? Boolean(enabled) : p.allowModuleAchats
+        };
+      });
+    } else if (scope === 'SUBSCRIPTION' && userId) {
+      if (!fullDb.subscriptions) fullDb.subscriptions = {};
+      const existingSub = fullDb.subscriptions[userId] || { ...DEFAULT_SUBSCRIPTION, userId };
+      fullDb.subscriptions[userId] = {
+        ...existingSub,
+        enableModuleVentes: moduleKey === 'VENTES' ? Boolean(enabled) : existingSub.enableModuleVentes,
+        enableModuleAchats: moduleKey === 'ACHATS' ? Boolean(enabled) : existingSub.enableModuleAchats
+      };
+    }
+
+    writeFullDB(fullDb);
+    broadcastDbUpdate(fullDb);
+    res.json({
+      success: true,
+      saasSettings: fullDb.saasSettings,
+      subscription: userId && fullDb.subscriptions ? fullDb.subscriptions[userId] : undefined
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -3220,13 +3345,18 @@ app.post('/api/recaptcha/config', authenticateToken, (req: any, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
-app.get('/api/cloudflare/config', (req: any, res) => {
+app.get('/api/cloudflare/config', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const cfConfig: CloudflareServiceConfig = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
+    const isSuper = isSuperAdminUser(req.user);
+    const safeConfig = isSuper ? cfConfig : {
+      ...cfConfig,
+      apiToken: cfConfig.apiToken ? '••••••••' : ''
+    };
     res.json({
       success: true,
-      cloudflare: cfConfig,
+      cloudflare: safeConfig,
       edgeServer: {
         datacenter: 'ALG - Alger (DZ)',
         ip: '104.21.78.14',
@@ -3242,11 +3372,16 @@ app.get('/api/cloudflare/config', (req: any, res) => {
 });
 
 // 2. Update Cloudflare Configuration
-app.post('/api/cloudflare/config', authenticateToken, (req: any, res) => {
+app.post('/api/cloudflare/config', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const updated: Partial<CloudflareServiceConfig> = req.body;
     const current = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
+    
+    // Preserve existing apiToken if masked or empty
+    if (updated.apiToken === '••••••••' || !updated.apiToken) {
+      updated.apiToken = current.apiToken || '';
+    }
     
     fullDb.cloudflare = {
       ...current,
@@ -3268,7 +3403,7 @@ app.post('/api/cloudflare/config', authenticateToken, (req: any, res) => {
 });
 
 // 3. Quick Toggle Cloudflare Master or Sub-Service (Active / Désactive)
-app.post('/api/cloudflare/toggle', authenticateToken, (req: any, res) => {
+app.post('/api/cloudflare/toggle', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const { service, value } = req.body;
@@ -3322,7 +3457,7 @@ app.post('/api/cloudflare/toggle', authenticateToken, (req: any, res) => {
 });
 
 // 4. Purge Cache from Cloudflare Edge
-app.post('/api/cloudflare/purge-cache', authenticateToken, (req: any, res) => {
+app.post('/api/cloudflare/purge-cache', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     if (!fullDb.cloudflare) {
@@ -3346,7 +3481,7 @@ app.post('/api/cloudflare/purge-cache', authenticateToken, (req: any, res) => {
 });
 
 // 5. Test Cloudflare Connection & Edge Diagnostics
-app.post('/api/cloudflare/test-connection', (req: any, res) => {
+app.post('/api/cloudflare/test-connection', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
@@ -3395,7 +3530,7 @@ app.post('/api/cloudflare/test-connection', (req: any, res) => {
 });
 
 // 6. Cloudflare Web & Edge Analytics
-app.get('/api/cloudflare/analytics', (req: any, res) => {
+app.get('/api/cloudflare/analytics', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
@@ -3436,7 +3571,7 @@ app.get('/api/cloudflare/analytics', (req: any, res) => {
 });
 
 // 7. Cloudflare R2 Storage - List files
-app.get('/api/cloudflare/r2/files', (req: any, res) => {
+app.get('/api/cloudflare/r2/files', authenticateToken, (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const cf = fullDb.cloudflare || DEFAULT_CLOUDFLARE_CONFIG;
@@ -3452,7 +3587,7 @@ app.get('/api/cloudflare/r2/files', (req: any, res) => {
 });
 
 // 8. Cloudflare R2 Storage - Upload file
-app.post('/api/cloudflare/r2/upload', upload.single('file'), (req: any, res) => {
+app.post('/api/cloudflare/r2/upload', authenticateToken, upload.single('file'), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     if (!req.file) {
@@ -4067,6 +4202,66 @@ app.post('/api/factures', authenticateToken, (req: any, res) => {
   res.json({ success: true, factures: active.factures, ecritures: active.ecritures, bonsMagasin: active.bonsMagasin });
 });
 
+// --- GESTION DES VENTES & GESTION DES ACHATS ENDPOINTS ---
+
+app.post('/api/ventes/data', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+
+  const { catalogueArticles, devisClients, commandesClients, reglementsClients, createEcriture } = req.body;
+  if (Array.isArray(catalogueArticles)) active.catalogueArticles = catalogueArticles;
+  if (Array.isArray(devisClients)) active.devisClients = devisClients;
+  if (Array.isArray(commandesClients)) active.commandesClients = commandesClients;
+  if (Array.isArray(reglementsClients)) active.reglementsClients = reglementsClients;
+
+  if (createEcriture && Array.isArray(createEcriture.lignes)) {
+    active.ecritures = active.ecritures || [];
+    active.ecritures.push(createEcriture);
+    active.ecritures.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  writeFullDB(fullDb);
+  broadcastDbUpdate(fullDb);
+  res.json({
+    success: true,
+    catalogueArticles: active.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES,
+    devisClients: active.devisClients || DEFAULT_DEVIS_CLIENTS,
+    commandesClients: active.commandesClients || DEFAULT_COMMANDES_CLIENTS,
+    reglementsClients: active.reglementsClients || DEFAULT_REGLEMENTS_CLIENTS,
+    ecritures: active.ecritures || []
+  });
+});
+
+app.post('/api/achats/data', authenticateToken, (req: any, res) => {
+  const fullDb = readFullDB();
+  const { activeCompany: active } = getActiveCompanyForUser(fullDb, req);
+  if (!active) return res.status(404).json({ error: 'Société active non trouvée.' });
+
+  const { catalogueArticles, demandesAchats, bonsCommandeFournisseurs, reglementsFournisseurs, createEcriture } = req.body;
+  if (Array.isArray(catalogueArticles)) active.catalogueArticles = catalogueArticles;
+  if (Array.isArray(demandesAchats)) active.demandesAchats = demandesAchats;
+  if (Array.isArray(bonsCommandeFournisseurs)) active.bonsCommandeFournisseurs = bonsCommandeFournisseurs;
+  if (Array.isArray(reglementsFournisseurs)) active.reglementsFournisseurs = reglementsFournisseurs;
+
+  if (createEcriture && Array.isArray(createEcriture.lignes)) {
+    active.ecritures = active.ecritures || [];
+    active.ecritures.push(createEcriture);
+    active.ecritures.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  writeFullDB(fullDb);
+  broadcastDbUpdate(fullDb);
+  res.json({
+    success: true,
+    catalogueArticles: active.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES,
+    demandesAchats: active.demandesAchats || DEFAULT_DEMANDES_ACHATS,
+    bonsCommandeFournisseurs: active.bonsCommandeFournisseurs || DEFAULT_BONS_COMMANDE_FOURNISSEURS,
+    reglementsFournisseurs: active.reglementsFournisseurs || DEFAULT_REGLEMENTS_FOURNISSEURS,
+    ecritures: active.ecritures || []
+  });
+});
+
 // --- BONS DE MAGASIN (BL ACHAT & BS VENTE) ENDPOINTS ---
 
 // Get all store vouchers
@@ -4532,6 +4727,14 @@ app.post('/api/companies/select', authenticateToken, (req: any, res) => {
     comptes: active.comptes,
     enterprise: active.enterprise,
     factures: active.factures,
+    bonsMagasin: active.bonsMagasin || [],
+    catalogueArticles: active.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES,
+    devisClients: active.devisClients || DEFAULT_DEVIS_CLIENTS,
+    commandesClients: active.commandesClients || DEFAULT_COMMANDES_CLIENTS,
+    reglementsClients: active.reglementsClients || DEFAULT_REGLEMENTS_CLIENTS,
+    demandesAchats: active.demandesAchats || DEFAULT_DEMANDES_ACHATS,
+    bonsCommandeFournisseurs: active.bonsCommandeFournisseurs || DEFAULT_BONS_COMMANDE_FOURNISSEURS,
+    reglementsFournisseurs: active.reglementsFournisseurs || DEFAULT_REGLEMENTS_FOURNISSEURS,
     ecritures: active.ecritures,
     activeCompanyId: id,
     companiesList: userCompanies.map(c => formatCompanyListItem(c, fullDb))
@@ -4978,7 +5181,7 @@ app.delete('/api/declarations-g50/:id', authenticateToken, (req: any, res) => {
 
 // AI Invoice Scan with Gemini
 
-app.post('/api/factures/scan', upload.array('files', 10), async (req: any, res) => {
+app.post('/api/factures/scan', aiScanLimiter, upload.array('files', 10), async (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -5146,7 +5349,7 @@ app.post('/api/factures/scan', upload.array('files', 10), async (req: any, res) 
 });
 
 // AI Delivery Note (Bon de Livraison Achat / Bon de Sortie Vente) Scan with Gemini
-app.post('/api/bons-magasin/scan', upload.array('files', 10), async (req: any, res) => {
+app.post('/api/bons-magasin/scan', aiScanLimiter, upload.array('files', 10), async (req: any, res) => {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {

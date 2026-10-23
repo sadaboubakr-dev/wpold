@@ -4,8 +4,11 @@
  */
 
 import React, { useState, useMemo, useRef } from 'react';
-import { BonMagasin, BonMagasinItem, Facture, Compte, EnterpriseInfo, EcritureLigne } from '../types';
+import { BonMagasin, BonMagasinItem, Facture, Compte, EnterpriseInfo, EcritureLigne, ArticleCatalogue } from '../types';
 import { ConfirmationStockModal } from './ConfirmationStockModal';
+import { DEFAULT_CATALOGUE_ARTICLES } from '../defaultData';
+import { ProductQuickAddBar, ProductLineAutocompleteInput } from './ProductAutocomplete';
+import { TiersAutocompleteInput, useAvailableTiers, saveCustomTierToStorage } from './TiersAutocomplete';
 import {
   Package,
   Plus,
@@ -47,6 +50,8 @@ interface BonsMagasinProps {
   factures?: Facture[];
   comptes: Compte[];
   enterprise?: EnterpriseInfo;
+  catalogueArticles?: ArticleCatalogue[];
+  onUpdateCatalogue?: (articles: ArticleCatalogue[]) => Promise<boolean>;
   onAddOrUpdateBon?: (bon: BonMagasin, generateFacture?: boolean | { generateFacture?: boolean; linkFactureId?: string; unlinkFacture?: boolean }) => Promise<boolean>;
   onAddOrUpdateBonMagasin?: (bon: BonMagasin, generateFacture?: boolean | { generateFacture?: boolean; linkFactureId?: string; unlinkFacture?: boolean }) => Promise<boolean>;
   onComptabiliserBon?: (id: string, customLignes?: EcritureLigne[]) => Promise<boolean>;
@@ -66,6 +71,8 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
   factures = [],
   comptes,
   enterprise,
+  catalogueArticles: propCatalogue,
+  onUpdateCatalogue,
   onAddOrUpdateBon,
   onAddOrUpdateBonMagasin,
   onComptabiliserBon,
@@ -78,6 +85,7 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
   initialViewBonId,
   onClearViewBonId
 }) => {
+  const catalogue = propCatalogue && propCatalogue.length > 0 ? propCatalogue : DEFAULT_CATALOGUE_ARTICLES;
   const addOrUpdate = onAddOrUpdateBon || onAddOrUpdateBonMagasin || (async () => false);
   const comptabiliser = onComptabiliserBon || onComptabiliserBonMagasin || (async () => false);
   const deleteBon = onDeleteBon || onDeleteBonMagasin || (async () => false);
@@ -153,73 +161,8 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
     }
   }, [initialViewBonId, bonsMagasin]);
 
-  // Extract unique tiers list from all factures and bonsMagasin
-  const availableTiers = useMemo(() => {
-    const map = new Map<string, {
-      nom: string;
-      type: 'CLIENT' | 'FOURNISSEUR' | 'MIXTE';
-      nif?: string;
-      nis?: string;
-      rc?: string;
-      ai?: string;
-    }>();
-
-    (factures || []).forEach(f => {
-      const nom = f.tiersNom?.trim();
-      if (!nom) return;
-      const key = nom.toLowerCase();
-      const role: 'CLIENT' | 'FOURNISSEUR' = f.type === 'VENTE' ? 'CLIENT' : 'FOURNISSEUR';
-      
-      const existing = map.get(key);
-      if (!existing) {
-        map.set(key, {
-          nom,
-          type: role,
-          nif: f.tiersNIF?.trim() || undefined,
-          nis: f.tiersNIS?.trim() || undefined,
-          rc: f.tiersRC?.trim() || undefined,
-          ai: f.tiersAI?.trim() || undefined,
-        });
-      } else {
-        if (existing.type !== role) {
-          existing.type = 'MIXTE';
-        }
-        if (!existing.nif && f.tiersNIF) existing.nif = f.tiersNIF.trim();
-        if (!existing.nis && f.tiersNIS) existing.nis = f.tiersNIS.trim();
-        if (!existing.rc && f.tiersRC) existing.rc = f.tiersRC.trim();
-        if (!existing.ai && f.tiersAI) existing.ai = f.tiersAI.trim();
-      }
-    });
-
-    (bonsMagasin || []).forEach(b => {
-      const nom = b.tiersNom?.trim();
-      if (!nom) return;
-      const key = nom.toLowerCase();
-      const role: 'CLIENT' | 'FOURNISSEUR' = b.type === 'BS_VENTE' ? 'CLIENT' : 'FOURNISSEUR';
-
-      const existing = map.get(key);
-      if (!existing) {
-        map.set(key, {
-          nom,
-          type: role,
-          nif: b.tiersNIF?.trim() || undefined,
-          nis: b.tiersNIS?.trim() || undefined,
-          rc: b.tiersRC?.trim() || undefined,
-          ai: b.tiersAI?.trim() || undefined,
-        });
-      } else {
-        if (existing.type !== role) {
-          existing.type = 'MIXTE';
-        }
-        if (!existing.nif && b.tiersNIF) existing.nif = b.tiersNIF.trim();
-        if (!existing.nis && b.tiersNIS) existing.nis = b.tiersNIS.trim();
-        if (!existing.rc && b.tiersRC) existing.rc = b.tiersRC.trim();
-        if (!existing.ai && b.tiersAI) existing.ai = b.tiersAI.trim();
-      }
-    });
-
-    return Array.from(map.values()).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }));
-  }, [factures, bonsMagasin]);
+  // Extract unique tiers list from all factures, bonsMagasin, and custom saved tiers
+  const availableTiers = useAvailableTiers({ factures, bonsMagasin });
 
   // Matching and other tiers based on formType
   const { matchingTiers, otherTiers } = useMemo(() => {
@@ -1622,17 +1565,13 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      Nom / Raison Sociale <span className="text-rose-500">*</span>
+                      Nom / Raison Sociale (Suggestions dès la 1ère lettre ou + Nouveau {formType === 'BL_ACHAT' ? 'Fournisseur' : 'Client'}) <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      ref={tiersNomInputRef}
-                      type="text"
-                      required
+                    <TiersAutocompleteInput
                       value={tiersNom}
-                      onChange={e => {
-                        const val = e.target.value;
+                      onChange={val => {
                         setTiersNom(val);
                         const match = availableTiers.find(t => t.nom.toLowerCase() === val.trim().toLowerCase());
                         if (match) {
@@ -1643,8 +1582,17 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                           setSelectedTierValue('');
                         }
                       }}
-                      className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 font-bold focus:border-primary focus:outline-none shadow-sm"
-                      placeholder="Ex: SARL Fournisseur Exemple"
+                      onSelectTiers={tier => {
+                        setTiersNom(tier.nom);
+                        setSelectedTierValue(tier.nom);
+                        setTiersNIF(tier.nif || '');
+                        setTiersNIS(tier.nis || '');
+                        setTiersRC(tier.rc || '');
+                        setTiersAI(tier.ai || '');
+                      }}
+                      tiersList={availableTiers}
+                      filterRole={formType === 'BL_ACHAT' ? 'FOURNISSEUR' : 'CLIENT'}
+                      placeholder={`Tapez la 1ère lettre du ${formType === 'BL_ACHAT' ? 'fournisseur' : 'client'} (ex: S, E, B...) ou son NIF`}
                     />
                   </div>
 
@@ -1758,24 +1706,46 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                   </div>
                 </div>
 
+                {/* Ajout Rapide par 1ère lettre ou Référence directe */}
+                <ProductQuickAddBar
+                  catalogue={catalogue}
+                  mode={formType === 'BL_ACHAT' ? 'ACHAT' : 'VENTE'}
+                  onCreateNewCatalogArticle={async newArt => {
+                    if (onUpdateCatalogue) {
+                      await onUpdateCatalogue([...catalogue, newArt]);
+                    }
+                  }}
+                  onSelectProduct={({ article, quantity, unitPrice }) => {
+                    const newItem: BonMagasinItem = {
+                      id: 'it-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                      description: `[${article.reference}] ${article.designation}`,
+                      quantity,
+                      unitPrice,
+                      compteStock: article.compteStock || '30',
+                      compteContrepartie: formType === 'BL_ACHAT' ? '380' : '600'
+                    };
+                    setItems(prev => [...prev, newItem]);
+                  }}
+                />
+
                 {/* Quick Add Item Bar */}
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                   <div className="sm:col-span-5">
                     <label className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 block mb-1">
-                      Désignation de l'article rapide
+                      Désignation de l'article rapide (1ère lettre ou Réf)
                     </label>
-                    <input
-                      type="text"
+                    <ProductLineAutocompleteInput
                       value={itemDesc}
-                      onChange={e => setItemDesc(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddItem();
-                        }
-                      }}
+                      catalogue={catalogue}
+                      mode={formType === 'BL_ACHAT' ? 'ACHAT' : 'VENTE'}
+                      placeholder="Tapez la 1ère lettre ou Réf (ex: ART-001)..."
                       className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-zinc-100 focus:border-primary focus:outline-none shadow-sm"
-                      placeholder="Tapez le nom de l'article et appuyez sur Entrée"
+                      onChange={val => setItemDesc(val)}
+                      onSelectArticle={art => {
+                        setItemDesc(`[${art.reference}] ${art.designation}`);
+                        setItemPrice(formType === 'BL_ACHAT' ? (art.prixAchatHT || art.prixVenteHT) : art.prixVenteHT);
+                        if (art.compteStock) setItemStockAccount(art.compteStock);
+                      }}
                     />
                   </div>
 
@@ -1875,12 +1845,20 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
                                 {idx + 1}
                               </td>
                               <td className="py-2 px-3">
-                                <input
-                                  type="text"
+                                <ProductLineAutocompleteInput
                                   value={it.description}
-                                  onChange={e => handleUpdateItem(it.id, { description: e.target.value })}
-                                  placeholder="Nom ou désignation de l'article"
+                                  catalogue={catalogue}
+                                  mode={formType === 'BL_ACHAT' ? 'ACHAT' : 'VENTE'}
+                                  placeholder="Tapez la 1ère lettre ou Réf (ex: ART-001)..."
                                   className="w-full bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:border-primary rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-zinc-100 font-medium focus:outline-none transition-all shadow-none"
+                                  onChange={val => handleUpdateItem(it.id, { description: val })}
+                                  onSelectArticle={art =>
+                                    handleUpdateItem(it.id, {
+                                      description: `[${art.reference}] ${art.designation}`,
+                                      unitPrice: formType === 'BL_ACHAT' ? (art.prixAchatHT || art.prixVenteHT) : art.prixVenteHT,
+                                      compteStock: art.compteStock || '30'
+                                    })
+                                  }
                                 />
                               </td>
                               <td className="py-2 px-3">

@@ -11,6 +11,8 @@ const Dashboard = lazy(() => import('./components/Dashboard'));
 const PlanComptable = lazy(() => import('./components/PlanComptable'));
 const Factures = lazy(() => import('./components/Factures'));
 const BonsMagasin = lazy(() => import('./components/BonsMagasin').then(m => ({ default: m.BonsMagasin })));
+const GestionVentes = lazy(() => import('./components/GestionVentes'));
+const GestionAchats = lazy(() => import('./components/GestionAchats'));
 const Ecritures = lazy(() => import('./components/Ecritures'));
 const GrandLivre = lazy(() => import('./components/GrandLivre'));
 const BilanTCR = lazy(() => import('./components/BilanTCR'));
@@ -31,7 +33,7 @@ import { Building2 } from 'lucide-react';
 import UpgradePlanModal from './components/UpgradePlanModal';
 import { useI18n } from './i18n';
 import { useAuth } from './contexts/AuthContext';
-import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES } from './defaultData';
+import { DEFAULT_COMPTES, DEFAULT_ENTERPRISE, DEFAULT_FACTURES, DEFAULT_ECRITURES, DEFAULT_CATALOGUE_ARTICLES, DEFAULT_DEVIS_CLIENTS, DEFAULT_COMMANDES_CLIENTS, DEFAULT_REGLEMENTS_CLIENTS, DEFAULT_DEMANDES_ACHATS, DEFAULT_BONS_COMMANDE_FOURNISSEURS, DEFAULT_REGLEMENTS_FOURNISSEURS } from './defaultData';
 import { parseJsonSafe } from './utils/apiUtils';
 import { normalizeLogoScale, getCleanLogoUrl } from './utils/logoUtils';
 
@@ -111,7 +113,9 @@ import {
   Palette as PaletteIcon,
   Language as LanguageIcon,
   Home as HomeIcon,
-  CheckCircle as CheckCircleIcon
+  CheckCircle as CheckCircleIcon,
+  ShoppingCart as ShoppingCartIcon,
+  LocalShipping as LocalShippingIcon
 } from '@mui/icons-material';
 
 const drawerWidth = 280;
@@ -344,6 +348,13 @@ const handleDemoRequest = async (urlStr: string, init?: RequestInit): Promise<Re
       enterprise: activeCompany.enterprise,
       factures: activeCompany.factures,
       ecritures: activeCompany.ecritures,
+      catalogueArticles: (activeCompany as any).catalogueArticles || DEFAULT_CATALOGUE_ARTICLES,
+      devisClients: (activeCompany as any).devisClients || DEFAULT_DEVIS_CLIENTS,
+      commandesClients: (activeCompany as any).commandesClients || DEFAULT_COMMANDES_CLIENTS,
+      reglementsClients: (activeCompany as any).reglementsClients || DEFAULT_REGLEMENTS_CLIENTS,
+      demandesAchats: (activeCompany as any).demandesAchats || DEFAULT_DEMANDES_ACHATS,
+      bonsCommandeFournisseurs: (activeCompany as any).bonsCommandeFournisseurs || DEFAULT_BONS_COMMANDE_FOURNISSEURS,
+      reglementsFournisseurs: (activeCompany as any).reglementsFournisseurs || DEFAULT_REGLEMENTS_FOURNISSEURS,
       activeCompanyId: db.activeCompanyId,
       companiesList: Object.values(db.companies).map(c => ({
         id: c.id,
@@ -542,6 +553,34 @@ const handleDemoRequest = async (urlStr: string, init?: RequestInit): Promise<Re
     } else {
       responseData = Object.values(db.companies);
     }
+  } else if (urlStr.includes('/api/ventes/data')) {
+    if (Array.isArray(body.catalogueArticles)) (activeCompany as any).catalogueArticles = body.catalogueArticles;
+    if (Array.isArray(body.devisClients)) (activeCompany as any).devisClients = body.devisClients;
+    if (Array.isArray(body.commandesClients)) (activeCompany as any).commandesClients = body.commandesClients;
+    if (Array.isArray(body.reglementsClients)) (activeCompany as any).reglementsClients = body.reglementsClients;
+    if (body.createEcriture) activeCompany.ecritures.push(body.createEcriture);
+    saveDemoDB(db);
+    responseData = {
+      success: true,
+      catalogueArticles: (activeCompany as any).catalogueArticles || DEFAULT_CATALOGUE_ARTICLES,
+      devisClients: (activeCompany as any).devisClients || DEFAULT_DEVIS_CLIENTS,
+      commandesClients: (activeCompany as any).commandesClients || DEFAULT_COMMANDES_CLIENTS,
+      reglementsClients: (activeCompany as any).reglementsClients || DEFAULT_REGLEMENTS_CLIENTS,
+      ecritures: activeCompany.ecritures
+    };
+  } else if (urlStr.includes('/api/achats/data')) {
+    if (Array.isArray(body.demandesAchats)) (activeCompany as any).demandesAchats = body.demandesAchats;
+    if (Array.isArray(body.bonsCommandeFournisseurs)) (activeCompany as any).bonsCommandeFournisseurs = body.bonsCommandeFournisseurs;
+    if (Array.isArray(body.reglementsFournisseurs)) (activeCompany as any).reglementsFournisseurs = body.reglementsFournisseurs;
+    if (body.createEcriture) activeCompany.ecritures.push(body.createEcriture);
+    saveDemoDB(db);
+    responseData = {
+      success: true,
+      demandesAchats: (activeCompany as any).demandesAchats || DEFAULT_DEMANDES_ACHATS,
+      bonsCommandeFournisseurs: (activeCompany as any).bonsCommandeFournisseurs || DEFAULT_BONS_COMMANDE_FOURNISSEURS,
+      reglementsFournisseurs: (activeCompany as any).reglementsFournisseurs || DEFAULT_REGLEMENTS_FOURNISSEURS,
+      ecritures: activeCompany.ecritures
+    };
   } else if (urlStr.includes('/api/reset')) {
     localStorage.removeItem('accounting_demo_db');
     responseData = { success: true };
@@ -1326,6 +1365,97 @@ export default function App() {
     return false;
   };
 
+  // Sales & Purchasing ERP Modules Persistence Handlers
+  const handleSaveVentesData = async (payload: {
+    catalogueArticles?: any[];
+    devisClients?: any[];
+    commandesClients?: any[];
+    reglementsClients?: any[];
+    createEcriture?: Ecriture;
+  }): Promise<boolean> => {
+    // Optimistic update
+    setDb(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        catalogueArticles: payload.catalogueArticles ?? prev.catalogueArticles,
+        devisClients: payload.devisClients ?? prev.devisClients,
+        commandesClients: payload.commandesClients ?? prev.commandesClients,
+        reglementsClients: payload.reglementsClients ?? prev.reglementsClients,
+        ecritures: payload.createEcriture ? [...(prev.ecritures || []), payload.createEcriture] : prev.ecritures
+      };
+    });
+    try {
+      const response = await fetchWithAuth('/api/ventes/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (response.ok) {
+        const data = await parseJsonSafe<any>(response);
+        if (data && data.success) {
+          setDb(prev => prev ? {
+            ...prev,
+            catalogueArticles: data.catalogueArticles ?? prev.catalogueArticles,
+            devisClients: data.devisClients ?? prev.devisClients,
+            commandesClients: data.commandesClients ?? prev.commandesClients,
+            reglementsClients: data.reglementsClients ?? prev.reglementsClients,
+            ecritures: data.ecritures ?? prev.ecritures
+          } : prev);
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn('handleSaveVentesData error:', err);
+    }
+    return true;
+  };
+
+  const handleSaveAchatsData = async (payload: {
+    catalogueArticles?: any[];
+    demandesAchats?: any[];
+    bonsCommandeFournisseurs?: any[];
+    reglementsFournisseurs?: any[];
+    createEcriture?: Ecriture;
+  }): Promise<boolean> => {
+    // Optimistic update
+    setDb(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        catalogueArticles: payload.catalogueArticles ?? prev.catalogueArticles,
+        demandesAchats: payload.demandesAchats ?? prev.demandesAchats,
+        bonsCommandeFournisseurs: payload.bonsCommandeFournisseurs ?? prev.bonsCommandeFournisseurs,
+        reglementsFournisseurs: payload.reglementsFournisseurs ?? prev.reglementsFournisseurs,
+        ecritures: payload.createEcriture ? [...(prev.ecritures || []), payload.createEcriture] : prev.ecritures
+      };
+    });
+    try {
+      const response = await fetchWithAuth('/api/achats/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (response.ok) {
+        const data = await parseJsonSafe<any>(response);
+        if (data && data.success) {
+          setDb(prev => prev ? {
+            ...prev,
+            catalogueArticles: data.catalogueArticles ?? prev.catalogueArticles,
+            demandesAchats: data.demandesAchats ?? prev.demandesAchats,
+            bonsCommandeFournisseurs: data.bonsCommandeFournisseurs ?? prev.bonsCommandeFournisseurs,
+            reglementsFournisseurs: data.reglementsFournisseurs ?? prev.reglementsFournisseurs,
+            ecritures: data.ecritures ?? prev.ecritures
+          } : prev);
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn('handleSaveAchatsData error:', err);
+    }
+    return true;
+  };
+
 
   useEffect(() => {
     if (db?.noCompany && activeTab !== 'COMPANIES') {
@@ -1348,8 +1478,22 @@ export default function App() {
   const showG12 = db?.enterprise?.regime === 'IFU';
   const isSuperAdmin = user?.role === 'SUPER_ADMIN' || user?.email === 'sadou.aboubakr@gmail.com' || user?.email === 'sadaboubakr@gmail.com' || user?.email === 'admin@accounting.local';
 
+  // SaaS Module Activation Computation (Global Platform && Subscription Plan && User Subscription)
+  const activePlan = db?.saasSettings?.plans?.find(p => p.id === (db?.activeUserSubscription?.planId || 'pro'));
+  const isVentesModuleActive =
+    (db?.saasSettings?.moduleVentesEnabled !== false) &&
+    (activePlan ? activePlan.allowModuleVentes !== false : true) &&
+    (db?.activeUserSubscription ? db.activeUserSubscription.enableModuleVentes !== false : true);
+
+  const isAchatsModuleActive =
+    (db?.saasSettings?.moduleAchatsEnabled !== false) &&
+    (activePlan ? activePlan.allowModuleAchats !== false : true) &&
+    (db?.activeUserSubscription ? db.activeUserSubscription.enableModuleAchats !== false : true);
+
   const menuItems = [
     { id: 'DASHBOARD', label: t('nav.dashboard'), icon: DashboardIcon },
+    ...(isVentesModuleActive ? [{ id: 'VENTES', label: t('nav.ventes', 'Gestion des Ventes'), icon: ShoppingCartIcon }] : []),
+    ...(isAchatsModuleActive ? [{ id: 'ACHATS', label: t('nav.achats', 'Gestion des Achats'), icon: LocalShippingIcon }] : []),
     { id: 'PLAN_COMPTABLE', label: t('nav.planComptable'), icon: BookIcon },
     { id: 'FACTURES', label: t('nav.factures'), icon: FileIcon },
     { id: 'BONS_MAGASIN', label: 'Bons Magasin (BL/BS)', icon: WarehouseIcon },
@@ -1381,6 +1525,80 @@ export default function App() {
         );
       case 'PLAN_COMPTABLE':
         return <PlanComptable comptes={db?.comptes || []} onAddOrUpdateCompte={handleAddOrUpdateCompte} onDeleteCompte={handleDeleteCompte} />;
+      case 'VENTES':
+        if (!isVentesModuleActive) {
+          return (
+            <Paper sx={{ p: 4, textAlign: 'center', maxWidth: 560, mx: 'auto', mt: 4 }}>
+              <ShoppingCartIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1.5 }} />
+              <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>
+                Module Gestion des Ventes désactivé depuis le SaaS
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2.5 }}>
+                Ce module a été désactivé par l'administrateur SaaS ou n'est pas inclus dans votre forfait actuel.
+              </Typography>
+              {isSuperAdmin && (
+                <MuiButton variant="contained" onClick={() => setActiveTab('SAAS_SUPER_ADMIN')}>
+                  Ouvrir Super Admin SaaS pour l'activer
+                </MuiButton>
+              )}
+            </Paper>
+          );
+        }
+        return (
+          <GestionVentes
+            factures={db?.factures || []}
+            bonsMagasin={db?.bonsMagasin || []}
+            comptes={db?.comptes || []}
+            enterprise={db?.enterprise}
+            catalogueArticles={db?.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES}
+            devisClients={db?.devisClients || DEFAULT_DEVIS_CLIENTS}
+            commandesClients={db?.commandesClients || DEFAULT_COMMANDES_CLIENTS}
+            reglementsClients={db?.reglementsClients || DEFAULT_REGLEMENTS_CLIENTS}
+            onAddOrUpdateFacture={handleAddOrUpdateFacture}
+            onComptabiliserFacture={handleComptabiliserFacture}
+            onDeleteFacture={handleDeleteFacture}
+            onAddOrUpdateBonMagasin={handleAddOrUpdateBonMagasin}
+            onSaveVentesData={handleSaveVentesData}
+            onNavigateToTab={setActiveTab}
+          />
+        );
+      case 'ACHATS':
+        if (!isAchatsModuleActive) {
+          return (
+            <Paper sx={{ p: 4, textAlign: 'center', maxWidth: 560, mx: 'auto', mt: 4 }}>
+              <LocalShippingIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1.5 }} />
+              <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>
+                Module Gestion des Achats désactivé depuis le SaaS
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2.5 }}>
+                Ce module a été désactivé par l'administrateur SaaS ou n'est pas inclus dans votre forfait actuel.
+              </Typography>
+              {isSuperAdmin && (
+                <MuiButton variant="contained" onClick={() => setActiveTab('SAAS_SUPER_ADMIN')}>
+                  Ouvrir Super Admin SaaS pour l'activer
+                </MuiButton>
+              )}
+            </Paper>
+          );
+        }
+        return (
+          <GestionAchats
+            factures={db?.factures || []}
+            bonsMagasin={db?.bonsMagasin || []}
+            comptes={db?.comptes || []}
+            enterprise={db?.enterprise}
+            catalogueArticles={db?.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES}
+            demandesAchats={db?.demandesAchats || DEFAULT_DEMANDES_ACHATS}
+            bonsCommandeFournisseurs={db?.bonsCommandeFournisseurs || DEFAULT_BONS_COMMANDE_FOURNISSEURS}
+            reglementsFournisseurs={db?.reglementsFournisseurs || DEFAULT_REGLEMENTS_FOURNISSEURS}
+            onAddOrUpdateFacture={handleAddOrUpdateFacture}
+            onComptabiliserFacture={handleComptabiliserFacture}
+            onDeleteFacture={handleDeleteFacture}
+            onAddOrUpdateBonMagasin={handleAddOrUpdateBonMagasin}
+            onSaveAchatsData={handleSaveAchatsData}
+            onNavigateToTab={setActiveTab}
+          />
+        );
       case 'FACTURES':
         return (
           <Factures
@@ -1388,6 +1606,8 @@ export default function App() {
             comptes={db?.comptes || []}
             bonsMagasin={db?.bonsMagasin || []}
             enterprise={db?.enterprise}
+            catalogueArticles={db?.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES}
+            onUpdateCatalogue={(articles) => handleSaveVentesData({ catalogueArticles: articles })}
             initialViewFactureId={externalViewFactureId}
             onClearViewFactureId={() => setExternalViewFactureId(null)}
             onAddOrUpdateFacture={handleAddOrUpdateFacture}
@@ -1411,6 +1631,8 @@ export default function App() {
             factures={db?.factures || []}
             comptes={db?.comptes || []}
             enterprise={db?.enterprise}
+            catalogueArticles={db?.catalogueArticles || DEFAULT_CATALOGUE_ARTICLES}
+            onUpdateCatalogue={(articles) => handleSaveVentesData({ catalogueArticles: articles })}
             initialViewBonId={externalViewBonId}
             onClearViewBonId={() => setExternalViewBonId(null)}
             onAddOrUpdateBon={handleAddOrUpdateBonMagasin}

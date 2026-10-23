@@ -76,7 +76,10 @@ import {
   Fullscreen as FullscreenIcon,
   FullscreenExit as FullscreenExitIcon,
   ViewSidebar as ViewSidebarIcon,
-  CloudQueue as CloudIcon
+  CloudQueue as CloudIcon,
+  ShoppingCart as ShoppingCartIcon,
+  LocalShipping as LocalShippingIcon,
+  ToggleOn as ToggleOnIcon
 } from '@mui/icons-material';
 import { useMediaQuery } from '@mui/material';
 
@@ -310,7 +313,9 @@ export default function SuperAdminSaaS({
       plans: [],
       stripeEnabled: false,
       baridiMobEnabled: true,
-      bankTransferEnabled: true
+      bankTransferEnabled: true,
+      moduleVentesEnabled: true,
+      moduleAchatsEnabled: true
     };
   });
 
@@ -385,6 +390,103 @@ export default function SuperAdminSaaS({
     }
   };
 
+  // --- INSTANT SAAS MODULE TOGGLES (GLOBAL / PLAN / CLIENT) ---
+  const handleToggleGlobalModule = async (moduleKey: 'VENTES' | 'ACHATS', enabled: boolean) => {
+    const updatedSettings: SaaSPlatformSettings = {
+      ...settings,
+      moduleVentesEnabled: moduleKey === 'VENTES' ? enabled : (settings.moduleVentesEnabled !== false),
+      moduleAchatsEnabled: moduleKey === 'ACHATS' ? enabled : (settings.moduleAchatsEnabled !== false)
+    };
+    setSettings(updatedSettings);
+    if (onSaveSettings) onSaveSettings(updatedSettings);
+    try {
+      const token = localStorage.getItem('token');
+      await fetch('/api/saas/toggle-module', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ scope: 'GLOBAL', moduleKey, enabled })
+      });
+      setSaveStatus({
+        type: 'success',
+        message: `Module Gestion des ${moduleKey === 'VENTES' ? 'Ventes' : 'Achats'} ${enabled ? 'activé' : 'désactivé'} sur toute la plateforme SaaS !`
+      });
+      setTimeout(() => setSaveStatus({ type: '', message: '' }), 3500);
+    } catch (_) {}
+  };
+
+  const handleTogglePlanModule = async (planId: string, moduleKey: 'VENTES' | 'ACHATS', enabled: boolean) => {
+    const updatedPlans = settings.plans.map(p => {
+      if (p.id !== planId) return p;
+      return {
+        ...p,
+        allowModuleVentes: moduleKey === 'VENTES' ? enabled : (p.allowModuleVentes !== false),
+        allowModuleAchats: moduleKey === 'ACHATS' ? enabled : (p.allowModuleAchats !== false)
+      };
+    });
+    const updatedSettings = { ...settings, plans: updatedPlans };
+    setSettings(updatedSettings);
+    if (onSaveSettings) onSaveSettings(updatedSettings);
+    try {
+      const token = localStorage.getItem('token');
+      await fetch('/api/saas/toggle-module', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ scope: 'PLAN', planId, moduleKey, enabled })
+      });
+      setSaveStatus({
+        type: 'success',
+        message: `Module ${moduleKey === 'VENTES' ? 'Ventes' : 'Achats'} ${enabled ? 'activé' : 'désactivé'} pour ce forfait !`
+      });
+      setTimeout(() => setSaveStatus({ type: '', message: '' }), 3000);
+    } catch (_) {}
+  };
+
+  const handleToggleClientModule = async (comp: any, moduleKey: 'VENTES' | 'ACHATS', enabled: boolean) => {
+    const existingSub: UserSubscription = allSubscriptions.find(s => s.userId === comp.id) || {
+      userId: comp.id,
+      planId: 'pro',
+      planName: 'Pro Cabinet & Entreprise',
+      status: 'ACTIVE',
+      billingCycle: 'YEARLY',
+      startDate: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 365 * 86400000).toISOString(),
+      autoRenew: true,
+      monthlyFacturesCount: 0,
+      enableModuleVentes: true,
+      enableModuleAchats: true
+    };
+    const updatedSub: UserSubscription = {
+      ...existingSub,
+      enableModuleVentes: moduleKey === 'VENTES' ? enabled : (existingSub.enableModuleVentes !== false),
+      enableModuleAchats: moduleKey === 'ACHATS' ? enabled : (existingSub.enableModuleAchats !== false)
+    };
+    if (onUpdateUserSubscription) {
+      onUpdateUserSubscription(comp.id, updatedSub);
+    }
+    try {
+      const token = localStorage.getItem('token');
+      await fetch('/api/saas/toggle-module', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ scope: 'SUBSCRIPTION', userId: comp.id, moduleKey, enabled })
+      });
+      setSaveStatus({
+        type: 'success',
+        message: `Module ${moduleKey === 'VENTES' ? 'Ventes' : 'Achats'} ${enabled ? 'activé' : 'désactivé'} pour ${comp.name || comp.email} !`
+      });
+      setTimeout(() => setSaveStatus({ type: '', message: '' }), 3000);
+    } catch (_) {}
+  };
+
   // --- PLAN MANAGEMENT HANDLERS ---
   const handleOpenEditPlan = (plan: SubscriptionPlan) => {
     setEditingPlan(JSON.parse(JSON.stringify(plan)));
@@ -408,6 +510,8 @@ export default function SuperAdminSaaS({
       allowExportFEC: true,
       allowG50Export: true,
       allowBilanTCR: true,
+      allowModuleVentes: true,
+      allowModuleAchats: true,
       isPopular: false,
       isActive: true,
       badge: 'Nouveau'
@@ -627,6 +731,106 @@ export default function SuperAdminSaaS({
           </Alert>
         </Fade>
       )}
+
+      {/* SAAS ERP MODULES MASTER CONTROL PANEL (VENTES & ACHATS) */}
+      <Paper
+        elevation={0}
+        sx={{
+          p: { xs: 2, sm: 2.5 },
+          mb: 3,
+          borderRadius: 3,
+          border: '1px solid',
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+          boxShadow: '0 4px 16px rgba(0, 122, 61, 0.04)'
+        }}
+      >
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { xs: 'stretch', md: 'center' }, justifyContent: 'space-between', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Avatar sx={{ bgcolor: 'rgba(0, 122, 61, 0.1)', color: 'primary.main', width: 42, height: 42 }}>
+              <ToggleOnIcon />
+            </Avatar>
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.2 }}>
+                Contrôle SaaS des Modules ERP Complets (Activation / Désactivation Instantanée)
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Activez ou désactivez les modules Gestion des Ventes et Gestion des Achats sur toute la plateforme, par forfait ou par dossier client.
+              </Typography>
+            </Box>
+          </Box>
+
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+            {/* Global Ventes Switch */}
+            <Paper
+              elevation={0}
+              sx={{
+                px: 2,
+                py: 1.25,
+                borderRadius: 2.5,
+                border: '1px solid',
+                borderColor: settings.moduleVentesEnabled !== false ? 'success.main' : 'divider',
+                bgcolor: settings.moduleVentesEnabled !== false ? 'rgba(0, 150, 75, 0.06)' : 'action.hover',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <ShoppingCartIcon sx={{ fontSize: 20, color: settings.moduleVentesEnabled !== false ? 'success.main' : 'text.disabled' }} />
+                <Box>
+                  <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '0.82rem', lineHeight: 1.2 }}>
+                    Gestion des Ventes
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: settings.moduleVentesEnabled !== false ? 'success.main' : 'text.secondary', fontWeight: 700, fontSize: '0.7rem' }}>
+                    {settings.moduleVentesEnabled !== false ? 'ACTIF SUR LE SAAS' : 'DÉSACTIVÉ GLOBALEMENT'}
+                  </Typography>
+                </Box>
+              </Box>
+              <Switch
+                checked={settings.moduleVentesEnabled !== false}
+                onChange={e => handleToggleGlobalModule('VENTES', e.target.checked)}
+                color="success"
+              />
+            </Paper>
+
+            {/* Global Achats Switch */}
+            <Paper
+              elevation={0}
+              sx={{
+                px: 2,
+                py: 1.25,
+                borderRadius: 2.5,
+                border: '1px solid',
+                borderColor: settings.moduleAchatsEnabled !== false ? 'primary.main' : 'divider',
+                bgcolor: settings.moduleAchatsEnabled !== false ? 'rgba(37, 99, 235, 0.06)' : 'action.hover',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <LocalShippingIcon sx={{ fontSize: 20, color: settings.moduleAchatsEnabled !== false ? 'primary.main' : 'text.disabled' }} />
+                <Box>
+                  <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '0.82rem', lineHeight: 1.2 }}>
+                    Gestion des Achats
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: settings.moduleAchatsEnabled !== false ? 'primary.main' : 'text.secondary', fontWeight: 700, fontSize: '0.7rem' }}>
+                    {settings.moduleAchatsEnabled !== false ? 'ACTIF SUR LE SAAS' : 'DÉSACTIVÉ GLOBALEMENT'}
+                  </Typography>
+                </Box>
+              </Box>
+              <Switch
+                checked={settings.moduleAchatsEnabled !== false}
+                onChange={e => handleToggleGlobalModule('ACHATS', e.target.checked)}
+                color="primary"
+              />
+            </Paper>
+          </Box>
+        </Box>
+      </Paper>
 
       {/* Navigation Tabs */}
       <Paper
@@ -925,6 +1129,39 @@ export default function SuperAdminSaaS({
                     </Box>
                   </Box>
 
+                  {/* Modules ERP Ventes & Achats par Forfait */}
+                  <Box sx={{ mb: 2, pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 800, textTransform: 'uppercase', color: 'text.secondary', display: 'block', mb: 1, letterSpacing: '0.04em' }}>
+                      Modules ERP Inclus (SaaS) :
+                    </Typography>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          <ShoppingCartIcon sx={{ fontSize: 15, color: plan.allowModuleVentes !== false ? 'success.main' : 'text.disabled' }} />
+                          <Typography variant="caption" sx={{ fontWeight: 700 }}>Module Ventes Complet</Typography>
+                        </Box>
+                        <Switch
+                          size="small"
+                          color="success"
+                          checked={plan.allowModuleVentes !== false}
+                          onChange={e => handleTogglePlanModule(plan.id, 'VENTES', e.target.checked)}
+                        />
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          <LocalShippingIcon sx={{ fontSize: 15, color: plan.allowModuleAchats !== false ? 'primary.main' : 'text.disabled' }} />
+                          <Typography variant="caption" sx={{ fontWeight: 700 }}>Module Achats Complet</Typography>
+                        </Box>
+                        <Switch
+                          size="small"
+                          color="primary"
+                          checked={plan.allowModuleAchats !== false}
+                          onChange={e => handleTogglePlanModule(plan.id, 'ACHATS', e.target.checked)}
+                        />
+                      </Box>
+                    </Box>
+                  </Box>
+
                   {/* Features badges */}
                   {plan.features && plan.features.length > 0 && (
                     <Box sx={{ pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
@@ -1203,6 +1440,7 @@ export default function SuperAdminSaaS({
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Email</TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Rôle</TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Forfait Actif</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Modules ERP (Ventes / Achats)</TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Statut</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase' }}>Actions</TableCell>
                   </TableRow>
@@ -1247,6 +1485,30 @@ export default function SuperAdminSaaS({
                         </TableCell>
                         <TableCell sx={{ fontWeight: 700, color: 'text.primary' }}>
                           {plan?.name || sub?.planName || 'Pro Cabinet'}
+                        </TableCell>
+                        <TableCell>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Chip
+                              icon={<ShoppingCartIcon sx={{ fontSize: '14px !important' }} />}
+                              label={sub?.enableModuleVentes !== false ? 'Ventes: ON' : 'Ventes: OFF'}
+                              size="small"
+                              clickable
+                              onClick={() => handleToggleClientModule(comp, 'VENTES', !(sub?.enableModuleVentes !== false))}
+                              color={sub?.enableModuleVentes !== false ? 'success' : 'default'}
+                              variant={sub?.enableModuleVentes !== false ? 'filled' : 'outlined'}
+                              sx={{ fontWeight: 800, fontSize: '0.68rem', height: 24 }}
+                            />
+                            <Chip
+                              icon={<LocalShippingIcon sx={{ fontSize: '14px !important' }} />}
+                              label={sub?.enableModuleAchats !== false ? 'Achats: ON' : 'Achats: OFF'}
+                              size="small"
+                              clickable
+                              onClick={() => handleToggleClientModule(comp, 'ACHATS', !(sub?.enableModuleAchats !== false))}
+                              color={sub?.enableModuleAchats !== false ? 'primary' : 'default'}
+                              variant={sub?.enableModuleAchats !== false ? 'filled' : 'outlined'}
+                              sx={{ fontWeight: 800, fontSize: '0.68rem', height: 24 }}
+                            />
+                          </Box>
                         </TableCell>
                         <TableCell>
                           <Chip
@@ -1921,6 +2183,26 @@ export default function SuperAdminSaaS({
                   }
                   label="Badge Recommandé"
                 />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={editingPlan.allowModuleVentes !== false}
+                      onChange={e => setEditingPlan({ ...editingPlan, allowModuleVentes: e.target.checked })}
+                      color="success"
+                    />
+                  }
+                  label="Module Gestion des Ventes Complet"
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={editingPlan.allowModuleAchats !== false}
+                      onChange={e => setEditingPlan({ ...editingPlan, allowModuleAchats: e.target.checked })}
+                      color="primary"
+                    />
+                  }
+                  label="Module Gestion des Achats Complet"
+                />
               </Box>
 
               {/* Features list */}
@@ -2135,6 +2417,68 @@ export default function SuperAdminSaaS({
                 }}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
               />
+
+              {/* ERP Modules Per-Client Toggles */}
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2,
+                  borderRadius: 2.5,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  bgcolor: 'action.hover'
+                }}
+              >
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
+                  Accès aux Modules ERP pour ce Client :
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        color="success"
+                        checked={selectedCompanySub.subscription.enableModuleVentes !== false}
+                        onChange={e =>
+                          setSelectedCompanySub({
+                            ...selectedCompanySub,
+                            subscription: {
+                              ...selectedCompanySub.subscription,
+                              enableModuleVentes: e.target.checked
+                            }
+                          })
+                        }
+                      />
+                    }
+                    label={
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        Activer le module Gestion des Ventes Complet
+                      </Typography>
+                    }
+                  />
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        color="primary"
+                        checked={selectedCompanySub.subscription.enableModuleAchats !== false}
+                        onChange={e =>
+                          setSelectedCompanySub({
+                            ...selectedCompanySub,
+                            subscription: {
+                              ...selectedCompanySub.subscription,
+                              enableModuleAchats: e.target.checked
+                            }
+                          })
+                        }
+                      />
+                    }
+                    label={
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        Activer le module Gestion des Achats Complet
+                      </Typography>
+                    }
+                  />
+                </Box>
+              </Paper>
             </Box>
           </DialogContent>
 

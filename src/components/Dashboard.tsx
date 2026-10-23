@@ -97,7 +97,7 @@ export default React.memo(function Dashboard({
     try {
       const res = await fetch('/api/declarations-g50', {
         headers: { 
-          'Authorization': `Bearer ${token || 'demo-token-12345'}`,
+          'Authorization': `Bearer ${token || ''}`,
           'Accept': 'application/json'
         }
       });
