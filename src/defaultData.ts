@@ -197,7 +197,9 @@ export const DEFAULT_FACTURES: Facture[] = [
     totalTVA: 260300,
     totalTTC: 1630300,
     isAccounted: true,
-    journalEntryId: 'ecr-f1'
+    journalEntryId: 'ecr-f1',
+    bonMagasinId: 'bon-2',
+    bonMagasinNumero: 'BS-2026-001'
   },
   {
     id: 'f-2',
@@ -209,6 +211,8 @@ export const DEFAULT_FACTURES: Facture[] = [
     tiersNIS: '198516110005544',
     tiersRC: '16/00-5544332B15',
     tiersAI: '16010055443',
+    categorieAchat: '380',
+    compteAchat: '380',
     items: [
       { id: 'i-3', description: 'Composants électroniques divers', quantity: 200, unitPrice: 3500, tvaRate: 19 },
       { id: 'i-4', description: 'Frais de transport d\'importation', quantity: 1, unitPrice: 45000, tvaRate: 9 }
@@ -219,7 +223,9 @@ export const DEFAULT_FACTURES: Facture[] = [
     totalTVA: 137050, // 19% on 700000 + 9% on 45000 = 133000 + 4050 = 137050
     totalTTC: 882050,
     isAccounted: true,
-    journalEntryId: 'ecr-f2'
+    journalEntryId: 'ecr-f2',
+    bonMagasinId: 'bon-1',
+    bonMagasinNumero: 'BL-2026-001'
   },
   {
     id: 'f-3',
@@ -299,6 +305,31 @@ export const DEFAULT_BONS_MAGASIN: BonMagasin[] = [
     isAccounted: false,
     factureId: 'f-1',
     factureNumero: 'FACT-2026-001'
+  },
+  {
+    id: 'bon-3',
+    numero: 'BS-2026-002',
+    type: 'BS_VENTE',
+    date: '2026-06-27',
+    tiersNom: 'SARL Constantine Tech Services',
+    tiersNIF: '001425087654321',
+    tiersRC: '25/00-1122334B19',
+    depotNom: 'Magasin Central Alger',
+    magasinier: 'Ahmed K.',
+    motif: 'Livraison client suivant Commande BC-CLI-2026-002',
+    items: [
+      {
+        id: 'bmi-4',
+        description: 'Imprimante Laser Multifonction Réseau Recto-Verso',
+        quantity: 4,
+        unitPrice: 58000,
+        compteStock: '30',
+        compteContrepartie: '600'
+      }
+    ],
+    totalQuantite: 4,
+    totalHT: 232000,
+    isAccounted: false
   }
 ];
 
@@ -652,7 +683,9 @@ export const DEFAULT_COMMANDES_CLIENTS: CommandeClient[] = [
     totalHT: 232000,
     totalTVA: 44080,
     totalTTC: 276080,
-    statut: 'CONFIRMEE',
+    statut: 'LIVREE',
+    bonMagasinId: 'bon-3',
+    bonMagasinNumero: 'BS-2026-002',
     notes: 'Livraison urgente au siège social Nouvelle Ville Ali Mendjeli'
   }
 ];

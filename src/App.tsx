@@ -5,30 +5,28 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { DatabaseState, Compte, Facture, Ecriture, EnterpriseInfo, BonMagasin, EcritureLigne } from './types';
-const Dashboard = lazy(() => import('./components/Dashboard'));
-
-// Code-split heavy tabs to drastically speed up mobile rendering & reduce RAM usage
-const PlanComptable = lazy(() => import('./components/PlanComptable'));
-const Factures = lazy(() => import('./components/Factures'));
-const BonsMagasin = lazy(() => import('./components/BonsMagasin').then(m => ({ default: m.BonsMagasin })));
-const GestionVentes = lazy(() => import('./components/GestionVentes'));
-const GestionAchats = lazy(() => import('./components/GestionAchats'));
-const Ecritures = lazy(() => import('./components/Ecritures'));
-const GrandLivre = lazy(() => import('./components/GrandLivre'));
-const BilanTCR = lazy(() => import('./components/BilanTCR'));
-const G50 = lazy(() => import('./components/G50'));
-const G12 = lazy(() => import('./components/G12'));
-const Settings = lazy(() => import('./components/Settings'));
-const ThemesSettings = lazy(() => import('./components/ThemesSettings'));
-const AuditLogView = lazy(() => import('./components/AuditLogView'));
-const Companies = lazy(() => import('./components/Companies'));
-const Users = lazy(() => import('./components/Users'));
-const Tiers = lazy(() => import('./components/Tiers'));
-const SaaSPlans = lazy(() => import('./components/SaaSPlans'));
-const SuperAdminSaaS = lazy(() => import('./components/SuperAdminSaaS'));
-const InstallPWA = lazy(() => import('./components/InstallPWA'));
-const SupportTicketsDialog = lazy(() => import('./components/SupportTicketsDialog'));
-const MarketingLanding = lazy(() => import('./components/MarketingLanding').then(module => ({ default: module.MarketingLanding })));
+import Dashboard from './components/Dashboard';
+import PlanComptable from './components/PlanComptable';
+import Factures from './components/Factures';
+import { BonsMagasin } from './components/BonsMagasin';
+import GestionVentes from './components/GestionVentes';
+import GestionAchats from './components/GestionAchats';
+import Ecritures from './components/Ecritures';
+import GrandLivre from './components/GrandLivre';
+import BilanTCR from './components/BilanTCR';
+import G50 from './components/G50';
+import G12 from './components/G12';
+import Settings from './components/Settings';
+import ThemesSettings from './components/ThemesSettings';
+import AuditLogView from './components/AuditLogView';
+import Companies from './components/Companies';
+import Users from './components/Users';
+import Tiers from './components/Tiers';
+import SaaSPlans from './components/SaaSPlans';
+import SuperAdminSaaS from './components/SuperAdminSaaS';
+import InstallPWA from './components/InstallPWA';
+import SupportTicketsDialog from './components/SupportTicketsDialog';
+import { MarketingLanding } from './components/MarketingLanding';
 import { Building2 } from 'lucide-react';
 import UpgradePlanModal from './components/UpgradePlanModal';
 import { useI18n } from './i18n';
@@ -1558,6 +1556,11 @@ export default function App() {
             onComptabiliserFacture={handleComptabiliserFacture}
             onDeleteFacture={handleDeleteFacture}
             onAddOrUpdateBonMagasin={handleAddOrUpdateBonMagasin}
+            onGenerateBonFromFacture={handleGenerateBonFromFacture}
+            onSelectBonMagasin={(bonId) => {
+              setExternalViewBonId(bonId);
+              setActiveTab('BONS_MAGASIN');
+            }}
             onSaveVentesData={handleSaveVentesData}
             onNavigateToTab={setActiveTab}
           />
@@ -1595,6 +1598,11 @@ export default function App() {
             onComptabiliserFacture={handleComptabiliserFacture}
             onDeleteFacture={handleDeleteFacture}
             onAddOrUpdateBonMagasin={handleAddOrUpdateBonMagasin}
+            onGenerateBonFromFacture={handleGenerateBonFromFacture}
+            onSelectBonMagasin={(bonId) => {
+              setExternalViewBonId(bonId);
+              setActiveTab('BONS_MAGASIN');
+            }}
             onSaveAchatsData={handleSaveAchatsData}
             onNavigateToTab={setActiveTab}
           />

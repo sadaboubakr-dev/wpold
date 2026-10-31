@@ -1,0 +1,6 @@
+{
+  "summary":  "Plan d'implémentation pour ajouter la colonne Bon de Sortie (BS) / Bon de Réception (BL) avec aperçu modal direct et le flux complet de comptabilisation SCF (avec aperçu des écritures et statut de règlement auto) dans les listes de factures de Gestion des Ventes et Gestion des Achats.",
+  "updatedAt":  "2026-10-29T21:23:14.795970017Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

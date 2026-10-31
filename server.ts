@@ -3877,12 +3877,28 @@ function generateEcritureLines(facture: any) {
       credit: 0
     });
 
-    // Credit Ventes de marchandises / produits (Compte 700)
-    lines.push({
-      compteNumero: '700',
-      debit: 0,
-      credit: facture.totalHT
-    });
+    // Credit Ventes (Comptes 700, 701, 702, 704, 705, 706, 708...) regroupé par compte SCF
+    const accountsVenteHT: { [compte: string]: number } = {};
+    const defaultAccVente = facture.compteVente || facture.categorieVente || '700';
+    if (Array.isArray(facture.items) && facture.items.length > 0) {
+      for (const it of facture.items) {
+        const itemAcc = it.compteVente || it.categorieVente || defaultAccVente;
+        const itemHT = (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0);
+        accountsVenteHT[itemAcc] = (accountsVenteHT[itemAcc] || 0) + itemHT;
+      }
+    } else {
+      accountsVenteHT[defaultAccVente] = Number(facture.totalHT) || 0;
+    }
+
+    for (const [accNum, amountHT] of Object.entries(accountsVenteHT)) {
+      if (amountHT > 0) {
+        lines.push({
+          compteNumero: accNum,
+          debit: 0,
+          credit: amountHT
+        });
+      }
+    }
 
     // Credit TVA collectée (Compte 4457)
     if (facture.totalTVA > 0) {
@@ -5222,7 +5238,7 @@ app.post('/api/factures/scan', aiScanLimiter, upload.array('files', 10), async (
     // Retry logic with model fallbacks to mitigate temporary 503 Overloaded errors on specific model versions
     let response;
     let lastError: any = null;
-    const modelsToTry = ["gemini-3.8-flash", "gemini-2.5-flash"];
+    const modelsToTry = ["gemini-3.8-flash", "gemini-flash-latest"];
     
     for (const model of modelsToTry) {
       try {
@@ -5385,7 +5401,7 @@ app.post('/api/bons-magasin/scan', aiScanLimiter, upload.array('files', 10), asy
       }
     });
 
-    const modelsToTry = ["gemini-3.8-flash", "gemini-2.5-flash"];
+    const modelsToTry = ["gemini-3.8-flash", "gemini-flash-latest"];
     let response;
     let lastError: any = null;
 

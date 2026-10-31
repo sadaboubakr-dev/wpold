@@ -6,6 +6,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { BonMagasin, BonMagasinItem, Facture, Compte, EnterpriseInfo, EcritureLigne, ArticleCatalogue } from '../types';
 import { ConfirmationStockModal } from './ConfirmationStockModal';
+import { BonMagasinPrintPreviewModal } from './BonMagasinPrintPreviewModal';
 import { DEFAULT_CATALOGUE_ARTICLES } from '../defaultData';
 import { ProductQuickAddBar, ProductLineAutocompleteInput } from './ProductAutocomplete';
 import { TiersAutocompleteInput, useAvailableTiers, saveCustomTierToStorage } from './TiersAutocomplete';
@@ -2131,219 +2132,16 @@ export const BonsMagasin: React.FC<BonsMagasinProps> = ({
         </div>
       )}
 
-      {/* MODAL: Printable View Document */}
+      {/* MODAL: Official Printable View Document */}
       {selectedBonForView && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md overflow-y-auto"
-          onClick={() => {
+        <BonMagasinPrintPreviewModal
+          bon={selectedBonForView}
+          companyConfig={enterprise}
+          onClose={() => {
             setSelectedBonForView(null);
             if (onClearViewBonId) onClearViewBonId();
           }}
-        >
-          <div
-            className="relative w-full max-w-3xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700/80 rounded-3xl shadow-2xl overflow-hidden my-6 text-slate-900 dark:text-zinc-100"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Package className="w-5 h-5 text-primary" />
-                <h3 className="text-sm font-black text-slate-900 dark:text-zinc-100 uppercase tracking-wider">
-                  Document Officiel : {selectedBonForView.type === 'BL_ACHAT' ? "Bon d'Entrée d'Achat" : 'Bon de Sortie de Vente'}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-bold text-slate-800 dark:text-zinc-200 border border-slate-300 dark:border-zinc-700 flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Imprimer
-                </button>
-                <button
-                  onClick={() => {
-                    setSelectedBonForView(null);
-                    if (onClearViewBonId) onClearViewBonId();
-                  }}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Document Body (Printable format) */}
-            <div className="p-8 bg-white dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 space-y-6 max-h-[75vh] overflow-y-auto font-sans border-t border-slate-100 dark:border-zinc-800/80" id="printable-bon">
-              {/* Header */}
-              <div className="flex items-start justify-between border-b border-slate-200 dark:border-zinc-800 pb-6">
-                <div>
-                  <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-zinc-100">
-                    {enterprise?.nom || 'VOTRE ENTREPRISE'}
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{enterprise?.formeJuridique || 'SARL'}</p>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 space-y-0.5 mt-2">
-                    {enterprise?.nif && <div>NIF: {enterprise.nif}</div>}
-                    {enterprise?.nis && <div>NIS: {enterprise.nis}</div>}
-                    {enterprise?.rc && <div>RC: {enterprise.rc}</div>}
-                    {(enterprise?.ai || enterprise?.articleImposition) && <div>AI: {enterprise.ai || enterprise.articleImposition}</div>}
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <div className={`inline-block px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider border ${
-                    selectedBonForView.type === 'BL_ACHAT'
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
-                  }`}>
-                    {selectedBonForView.type === 'BL_ACHAT' ? "BON D'ENTRÉE (ACHAT)" : 'BON DE SORTIE (VENTE)'}
-                  </div>
-                  <div className="text-lg font-black font-mono mt-1 text-slate-900 dark:text-zinc-100">
-                    N° {selectedBonForView.numero}
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
-                    Date: {selectedBonForView.date}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                    Dépôt: {selectedBonForView.depotNom || 'Magasin Central'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Tiers Box */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800">
-                <span className="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase block mb-1">
-                  {selectedBonForView.type === 'BL_ACHAT' ? 'Fournisseur / Provenance :' : 'Client / Destinataire :'}
-                </span>
-                <div className="text-sm font-bold text-slate-900 dark:text-zinc-100">{selectedBonForView.tiersNom}</div>
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-2">
-                  {selectedBonForView.tiersNIF && <div>NIF: {selectedBonForView.tiersNIF}</div>}
-                  {selectedBonForView.tiersRC && <div>RC: {selectedBonForView.tiersRC}</div>}
-                </div>
-              </div>
-
-              {/* Linked Facture Notice & Direct Navigation */}
-              {(() => {
-                const linkedFacture = (factures || []).find(f => 
-                  (selectedBonForView.factureId && f.id === selectedBonForView.factureId) ||
-                  (selectedBonForView.factureNumero && f.numero === selectedBonForView.factureNumero) ||
-                  f.bonMagasinId === selectedBonForView.id
-                );
-                const linkedFacNumber = selectedBonForView.factureNumero || linkedFacture?.numero;
-                const linkedFacId = selectedBonForView.factureId || linkedFacture?.id;
-
-                if (linkedFacNumber || linkedFacId) {
-                  return (
-                    <div className="p-3.5 bg-purple-500/10 border border-purple-500/20 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
-                        <FileText className="w-4 h-4 shrink-0" />
-                        <div>
-                          <span className="font-bold">Facture {selectedBonForView.type === 'BL_ACHAT' ? "d'Achat" : "de Vente"} rattachée : </span>
-                          <span className="font-mono font-black">{linkedFacNumber || `ID: ${linkedFacId}`}</span>
-                        </div>
-                      </div>
-                      {selectFacture && linkedFacId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedBonForView(null);
-                            if (onClearViewBonId) onClearViewBonId();
-                            selectFacture(linkedFacId);
-                          }}
-                          className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm shrink-0 self-end sm:self-center hover:scale-105"
-                          title="Ouvrir le document de la facture pour consultation"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Consulter la Facture</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="p-3 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl flex items-center justify-between gap-3 text-xs text-slate-600 dark:text-zinc-400">
-                    <span className="text-[11px]">Ce bon n'est pas encore lié à une facture.</span>
-                    {onGenerateFactureFromBon && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setIsProcessingAction(selectedBonForView.id);
-                          try {
-                            await onGenerateFactureFromBon(selectedBonForView.id);
-                            setFeedbackMsg({
-                              type: 'success',
-                              text: `Facture générée avec succès pour le bon ${selectedBonForView.numero} !`
-                            });
-                          } finally {
-                            setIsProcessingAction(null);
-                          }
-                        }}
-                        className="px-3 py-1 bg-primary text-white rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>Générer la Facture</span>
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Table */}
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b-2 border-slate-300 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 uppercase text-[11px] font-bold">
-                    <th className="py-2.5 px-2">#</th>
-                    <th className="py-2.5 px-2">Désignation</th>
-                    <th className="py-2.5 px-2 text-center">Quantité</th>
-                    <th className="py-2.5 px-2 text-right">Prix Unit. HT</th>
-                    <th className="py-2.5 px-2 text-right">Montant HT</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800 font-mono">
-                  {selectedBonForView.items?.map((it, idx) => (
-                    <tr key={idx}>
-                      <td className="py-2.5 px-2 text-slate-400 dark:text-zinc-500">{idx + 1}</td>
-                      <td className="py-2.5 px-2 font-sans font-medium text-slate-800 dark:text-zinc-200">{it.description}</td>
-                      <td className="py-2.5 px-2 text-center text-slate-900 dark:text-zinc-100 font-bold">{it.quantity}</td>
-                      <td className="py-2.5 px-2 text-right text-slate-700 dark:text-zinc-300">{Number(it.unitPrice).toLocaleString('fr-DZ')} DA</td>
-                      <td className="py-2.5 px-2 text-right font-bold text-slate-900 dark:text-zinc-100">
-                        {(Number(it.quantity) * Number(it.unitPrice)).toLocaleString('fr-DZ')} DA
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t-2 border-slate-300 dark:border-zinc-700 font-bold">
-                    <td colSpan={2} className="py-3 px-2 uppercase text-slate-600 dark:text-zinc-400 text-[11px]">Totaux :</td>
-                    <td className="py-3 px-2 text-center font-mono text-slate-900 dark:text-zinc-100">{selectedBonForView.totalQuantite} u.</td>
-                    <td className="py-3 px-2 text-right text-slate-600 dark:text-zinc-400">Total HT :</td>
-                    <td className="py-3 px-2 text-right font-mono text-slate-900 dark:text-zinc-100">
-                      {Number(selectedBonForView.totalHT).toLocaleString('fr-DZ')} DA
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-
-              {/* Signatures */}
-              <div className="grid grid-cols-3 gap-6 pt-10 border-t border-slate-200 dark:border-zinc-800 text-center text-xs">
-                <div>
-                  <div className="font-bold text-slate-700 dark:text-zinc-400">Le Magasinier</div>
-                  <div className="h-16 border-b border-dashed border-slate-300 dark:border-zinc-700 mt-2"></div>
-                  <div className="text-[10px] text-slate-500 dark:text-zinc-500 mt-1">{selectedBonForView.magasinier || 'Signature'}</div>
-                </div>
-                <div>
-                  <div className="font-bold text-slate-700 dark:text-zinc-400">Le Transporteur</div>
-                  <div className="h-16 border-b border-dashed border-slate-300 dark:border-zinc-700 mt-2"></div>
-                  <div className="text-[10px] text-slate-500 dark:text-zinc-500 mt-1">Visa & Date</div>
-                </div>
-                <div>
-                  <div className="font-bold text-slate-700 dark:text-zinc-400">Le Réceptionnaire</div>
-                  <div className="h-16 border-b border-dashed border-slate-300 dark:border-zinc-700 mt-2"></div>
-                  <div className="text-[10px] text-slate-500 dark:text-zinc-500 mt-1">Cachet & Signature</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        />
       )}
 
       {/* MODAL: Confirmation Stock Accounting Verification */}

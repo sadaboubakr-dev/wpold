@@ -34,12 +34,23 @@ import {
   Sparkles,
   Filter,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Download,
+  PlusCircle,
+  BookCheck,
+  CheckCircle,
+  Tag,
+  ShieldCheck,
+  AlertCircle
 } from 'lucide-react';
 import { DEFAULT_CATALOGUE_ARTICLES, DEFAULT_DEVIS_CLIENTS, DEFAULT_COMMANDES_CLIENTS, DEFAULT_REGLEMENTS_CLIENTS } from '../defaultData';
 import { ProductQuickAddBar, ProductLineAutocompleteInput } from './ProductAutocomplete';
 import { TiersAutocompleteInput, useAvailableTiers, saveCustomTierToStorage } from './TiersAutocomplete';
-import { FacturePrintPreviewModal } from './FacturePrintPreviewModal';
+import { FacturePrintPreviewModal, downloadFactureAsPDF, numberToFrenchWordsDZD } from './FacturePrintPreviewModal';
+import { BonMagasinPrintPreviewModal } from './BonMagasinPrintPreviewModal';
+import { AiInvoiceScannerBox } from './AiInvoiceScannerBox';
+import { ConfirmationComptabilisationModal } from './ConfirmationComptabilisationModal';
+import { SCF_CATEGORIES_VENTE, getCategorieVente, genererPropositionsEcritures } from '../utils/factureEcrituresHelper';
 
 interface GestionVentesProps {
   factures: Facture[];
@@ -54,6 +65,8 @@ interface GestionVentesProps {
   onComptabiliserFacture: (id: string) => Promise<boolean>;
   onDeleteFacture: (id: string) => Promise<boolean>;
   onAddOrUpdateBonMagasin: (bon: BonMagasin, options?: any) => Promise<boolean>;
+  onGenerateBonFromFacture?: (factureId: string) => Promise<boolean>;
+  onSelectBonMagasin?: (bonId: string) => void;
   onSaveVentesData: (payload: {
     catalogueArticles?: ArticleCatalogue[];
     devisClients?: DevisClient[];
@@ -77,6 +90,8 @@ export default function GestionVentes({
   onComptabiliserFacture,
   onDeleteFacture,
   onAddOrUpdateBonMagasin,
+  onGenerateBonFromFacture,
+  onSelectBonMagasin,
   onSaveVentesData,
   onNavigateToTab
 }: GestionVentesProps) {
@@ -157,14 +172,189 @@ export default function GestionVentes({
   const [editingDevis, setEditingDevis] = useState<DevisClient | null>(null);
   const [previewDevis, setPreviewDevis] = useState<DevisClient | null>(null);
 
-  // 2. Commande Client Modal
+  // 2. Commande Client Modal & Bon de Sortie Preview Modal
   const [isCommandeModalOpen, setIsCommandeModalOpen] = useState(false);
   const [editingCommande, setEditingCommande] = useState<CommandeClient | null>(null);
+  const [previewBonSortieData, setPreviewBonSortieData] = useState<{
+    bon: BonMagasin;
+    commandeNumero?: string;
+    autoPrint?: boolean;
+  } | null>(null);
 
-  // 3. Facture Vente Inline Collapsible Form & Print Preview
+  // 3. Facture Vente Inline Collapsible Form & Print Preview & SCF Accounting Modal
   const [isFactureModalOpen, setIsFactureModalOpen] = useState(false);
   const [previewFactureData, setPreviewFactureData] = useState<{ facture: Facture; autoPrint?: boolean } | null>(null);
+  const [factureToComptabilise, setFactureToComptabilise] = useState<Facture | null>(null);
+  const [isProcessingComptabiliser, setIsProcessingComptabiliser] = useState<string | null>(null);
+  const [generatingBonForFactureId, setGeneratingBonForFactureId] = useState<string | null>(null);
   const factureFormRef = React.useRef<HTMLDivElement>(null);
+
+  const findLinkedBonSortieForFacture = (fac: Facture): BonMagasin | undefined => {
+    const directBon = (bonsMagasin || []).find(
+      b =>
+        (fac.bonMagasinId && b.id === fac.bonMagasinId) ||
+        (fac.bonMagasinNumero && b.numero === fac.bonMagasinNumero) ||
+        b.factureId === fac.id ||
+        (b.factureNumero && b.factureNumero === fac.numero)
+    );
+    if (directBon) return directBon;
+
+    const linkedCmd = commandesList.find(
+      c => c.factureId === fac.id || (c.factureNumero && c.factureNumero === fac.numero)
+    );
+    if (linkedCmd) {
+      const cmdBon = (bonsMagasin || []).find(
+        b =>
+          (linkedCmd.bonMagasinId && b.id === linkedCmd.bonMagasinId) ||
+          (linkedCmd.bonMagasinNumero && b.numero === linkedCmd.bonMagasinNumero)
+      );
+      if (cmdBon) return cmdBon;
+    }
+
+    if (fac.bonMagasinNumero) {
+      const totalQuantite = (fac.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+      return {
+        id: fac.bonMagasinId || `bs-${fac.id}`,
+        numero: fac.bonMagasinNumero,
+        type: 'BS_VENTE',
+        date: fac.date,
+        tiersNom: fac.tiersNom,
+        tiersNIF: fac.tiersNIF,
+        tiersNIS: fac.tiersNIS,
+        tiersRC: fac.tiersRC,
+        tiersAI: fac.tiersAI,
+        depotNom: 'Magasin Central Alger',
+        magasinier: 'Ahmed K.',
+        motif: `Livraison client suivant Facture ${fac.numero}`,
+        items: (fac.items || []).map((it, idx) => ({
+          id: it.id || `bmi-fac-${idx}`,
+          description: it.description,
+          quantity: Number(it.quantity) || 1,
+          unitPrice: Number(it.unitPrice) || 0,
+          compteStock: '30',
+          compteContrepartie: '600'
+        })),
+        totalQuantite,
+        totalHT: fac.totalHT,
+        isAccounted: fac.isAccounted,
+        factureId: fac.id,
+        factureNumero: fac.numero
+      };
+    }
+
+    return undefined;
+  };
+
+  const handleGenerateBSForFacture = async (fac: Facture) => {
+    setGeneratingBonForFactureId(fac.id);
+    try {
+      const bsNum = `BS-${new Date().getFullYear()}-${String(bonsSortie.length + 1).padStart(3, '0')}`;
+      const totalQuantite = (fac.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+      const newBon: BonMagasin = {
+        id: `bs-${Date.now()}`,
+        numero: bsNum,
+        type: 'BS_VENTE',
+        date: fac.date || new Date().toISOString().slice(0, 10),
+        tiersNom: fac.tiersNom,
+        tiersNIF: fac.tiersNIF,
+        tiersNIS: fac.tiersNIS,
+        tiersRC: fac.tiersRC,
+        tiersAI: fac.tiersAI,
+        depotNom: 'Magasin Central Alger',
+        magasinier: 'Ahmed K.',
+        motif: `Sortie de stock suivant Facture ${fac.numero}`,
+        items: (fac.items || []).map((it, idx) => ({
+          id: `bmi-${Date.now()}-${idx}`,
+          description: it.description,
+          quantity: Number(it.quantity) || 1,
+          unitPrice: Number(it.unitPrice) || 0,
+          compteStock: '30',
+          compteContrepartie: '600'
+        })),
+        totalQuantite,
+        totalHT: fac.totalHT,
+        isAccounted: false,
+        factureId: fac.id,
+        factureNumero: fac.numero
+      };
+
+      if (onGenerateBonFromFacture) {
+        const ok = await onGenerateBonFromFacture(fac.id);
+        if (ok) {
+          showToast(`Bon de Sortie généré avec succès pour la facture ${fac.numero} !`);
+          setPreviewBonSortieData({ bon: newBon });
+          return;
+        }
+      }
+
+      const ok = await onAddOrUpdateBonMagasin(newBon);
+      if (ok) {
+        await onAddOrUpdateFacture(
+          { ...fac, bonMagasinId: newBon.id, bonMagasinNumero: newBon.numero },
+          { linkBonMagasinId: newBon.id }
+        );
+        showToast(`Bon de Sortie ${bsNum} généré et lié à la facture ${fac.numero} !`);
+        setPreviewBonSortieData({ bon: newBon });
+      }
+    } finally {
+      setGeneratingBonForFactureId(null);
+    }
+  };
+
+  const [pendingAuditFactureVente, setPendingAuditFactureVente] = useState<{
+    facture: Facture;
+    isEditing: boolean;
+    generateBS: boolean;
+  } | null>(null);
+
+  const handleConfirmComptabilisationVente = async () => {
+    if (!factureToComptabilise || isProcessingComptabiliser) return;
+
+    // Cas 1 : Confirmation de l'audit avant enregistrement d'une nouvelle facture ou modification
+    if (pendingAuditFactureVente && pendingAuditFactureVente.facture.id === factureToComptabilise.id) {
+      setIsProcessingComptabiliser(factureToComptabilise.id);
+      try {
+        const ok = await onAddOrUpdateFacture(pendingAuditFactureVente.facture, {
+          generateBonMagasin: !pendingAuditFactureVente.isEditing && pendingAuditFactureVente.generateBS,
+          depotNom: 'Magasin Central'
+        });
+        if (ok) {
+          setFactureToComptabilise(null);
+          setPendingAuditFactureVente(null);
+          setIsFactureModalOpen(false);
+          showToast(
+            pendingAuditFactureVente.isEditing
+              ? `Facture de vente ${pendingAuditFactureVente.facture.numero} modifiée et écritures SCF validées après audit !`
+              : `Facture de vente ${pendingAuditFactureVente.facture.numero} créée et écritures SCF comptabilisées après audit !`
+          );
+        } else {
+          showToast('Erreur lors de l\'enregistrement et de la comptabilisation.', 'error');
+        }
+      } finally {
+        setIsProcessingComptabiliser(null);
+      }
+      return;
+    }
+
+    // Cas 2 : Comptabilisation d'une facture brouillon existante depuis la liste
+    if (factureToComptabilise.isAccounted) {
+      setFactureToComptabilise(null);
+      return;
+    }
+    const target = factureToComptabilise;
+    setIsProcessingComptabiliser(target.id);
+    try {
+      const ok = await onComptabiliserFacture(target.id);
+      if (ok) {
+        showToast(`Facture ${target.numero} comptabilisée et écritures SCF générées avec succès !`);
+        setFactureToComptabilise(null);
+      } else {
+        showToast('Erreur lors de la comptabilisation de la facture.', 'error');
+      }
+    } finally {
+      setIsProcessingComptabiliser(null);
+    }
+  };
 
   const availableTiers = useAvailableTiers({
     factures,
@@ -182,6 +372,7 @@ export default function GestionVentes({
     tiersNIS: string;
     tiersRC: string;
     tiersAI: string;
+    categorieVente: string;
     paymentMethod: 'CASH' | 'BANK' | 'CREDIT';
     isAccounted: boolean;
     generateBS: boolean;
@@ -194,11 +385,14 @@ export default function GestionVentes({
     tiersNIS: '',
     tiersRC: '',
     tiersAI: '',
+    categorieVente: '700',
     paymentMethod: 'CREDIT',
     isAccounted: true,
     generateBS: true,
-    items: [{ id: 'it-1', description: '', quantity: 1, unitPrice: 0, tvaRate: 19 }]
+    items: [{ id: 'it-1', description: '', quantity: 1, unitPrice: 0, tvaRate: 19, categorieVente: '700', compteVente: '700' }]
   });
+
+  const scanVenteInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleOpenNewFactureSection = () => {
     if (activeSubTab !== 'FACTURES') {
@@ -216,10 +410,11 @@ export default function GestionVentes({
       tiersNIS: '',
       tiersRC: '',
       tiersAI: '',
+      categorieVente: '700',
       paymentMethod: 'CREDIT',
       isAccounted: true,
       generateBS: true,
-      items: [{ id: `it-${Date.now()}`, description: '', quantity: 1, unitPrice: 0, tvaRate: 19 }]
+      items: [{ id: `it-${Date.now()}`, description: '', quantity: 1, unitPrice: 0, tvaRate: 19, categorieVente: '700', compteVente: '700' }]
     });
     setIsFactureModalOpen(true);
     setTimeout(() => {
@@ -227,10 +422,39 @@ export default function GestionVentes({
     }, 80);
   };
 
+  const handleOpenAiScanVente = () => {
+    if (activeSubTab !== 'FACTURES') {
+      setActiveSubTab('FACTURES');
+    }
+    if (!isFactureModalOpen) {
+      setNewFactureForm({
+        id: undefined,
+        numero: `FV-${new Date().getFullYear()}-${String(facturesVente.length + 1).padStart(3, '0')}`,
+        date: new Date().toISOString().slice(0, 10),
+        tiersNom: '',
+        tiersNIF: '',
+        tiersNIS: '',
+        tiersRC: '',
+        tiersAI: '',
+        categorieVente: '700',
+        paymentMethod: 'CREDIT',
+        isAccounted: true,
+        generateBS: true,
+        items: [{ id: `it-${Date.now()}`, description: '', quantity: 1, unitPrice: 0, tvaRate: 19, categorieVente: '700', compteVente: '700' }]
+      });
+      setIsFactureModalOpen(true);
+    }
+    setTimeout(() => {
+      factureFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      scanVenteInputRef.current?.click();
+    }, 120);
+  };
+
   const handleEditFactureVente = (fac: Facture) => {
     if (activeSubTab !== 'FACTURES') {
       setActiveSubTab('FACTURES');
     }
+    const defaultCat = fac.categorieVente || fac.compteVente || fac.items?.[0]?.compteVente || fac.items?.[0]?.categorieVente || '700';
     setNewFactureForm({
       id: fac.id,
       numero: fac.numero,
@@ -240,10 +464,17 @@ export default function GestionVentes({
       tiersNIS: fac.tiersNIS || '',
       tiersRC: fac.tiersRC || '',
       tiersAI: fac.tiersAI || '',
+      categorieVente: defaultCat,
       paymentMethod: fac.paymentMethod,
       isAccounted: fac.isAccounted,
       generateBS: false,
-      items: fac.items.length > 0 ? fac.items.map(it => ({ ...it })) : [{ id: `it-${Date.now()}`, description: '', quantity: 1, unitPrice: 0, tvaRate: 19 }]
+      items: fac.items.length > 0
+        ? fac.items.map(it => ({
+            ...it,
+            categorieVente: it.categorieVente || it.compteVente || defaultCat,
+            compteVente: it.compteVente || it.categorieVente || defaultCat
+          }))
+        : [{ id: `it-${Date.now()}`, description: '', quantity: 1, unitPrice: 0, tvaRate: 19, categorieVente: defaultCat, compteVente: defaultCat }]
     });
     setIsFactureModalOpen(true);
     setTimeout(() => {
@@ -338,6 +569,35 @@ export default function GestionVentes({
 
   const handleConvertDevisToCommande = async (devis: DevisClient) => {
     const cmdNum = `BC-CLI-${new Date().getFullYear()}-${String(commandesList.length + 1).padStart(3, '0')}`;
+    const bsNum = `BS-${new Date().getFullYear()}-${String(bonsSortie.length + 1).padStart(3, '0')}`;
+    const totalQuantite = devis.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+    const newBon: BonMagasin = {
+      id: `bs-${Date.now()}`,
+      numero: bsNum,
+      type: 'BS_VENTE',
+      date: new Date().toISOString().slice(0, 10),
+      tiersNom: devis.clientNom,
+      tiersNIF: devis.clientNIF,
+      tiersNIS: devis.clientNIS,
+      tiersRC: devis.clientRC,
+      tiersAI: devis.clientAI,
+      depotNom: 'Magasin Central Alger',
+      magasinier: 'Ahmed K.',
+      motif: `Livraison client suivant Commande ${cmdNum}`,
+      items: devis.items.map(it => ({
+        id: `bmi-${Math.random().toString(36).slice(2, 8)}`,
+        description: it.description,
+        quantity: Number(it.quantity) || 1,
+        unitPrice: Number(it.unitPrice) || 0,
+        compteStock: '30',
+        compteContrepartie: '600'
+      })),
+      totalQuantite,
+      totalHT: devis.totalHT,
+      isAccounted: false
+    };
+    await onAddOrUpdateBonMagasin(newBon);
+
     const newCmd: CommandeClient = {
       id: `cmd-c-${Date.now()}`,
       numero: cmdNum,
@@ -352,14 +612,16 @@ export default function GestionVentes({
       totalHT: devis.totalHT,
       totalTVA: devis.totalTVA,
       totalTTC: devis.totalTTC,
-      statut: 'CONFIRMEE',
+      statut: 'LIVREE',
       devisId: devis.id,
+      bonMagasinId: newBon.id,
+      bonMagasinNumero: bsNum,
       notes: `Générée depuis le Devis ${devis.numero}`
     };
     const updatedDevis = devisList.map(d => (d.id === devis.id ? { ...d, statut: 'CONVERTI' as const, commandeId: newCmd.id } : d));
     const updatedCommandes = [newCmd, ...commandesList];
     await onSaveVentesData({ devisClients: updatedDevis, commandesClients: updatedCommandes });
-    showToast(`Devis ${devis.numero} converti en Commande Client ${cmdNum} !`);
+    showToast(`Devis ${devis.numero} converti en Commande Client ${cmdNum} avec Bon de Sortie ${bsNum} !`);
     setActiveSubTab('COMMANDES');
   };
 
@@ -420,26 +682,116 @@ export default function GestionVentes({
     setIsCommandeModalOpen(true);
   };
 
+  const resolveBonSortieForCommande = (cmd: CommandeClient, index = 0): BonMagasin => {
+    const existing = bonsSortie.find(
+      b =>
+        (cmd.bonMagasinId && b.id === cmd.bonMagasinId) ||
+        (cmd.bonMagasinNumero && b.numero === cmd.bonMagasinNumero) ||
+        (cmd.factureId && b.factureId === cmd.factureId) ||
+        (b.motif && b.motif.includes(cmd.numero))
+    );
+    if (existing) return existing;
+
+    const derivedBsNum =
+      cmd.bonMagasinNumero ||
+      (cmd.numero.startsWith('BC-CLI-')
+        ? cmd.numero.replace(/^BC-CLI-/, 'BS-')
+        : `BS-${new Date().getFullYear()}-${String(index + 1).padStart(3, '0')}`);
+
+    const totalQuantite = cmd.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+    return {
+      id: cmd.bonMagasinId || `bs-${cmd.id}`,
+      numero: derivedBsNum,
+      type: 'BS_VENTE',
+      date: cmd.dateLivraisonPrevue || cmd.date,
+      tiersNom: cmd.clientNom,
+      tiersNIF: cmd.clientNIF,
+      tiersNIS: cmd.clientNIS,
+      tiersRC: cmd.clientRC,
+      tiersAI: cmd.clientAI,
+      depotNom: 'Magasin Central Alger',
+      magasinier: 'Ahmed K.',
+      motif: `Livraison client suivant Commande ${cmd.numero}`,
+      items: cmd.items.map((it, idx) => ({
+        id: it.id || `bmi-${idx}`,
+        description: it.description,
+        quantity: Number(it.quantity) || 1,
+        unitPrice: Number(it.unitPrice) || 0,
+        compteStock: '30',
+        compteContrepartie: '600'
+      })),
+      totalQuantite,
+      totalHT: cmd.totalHT,
+      isAccounted: cmd.statut === 'FACTUREE',
+      factureId: cmd.factureId,
+      factureNumero: cmd.factureNumero
+    };
+  };
+
   const handleSaveCommande = async () => {
     if (!editingCommande || !editingCommande.clientNom.trim()) {
       showToast('Veuillez renseigner le client de la commande.', 'error');
       return;
     }
     const { totalHT, totalTVA, totalTTC } = computeTotals(editingCommande.items);
-    const finalCmd: CommandeClient = { ...editingCommande, totalHT, totalTVA, totalTTC };
+    let bonId = editingCommande.bonMagasinId;
+    let bonNum = editingCommande.bonMagasinNumero;
+
+    if (!bonNum) {
+      bonNum = editingCommande.numero.startsWith('BC-CLI-')
+        ? editingCommande.numero.replace(/^BC-CLI-/, 'BS-')
+        : `BS-${new Date().getFullYear()}-${String(bonsSortie.length + 1).padStart(3, '0')}`;
+      bonId = `bs-${Date.now()}`;
+      const totalQuantite = editingCommande.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+      const newBon: BonMagasin = {
+        id: bonId,
+        numero: bonNum,
+        type: 'BS_VENTE',
+        date: editingCommande.date,
+        tiersNom: editingCommande.clientNom,
+        tiersNIF: editingCommande.clientNIF,
+        tiersNIS: editingCommande.clientNIS,
+        tiersRC: editingCommande.clientRC,
+        tiersAI: editingCommande.clientAI,
+        depotNom: 'Magasin Central Alger',
+        magasinier: 'Ahmed K.',
+        motif: `Livraison client suivant Commande ${editingCommande.numero}`,
+        items: editingCommande.items.map(it => ({
+          id: `bmi-${Math.random().toString(36).slice(2, 8)}`,
+          description: it.description,
+          quantity: Number(it.quantity) || 1,
+          unitPrice: Number(it.unitPrice) || 0,
+          compteStock: '30',
+          compteContrepartie: '600'
+        })),
+        totalQuantite,
+        totalHT,
+        isAccounted: false
+      };
+      await onAddOrUpdateBonMagasin(newBon);
+    }
+
+    const finalCmd: CommandeClient = {
+      ...editingCommande,
+      totalHT,
+      totalTVA,
+      totalTTC,
+      bonMagasinId: bonId,
+      bonMagasinNumero: bonNum
+    };
     const exists = commandesList.some(c => c.id === finalCmd.id);
     const updated = exists ? commandesList.map(c => (c.id === finalCmd.id ? finalCmd : c)) : [finalCmd, ...commandesList];
     await onSaveVentesData({ commandesClients: updated });
     setIsCommandeModalOpen(false);
     setEditingCommande(null);
-    showToast(`Commande Client ${finalCmd.numero} enregistrée.`);
+    showToast(`Commande Client ${finalCmd.numero} enregistrée avec Bon de Sortie lié (${bonNum}).`);
   };
 
   const handleGenerateBSFromCommande = async (cmd: CommandeClient) => {
-    const bsNum = `BS-${new Date().getFullYear()}-${String(bonsSortie.length + 1).padStart(3, '0')}`;
+    const bsNum = cmd.bonMagasinNumero || `BS-${new Date().getFullYear()}-${String(bonsSortie.length + 1).padStart(3, '0')}`;
     const totalQuantite = cmd.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
     const newBon: BonMagasin = {
-      id: `bs-${Date.now()}`,
+      id: cmd.bonMagasinId || `bs-${Date.now()}`,
       numero: bsNum,
       type: 'BS_VENTE',
       date: new Date().toISOString().slice(0, 10),
@@ -449,6 +801,7 @@ export default function GestionVentes({
       tiersRC: cmd.clientRC,
       tiersAI: cmd.clientAI,
       depotNom: 'Magasin Central Alger',
+      magasinier: 'Ahmed K.',
       motif: `Livraison client suivant Commande ${cmd.numero}`,
       items: cmd.items.map(it => ({
         id: `bmi-${Math.random().toString(36).slice(2, 8)}`,
@@ -469,6 +822,7 @@ export default function GestionVentes({
       );
       await onSaveVentesData({ commandesClients: updatedCmds });
       showToast(`Bon de Sortie / Livraison ${bsNum} généré avec succès !`);
+      setPreviewBonSortieData({ bon: newBon, commandeNumero: cmd.numero });
     }
   };
 
@@ -509,13 +863,19 @@ export default function GestionVentes({
     }
   };
 
-  // --- CREATE OR UPDATE FACTURE VENTE DIRECTLY ---
-  const handleSaveNewFactureVente = async () => {
+  // --- CREATE OR UPDATE FACTURE VENTE (WITH AUDIT BEFORE CONFIRMATION IF ACCOUNTED) ---
+  const handleSaveNewFactureVente = async (forceDraft?: boolean) => {
     if (!newFactureForm.tiersNom.trim()) {
       showToast('Veuillez saisir le nom du client.', 'error');
       return;
     }
-    const validItems = newFactureForm.items.filter(i => i.description.trim() !== '');
+    const validItems = newFactureForm.items
+      .filter(i => i.description.trim() !== '')
+      .map(i => ({
+        ...i,
+        categorieVente: i.categorieVente || newFactureForm.categorieVente || '700',
+        compteVente: i.compteVente || i.categorieVente || newFactureForm.categorieVente || '700'
+      }));
     if (validItems.length === 0) {
       showToast('Veuillez ajouter au moins une ligne d\'article.', 'error');
       return;
@@ -532,6 +892,9 @@ export default function GestionVentes({
 
     const { totalHT, totalTVA, timbre, totalTTC } = computeTotals(validItems, newFactureForm.paymentMethod);
     const isEditing = Boolean(newFactureForm.id);
+    const shouldAccount = forceDraft ? false : newFactureForm.isAccounted;
+    const existingFacture = isEditing ? facturesVente.find(f => f.id === newFactureForm.id) : undefined;
+
     const facturePayload: Facture = {
       id: newFactureForm.id || `fv-${Date.now()}`,
       numero: newFactureForm.numero,
@@ -542,14 +905,33 @@ export default function GestionVentes({
       tiersNIS: newFactureForm.tiersNIS || undefined,
       tiersRC: newFactureForm.tiersRC || undefined,
       tiersAI: newFactureForm.tiersAI || undefined,
+      categorieVente: newFactureForm.categorieVente || '700',
+      compteVente: newFactureForm.categorieVente || '700',
       items: validItems,
       paymentMethod: newFactureForm.paymentMethod,
       timbre,
       totalHT,
       totalTVA,
       totalTTC,
-      isAccounted: newFactureForm.isAccounted
+      isAccounted: shouldAccount,
+      journalEntryId: existingFacture?.journalEntryId,
+      paymentJournalEntryId: existingFacture?.paymentJournalEntryId,
+      bonMagasinId: existingFacture?.bonMagasinId,
+      bonMagasinNumero: existingFacture?.bonMagasinNumero
     };
+
+    // Avant la comptabilisation, ouvrir l'aperçu de la liste des écritures dans l'Audit avant confirmation !
+    if (shouldAccount) {
+      setPendingAuditFactureVente({
+        facture: facturePayload,
+        isEditing,
+        generateBS: newFactureForm.generateBS
+      });
+      setFactureToComptabilise(facturePayload);
+      return;
+    }
+
+    // Si enregistrement en Brouillon (non comptabilisée), enregistrer directement
     const ok = await onAddOrUpdateFacture(facturePayload, {
       generateBonMagasin: !isEditing && newFactureForm.generateBS,
       depotNom: 'Magasin Central'
@@ -558,8 +940,8 @@ export default function GestionVentes({
       setIsFactureModalOpen(false);
       showToast(
         isEditing
-          ? `Facture de vente ${facturePayload.numero} modifiée avec succès.`
-          : `Facture de vente ${facturePayload.numero} enregistrée.`
+          ? `Facture de vente ${facturePayload.numero} enregistrée en Brouillon.`
+          : `Facture de vente ${facturePayload.numero} créée en Brouillon (non comptabilisée).`
       );
     }
   };
@@ -713,6 +1095,14 @@ export default function GestionVentes({
             >
               <ShoppingCart className="w-4 h-4 text-blue-600" />
               <span>Nouvelle Commande</span>
+            </button>
+            <button
+              onClick={handleOpenAiScanVente}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Scanner une facture de vente (Image ou PDF) avec l'IA Gemini"
+            >
+              <Sparkles className="w-4 h-4 text-indigo-600" />
+              <span>Scanner Facture par IA</span>
             </button>
             <button
               onClick={handleOpenNewFactureSection}
@@ -1171,52 +1561,63 @@ export default function GestionVentes({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {commandesList.map(cmd => (
-                  <tr key={cmd.id} className="hover:bg-slate-50/80">
-                    <td className="py-3 px-3 font-mono font-bold text-slate-900">{cmd.numero}</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">
-                      {cmd.date} {cmd.dateLivraisonPrevue && <span className="text-slate-400">· Liv: {cmd.dateLivraisonPrevue}</span>}
-                    </td>
-                    <td className="py-3 px-3 font-semibold text-slate-900">{cmd.clientNom}</td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums">{cmd.totalHT.toLocaleString('fr-DZ')} DZD</td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-slate-900">{cmd.totalTTC.toLocaleString('fr-DZ')} DZD</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">
-                      {cmd.bonMagasinNumero ? (
-                        <span className="text-emerald-700 font-semibold">{cmd.bonMagasinNumero}</span>
-                      ) : (
-                        <span className="text-slate-400">Non livré</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className={`font-semibold ${
-                        cmd.statut === 'FACTUREE' ? 'text-emerald-700' :
-                        cmd.statut === 'LIVREE' ? 'text-blue-700' : 'text-amber-700'
-                      }`}>
-                        {cmd.statut}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        {!cmd.bonMagasinId && (
+                {commandesList.map((cmd, idx) => {
+                  const linkedBon = resolveBonSortieForCommande(cmd, idx);
+                  return (
+                    <tr key={cmd.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 px-3 font-mono font-bold text-slate-900">{cmd.numero}</td>
+                      <td className="py-3 px-3 font-mono text-slate-600">
+                        {cmd.date} {cmd.dateLivraisonPrevue && <span className="text-slate-400">· Liv: {cmd.dateLivraisonPrevue}</span>}
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-slate-900">{cmd.clientNom}</td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums">{cmd.totalHT.toLocaleString('fr-DZ')} DZD</td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-slate-900">{cmd.totalTTC.toLocaleString('fr-DZ')} DZD</td>
+                      <td className="py-3 px-3 font-mono">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewBonSortieData({ bon: linkedBon, commandeNumero: cmd.numero })}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs transition-all cursor-pointer group"
+                          title={`Cliquer pour ouvrir et voir le Bon de Sortie ${linkedBon.numero}`}
+                        >
+                          <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="underline decoration-emerald-400/70 underline-offset-2 group-hover:decoration-emerald-700">
+                            {linkedBon.numero}
+                          </span>
+                          <Eye className="w-3.5 h-3.5 text-emerald-600 opacity-75 group-hover:opacity-100 shrink-0" />
+                        </button>
+                      </td>
+                      <td className="py-3 px-3">
+                        <span className={`font-semibold ${
+                          cmd.statut === 'FACTUREE' ? 'text-emerald-700' :
+                          cmd.statut === 'LIVREE' ? 'text-blue-700' : 'text-amber-700'
+                        }`}>
+                          {cmd.statut}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
-                            onClick={() => handleGenerateBSFromCommande(cmd)}
-                            className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap cursor-pointer"
+                            type="button"
+                            onClick={() => setPreviewBonSortieData({ bon: linkedBon, commandeNumero: cmd.numero })}
+                            className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                            title="Voir et imprimer le Bon de Sortie (BS)"
                           >
-                            + Générer BS
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Voir BS</span>
                           </button>
-                        )}
-                        {cmd.statut !== 'FACTUREE' && (
-                          <button
-                            onClick={() => handleConvertCommandeToFacture(cmd)}
-                            className="px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap cursor-pointer"
-                          >
-                            → Facturer
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {cmd.statut !== 'FACTUREE' && (
+                            <button
+                              onClick={() => handleConvertCommandeToFacture(cmd)}
+                              className="px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap cursor-pointer"
+                            >
+                              → Facturer
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1232,14 +1633,13 @@ export default function GestionVentes({
               <p className="text-xs text-slate-500">Débit 411 Clients / Crédit 700-704 Ventes / Crédit 4457 TVA Collectée</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {onNavigateToTab && (
-                <button
-                  onClick={() => onNavigateToTab('FACTURES')}
-                  className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl whitespace-nowrap cursor-pointer"
-                >
-                  Ouvrir Vue Facturier Complet & Scan IA
-                </button>
-              )}
+              <button
+                onClick={handleOpenAiScanVente}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-indigo-600" />
+                <span>Scanner Facture par IA</span>
+              </button>
               <button
                 onClick={handleOpenNewFactureSection}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm whitespace-nowrap cursor-pointer transition-all"
@@ -1273,7 +1673,7 @@ export default function GestionVentes({
                         : `Ajouter une Nouvelle Facture de Vente (${newFactureForm.numero})`}
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Tapez la 1ère lettre du client pour voir les suggestions ou ajoutez un nouveau client directement
+                      Scannez votre facture par IA, ou tapez la 1ère lettre du client pour voir les suggestions
                     </p>
                   </div>
                 </div>
@@ -1284,6 +1684,26 @@ export default function GestionVentes({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              {/* SCAN INTELLIGENT PAR IA (GEMINI) */}
+              <AiInvoiceScannerBox
+                mode="VENTE"
+                fileInputRef={scanVenteInputRef}
+                onScanResult={scanned => {
+                  setNewFactureForm(prev => ({
+                    ...prev,
+                    numero: scanned.numero || prev.numero,
+                    date: scanned.date || prev.date,
+                    tiersNom: scanned.tiersNom || prev.tiersNom,
+                    tiersNIF: scanned.tiersNIF ?? prev.tiersNIF,
+                    tiersNIS: scanned.tiersNIS ?? prev.tiersNIS,
+                    tiersRC: scanned.tiersRC ?? prev.tiersRC,
+                    tiersAI: scanned.tiersAI ?? prev.tiersAI,
+                    paymentMethod: scanned.paymentMethod || prev.paymentMethod,
+                    items: scanned.items && scanned.items.length > 0 ? scanned.items : prev.items,
+                  }));
+                }}
+              />
 
               {/* Client Autocomplete + Add New Client directly */}
               <div className="bg-white p-4 rounded-xl border border-slate-200/90 space-y-3">
@@ -1352,8 +1772,8 @@ export default function GestionVentes({
                 </div>
               </div>
 
-              {/* Invoice Metadata */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Invoice Metadata + Catégorie SCF */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">N° Facture</label>
                   <input
@@ -1384,6 +1804,232 @@ export default function GestionVentes({
                     <option value="CASH">Espèces + Timbre Fiscal 1% (53)</option>
                   </select>
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-emerald-800 mb-1 flex items-center gap-1">
+                    <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Catégorie de Compte SCF (Classe 7)</span>
+                  </label>
+                  <select
+                    value={newFactureForm.categorieVente}
+                    onChange={e => {
+                      const code = e.target.value;
+                      setNewFactureForm(prev => ({
+                        ...prev,
+                        categorieVente: code,
+                        items: prev.items.map(it => ({
+                          ...it,
+                          categorieVente: code,
+                          compteVente: code
+                        }))
+                      }));
+                    }}
+                    className="w-full px-3 py-2 text-xs bg-white border-2 border-emerald-300 rounded-xl font-bold text-slate-900"
+                  >
+                    {SCF_CATEGORIES_VENTE.map(cat => (
+                      <option key={cat.code} value={cat.code}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* BLOC CATÉGORIE SCF & OPTION DE COMPTABILISATION */}
+              <div className="bg-white p-4 rounded-xl border border-emerald-200 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <BookCheck className="w-4 h-4 text-emerald-700" />
+                    <div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                        Option de Comptabilisation & Catégorie d'Imputation SCF
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Compte sélectionné : <span className="font-mono font-bold text-emerald-700">{newFactureForm.categorieVente} — {getCategorieVente(newFactureForm.categorieVente).nom}</span> ({getCategorieVente(newFactureForm.categorieVente).description})
+                      </p>
+                    </div>
+                  </div>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                    newFactureForm.isAccounted
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                  }`}>
+                    {newFactureForm.isAccounted ? (
+                      <>
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Comptabilisation SCF activée (avec Audit préalable)</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Brouillon (Non comptabilisée)</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                {/* Boutons rapides Catégorie SCF Classe 7 */}
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+                    Sélection rapide de la catégorie de compte SCF (Classe 7) :
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SCF_CATEGORIES_VENTE.map(cat => {
+                      const active = newFactureForm.categorieVente === cat.code;
+                      return (
+                        <button
+                          key={cat.code}
+                          type="button"
+                          onClick={() =>
+                            setNewFactureForm(prev => ({
+                              ...prev,
+                              categorieVente: cat.code,
+                              items: prev.items.map(it => ({
+                                ...it,
+                                categorieVente: cat.code,
+                                compteVente: cat.code
+                              }))
+                            }))
+                          }
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                            active
+                              ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                              : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          <span className="font-mono font-black">{cat.code}</span> · {cat.nom}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Choix Comptabiliser vs Brouillon + Option Bon de Sortie */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setNewFactureForm(prev => ({ ...prev, isAccounted: true }))}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      newFactureForm.isAccounted
+                        ? 'bg-emerald-50/90 border-2 border-emerald-600 shadow-xs'
+                        : 'bg-slate-50/60 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-slate-900">1. Comptabiliser dans le SCF</span>
+                      {newFactureForm.isAccounted && <CheckCircle className="w-4 h-4 text-emerald-600" />}
+                    </div>
+                    <p className="text-[10px] text-slate-600 mt-1">
+                      Ouvre l'<strong>Audit de la liste des écritures</strong> (411 / {newFactureForm.categorieVente} / 4457) avant confirmation.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setNewFactureForm(prev => ({ ...prev, isAccounted: false }))}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      !newFactureForm.isAccounted
+                        ? 'bg-amber-50/90 border-2 border-amber-500 shadow-xs'
+                        : 'bg-slate-50/60 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-slate-900">2. Enregistrer en Brouillon</span>
+                      {!newFactureForm.isAccounted && <CheckCircle className="w-4 h-4 text-amber-600" />}
+                    </div>
+                    <p className="text-[10px] text-slate-600 mt-1">
+                      Sauvegarde la facture sans générer d'écriture comptable (comptabilisable plus tard).
+                    </p>
+                  </button>
+
+                  <label className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-start gap-2.5 cursor-pointer hover:bg-slate-100 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={newFactureForm.generateBS}
+                      onChange={e => setNewFactureForm(prev => ({ ...prev, generateBS: e.target.checked }))}
+                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">Générer le Bon de Sortie (BS)</span>
+                      <span className="text-[10px] text-slate-500">
+                        Crée et lie automatiquement le Bon de Sortie Magasin à cette facture.
+                      </span>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Aperçu en direct de l'Audit des écritures proposées */}
+                {newFactureForm.isAccounted && (() => {
+                  const validPreviewItems = newFactureForm.items.filter(i => i.description.trim() !== '' && i.unitPrice > 0);
+                  const previewTotals = computeTotals(validPreviewItems.length > 0 ? validPreviewItems : newFactureForm.items, newFactureForm.paymentMethod);
+                  const previewFac: Facture = {
+                    id: newFactureForm.id || 'preview-fv',
+                    numero: newFactureForm.numero || 'FV-APERCU',
+                    type: 'VENTE',
+                    date: newFactureForm.date,
+                    tiersNom: newFactureForm.tiersNom || 'Client',
+                    categorieVente: newFactureForm.categorieVente || '700',
+                    compteVente: newFactureForm.categorieVente || '700',
+                    items: (validPreviewItems.length > 0 ? validPreviewItems : newFactureForm.items).map(it => ({
+                      ...it,
+                      categorieVente: it.categorieVente || newFactureForm.categorieVente || '700',
+                      compteVente: it.compteVente || it.categorieVente || newFactureForm.categorieVente || '700'
+                    })),
+                    paymentMethod: newFactureForm.paymentMethod,
+                    timbre: previewTotals.timbre,
+                    totalHT: previewTotals.totalHT,
+                    totalTVA: previewTotals.totalTVA,
+                    totalTTC: previewTotals.totalTTC,
+                    isAccounted: true
+                  };
+                  const prop = genererPropositionsEcritures(previewFac, comptes);
+                  const allLines = [
+                    ...prop.ecritureFacture.lignes.map(l => ({ journal: prop.ecritureFacture.journal, ...l })),
+                    ...(prop.ecritureReglement ? prop.ecritureReglement.lignes.map(l => ({ journal: prop.ecritureReglement!.journal, ...l })) : [])
+                  ];
+                  return (
+                    <div className="bg-slate-900 text-white rounded-xl p-3.5 space-y-2.5 border border-slate-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                          <span className="text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                            Aperçu en Direct de l'Audit des Écritures SCF ({allLines.length} lignes)
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-mono text-slate-300">
+                          Équilibre : Débit {prop.totalGeneralDebit.toLocaleString('fr-DZ')} DZD = Crédit {prop.totalGeneralCredit.toLocaleString('fr-DZ')} DZD
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto rounded-lg border border-slate-800">
+                        <table className="w-full text-[11px] text-left">
+                          <thead className="bg-slate-950 text-slate-400 uppercase text-[9px] font-black">
+                            <tr>
+                              <th className="py-1.5 px-2.5">Journal</th>
+                              <th className="py-1.5 px-2.5">Compte SCF</th>
+                              <th className="py-1.5 px-2.5">Intitulé du Compte</th>
+                              <th className="py-1.5 px-2.5 text-right">Débit (DZD)</th>
+                              <th className="py-1.5 px-2.5 text-right">Crédit (DZD)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/80 font-mono">
+                            {allLines.map((lg, i) => (
+                              <tr key={i}>
+                                <td className="py-1.5 px-2.5 text-indigo-300 font-bold">{lg.journal}</td>
+                                <td className="py-1.5 px-2.5 font-black text-emerald-300">{lg.compteNumero}</td>
+                                <td className="py-1.5 px-2.5 font-sans text-slate-200">{lg.compteLibelle}</td>
+                                <td className="py-1.5 px-2.5 text-right font-bold text-emerald-400">
+                                  {lg.debit > 0 ? lg.debit.toLocaleString('fr-DZ') : '—'}
+                                </td>
+                                <td className="py-1.5 px-2.5 text-right font-bold text-amber-400">
+                                  {lg.credit > 0 ? lg.credit.toLocaleString('fr-DZ') : '—'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Ajout rapide par 1ère lettre ou Référence directe */}
@@ -1394,8 +2040,9 @@ export default function GestionVentes({
                   const updated = [...catalogue, newArt];
                   await onSaveVentesData({ catalogueArticles: updated });
                 }}
-                onSelectProduct={({ article, quantity, unitPrice, tvaRate }) => {
+                onSelectProduct={({ article, quantity, unitPrice, tvaRate, compteSCF }) => {
                   const cleanItems = newFactureForm.items.filter(i => i.description.trim() !== '');
+                  const acc = compteSCF || article.compteVente || newFactureForm.categorieVente || '700';
                   setNewFactureForm({
                     ...newFactureForm,
                     items: [
@@ -1405,7 +2052,9 @@ export default function GestionVentes({
                         description: `[${article.reference}] ${article.designation}`,
                         quantity,
                         unitPrice,
-                        tvaRate
+                        tvaRate,
+                        categorieVente: acc,
+                        compteVente: acc
                       }
                     ]
                   });
@@ -1415,13 +2064,24 @@ export default function GestionVentes({
               {/* Lignes de la facture */}
               <div className="bg-white p-4 rounded-xl border border-slate-200/90 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800">Lignes de la Facture</span>
+                  <span className="text-xs font-bold text-slate-800">Lignes de la Facture & Imputation SCF par ligne</span>
                   <button
                     type="button"
                     onClick={() =>
                       setNewFactureForm({
                         ...newFactureForm,
-                        items: [...newFactureForm.items, { id: `it-${Date.now()}`, description: '', quantity: 1, unitPrice: 0, tvaRate: 19 }]
+                        items: [
+                          ...newFactureForm.items,
+                          {
+                            id: `it-${Date.now()}`,
+                            description: '',
+                            quantity: 1,
+                            unitPrice: 0,
+                            tvaRate: 19,
+                            categorieVente: newFactureForm.categorieVente || '700',
+                            compteVente: newFactureForm.categorieVente || '700'
+                          }
+                        ]
                       })
                     }
                     className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
@@ -1432,7 +2092,7 @@ export default function GestionVentes({
 
                 {newFactureForm.items.map((item, idx) => (
                   <div key={item.id} className="grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-5">
+                    <div className="col-span-4">
                       <ProductLineAutocompleteInput
                         value={item.description}
                         catalogue={catalogue}
@@ -1446,16 +2106,35 @@ export default function GestionVentes({
                         }}
                         onSelectArticle={art => {
                           const next = [...newFactureForm.items];
+                          const acc = art.compteVente || newFactureForm.categorieVente || '700';
                           next[idx] = {
                             ...item,
                             description: `[${art.reference}] ${art.designation}`,
                             unitPrice: art.prixVenteHT,
-                            tvaRate: art.tvaRate
+                            tvaRate: art.tvaRate,
+                            categorieVente: acc,
+                            compteVente: acc
                           };
                           setNewFactureForm({ ...newFactureForm, items: next });
                         }}
                       />
                     </div>
+                    <select
+                      value={item.compteVente || item.categorieVente || newFactureForm.categorieVente || '700'}
+                      onChange={e => {
+                        const next = [...newFactureForm.items];
+                        next[idx] = { ...item, categorieVente: e.target.value, compteVente: e.target.value };
+                        setNewFactureForm({ ...newFactureForm, items: next });
+                      }}
+                      title="Compte SCF Classe 7 de la ligne"
+                      className="col-span-2 px-2 py-1.5 text-xs border border-emerald-200 bg-emerald-50/40 rounded-lg font-mono font-bold text-emerald-900"
+                    >
+                      {SCF_CATEGORIES_VENTE.map(cat => (
+                        <option key={cat.code} value={cat.code}>
+                          {cat.code} - {cat.nom}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       type="number"
                       min="1"
@@ -1476,7 +2155,7 @@ export default function GestionVentes({
                         next[idx] = { ...item, unitPrice: Number(e.target.value) || 0 };
                         setNewFactureForm({ ...newFactureForm, items: next });
                       }}
-                      className="col-span-3 px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-right font-mono"
+                      className="col-span-2 px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-right font-mono"
                     />
                     <select
                       value={item.tvaRate}
@@ -1508,6 +2187,15 @@ export default function GestionVentes({
                 ))}
               </div>
 
+              <div className="bg-white/80 p-3 rounded-xl border border-emerald-200/80">
+                <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  Arrêté la présente facture à la somme de :
+                </div>
+                <div className="text-xs font-black text-slate-900 uppercase mt-0.5">
+                  {numberToFrenchWordsDZD(computeTotals(newFactureForm.items, newFactureForm.paymentMethod).totalTTC)}
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-emerald-200/70">
                 <div className="flex items-center gap-4">
                   <div className="text-xs font-mono font-bold text-slate-900">
@@ -1517,7 +2205,7 @@ export default function GestionVentes({
                     Total TTC : {computeTotals(newFactureForm.items, newFactureForm.paymentMethod).totalTTC.toLocaleString('fr-DZ')} DZD
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setIsFactureModalOpen(false)}
@@ -1525,12 +2213,26 @@ export default function GestionVentes({
                   >
                     Fermer
                   </button>
+                  {newFactureForm.isAccounted && (
+                    <button
+                      type="button"
+                      onClick={() => handleSaveNewFactureVente(true)}
+                      className="px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl cursor-pointer"
+                    >
+                      Enregistrer en Brouillon
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleSaveNewFactureVente}
-                    className="px-5 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm cursor-pointer"
+                    onClick={() => handleSaveNewFactureVente(false)}
+                    className="px-5 py-2 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-1.5"
                   >
-                    {newFactureForm.id ? 'Enregistrer les modifications' : 'Créer & Comptabiliser la Facture'}
+                    <BookCheck className="w-4 h-4" />
+                    <span>
+                      {newFactureForm.isAccounted
+                        ? (newFactureForm.id ? 'Aperçu Audit SCF & Valider Modifications' : 'Aperçu Audit SCF & Comptabiliser')
+                        : (newFactureForm.id ? 'Enregistrer le Brouillon modifié' : 'Enregistrer en Brouillon')}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1544,82 +2246,195 @@ export default function GestionVentes({
                   <th className="py-3 px-3">N° Facture</th>
                   <th className="py-3 px-3">Date</th>
                   <th className="py-3 px-3">Client</th>
+                  <th className="py-3 px-3">Catégorie SCF</th>
                   <th className="py-3 px-3 text-right">Total HT</th>
                   <th className="py-3 px-3 text-right">TVA (4457)</th>
                   <th className="py-3 px-3 text-right">Total TTC</th>
-                  <th className="py-3 px-3">Mode</th>
-                  <th className="py-3 px-3">Comptabilité SCF</th>
+                  <th className="py-3 px-3 text-center">Règlement</th>
+                  <th className="py-3 px-3 text-center">Statut & Compta SCF</th>
+                  <th className="py-3 px-3 text-center">Bon de Sortie (BS)</th>
                   <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {facturesVente.map(fac => (
-                  <tr key={fac.id} className="hover:bg-slate-50/80">
-                    <td className="py-3 px-3 font-mono font-bold text-slate-900">{fac.numero}</td>
-                    <td className="py-3 px-3 font-mono text-slate-600">{fac.date}</td>
-                    <td className="py-3 px-3 font-semibold text-slate-900">{fac.tiersNom}</td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums">{fac.totalHT.toLocaleString('fr-DZ')} DZD</td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums">{fac.totalTVA.toLocaleString('fr-DZ')} DZD</td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-slate-900">{fac.totalTTC.toLocaleString('fr-DZ')} DZD</td>
-                    <td className="py-3 px-3 text-slate-600">{fac.paymentMethod}</td>
-                    <td className="py-3 px-3">
-                      {fac.isAccounted ? (
-                        <span className="text-emerald-700 font-semibold">Comptabilisée</span>
-                      ) : (
-                        <button
-                          onClick={async () => {
-                            await onComptabiliserFacture(fac.id);
-                            showToast(`Facture ${fac.numero} comptabilisée au journal des ventes.`);
-                          }}
-                          className="text-amber-700 hover:underline font-semibold cursor-pointer"
-                        >
-                          Valider écriture SCF →
-                        </button>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          onClick={() => setPreviewFactureData({ facture: fac, autoPrint: false })}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                          title="Voir la facture"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Voir</span>
-                        </button>
-                        <button
-                          onClick={() => handleEditFactureVente(fac)}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                          title="Éditer la facture"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>Éditer</span>
-                        </button>
-                        <button
-                          onClick={() => setPreviewFactureData({ facture: fac, autoPrint: true })}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg inline-flex items-center gap-1 cursor-pointer"
-                          title="Imprimer la facture"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>Imprimer</span>
-                        </button>
-                        <button
-                          onClick={() => handleOpenReglementForFacture(fac)}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg whitespace-nowrap cursor-pointer"
-                        >
-                          Encaisser
-                        </button>
-                        <button
-                          onClick={() => onDeleteFacture(fac.id)}
-                          className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
-                          title="Supprimer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {facturesVente.map(fac => {
+                  const linkedBon = findLinkedBonSortieForFacture(fac);
+                  const catVente = getCategorieVente(fac.categorieVente || fac.compteVente || '700');
+                  return (
+                    <tr key={fac.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 px-3 font-mono font-bold text-slate-900">{fac.numero}</td>
+                      <td className="py-3 px-3 font-mono text-slate-600">{fac.date}</td>
+                      <td className="py-3 px-3 font-semibold text-slate-900">{fac.tiersNom}</td>
+                      <td className="py-3 px-3">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          <Tag className="w-3 h-3 text-emerald-600 shrink-0" />
+                          <span>Compte {catVente.compteNumero}</span>
+                          <span className="hidden xl:inline font-sans text-[11px] font-medium text-slate-600 truncate max-w-[120px]">
+                            - {catVente.nom}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums">{fac.totalHT.toLocaleString('fr-DZ')} DZD</td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums">{fac.totalTVA.toLocaleString('fr-DZ')} DZD</td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-emerald-700">{fac.totalTTC.toLocaleString('fr-DZ')} DZD</td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1 text-[10px] font-black text-slate-700 font-mono uppercase tracking-wide">
+                          {fac.paymentMethod}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <div className="flex flex-col items-center gap-1">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide border ${
+                              fac.isAccounted
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                            }`}
+                          >
+                            {fac.isAccounted ? 'Comptabilisée' : 'Brouillon'}
+                          </span>
+                          {fac.isAccounted && fac.paymentMethod !== 'CREDIT' && (
+                            <span className="inline-flex items-center gap-0.5 text-[9px] bg-teal-50 text-teal-700 font-black uppercase tracking-wider px-2 py-0.5 rounded-lg border border-teal-200">
+                              Encaissé auto
+                            </span>
+                          )}
+                          {!fac.isAccounted ? (
+                            <button
+                              type="button"
+                              onClick={() => setFactureToComptabilise(fac)}
+                              disabled={isProcessingComptabiliser === fac.id}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 bg-amber-50/80 hover:bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                              title="Prévisualiser les écritures SCF (411 / 70x / 4457) et comptabiliser"
+                            >
+                              <BookCheck className="w-3.5 h-3.5" />
+                              <span>Comptabiliser SCF →</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setFactureToComptabilise(fac)}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 hover:text-emerald-700 hover:underline cursor-pointer"
+                              title="Consulter le détail de l'écriture comptable SCF"
+                            >
+                              <BookCheck className="w-3 h-3" />
+                              <span>Écritures SCF</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        {linkedBon ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewBonSortieData({ bon: linkedBon })}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs transition-all cursor-pointer group"
+                            title={`Aperçu direct du Bon de Sortie / Livraison ${linkedBon.numero} (Impression, PDF, Magasin)`}
+                          >
+                            <Package className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span className="underline decoration-emerald-400/70 underline-offset-2 group-hover:decoration-emerald-700">
+                              {linkedBon.numero}
+                            </span>
+                            <Eye className="w-3.5 h-3.5 text-emerald-600 opacity-75 group-hover:opacity-100 shrink-0" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleGenerateBSForFacture(fac)}
+                            disabled={generatingBonForFactureId === fac.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 transition-colors cursor-pointer disabled:opacity-60"
+                            title="Générer le Bon de Sortie / Livraison (BS) pour cette facture et afficher son aperçu"
+                          >
+                            <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>{generatingBonForFactureId === fac.id ? '...' : '+ BS'}</span>
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() =>
+                              setPreviewFactureData({
+                                facture: {
+                                  ...fac,
+                                  bonMagasinNumero: fac.bonMagasinNumero || linkedBon?.numero,
+                                },
+                                autoPrint: false,
+                              })
+                            }
+                            className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            title="Aperçu officiel de la facture"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Voir</span>
+                          </button>
+                          <button
+                            onClick={() => handleEditFactureVente(fac)}
+                            className="px-2.5 py-1 text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            title="Éditer la facture"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Éditer</span>
+                          </button>
+                          <button
+                            onClick={() =>
+                              setPreviewFactureData({
+                                facture: {
+                                  ...fac,
+                                  bonMagasinNumero: fac.bonMagasinNumero || linkedBon?.numero,
+                                },
+                                autoPrint: true,
+                              })
+                            }
+                            className="px-2.5 py-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            title="Imprimer uniquement la facture"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Imprimer</span>
+                          </button>
+                          <button
+                            onClick={() =>
+                              downloadFactureAsPDF(
+                                {
+                                  ...fac,
+                                  bonMagasinNumero: fac.bonMagasinNumero || linkedBon?.numero,
+                                },
+                                enterprise
+                              )
+                            }
+                            className="px-2.5 py-1 text-[11px] font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                            title="Télécharger la facture en PDF"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>PDF</span>
+                          </button>
+                          {!fac.isAccounted && (
+                            <button
+                              onClick={() => setFactureToComptabilise(fac)}
+                              disabled={isProcessingComptabiliser === fac.id}
+                              className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                              title="Comptabiliser automatiquement (SCF)"
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleOpenReglementForFacture(fac)}
+                            className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg whitespace-nowrap cursor-pointer"
+                          >
+                            Encaisser
+                          </button>
+                          <button
+                            onClick={() => onDeleteFacture(fac.id)}
+                            className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                            title="Supprimer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1997,77 +2812,112 @@ export default function GestionVentes({
 
       {/* MODAL: PREVIEW & PRINT PROFORMA */}
       {previewDevis && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 space-y-5">
+        <div
+          className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewDevis(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5"
+            onClick={e => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
-                <div className="text-xs font-bold text-emerald-700 uppercase">FACTURE PROFORMA / DEVIS</div>
+                <div className="text-xs font-bold text-emerald-700 uppercase">
+                  APERÇU OFFICIEL · FACTURE PROFORMA / DEVIS
+                </div>
                 <div className="text-lg font-bold text-slate-900 font-mono">{previewDevis.numero}</div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl cursor-pointer shadow-sm"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimer</span>
                 </button>
-                <button onClick={() => setPreviewDevis(null)} className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer">
+                <button
+                  onClick={() => setPreviewDevis(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-xs border-b border-slate-100 pb-4">
+            <div className="grid grid-cols-2 gap-4 text-xs border-b-2 border-slate-900 pb-4">
               <div>
-                <div className="font-bold text-slate-900">{enterprise?.nom || 'Entreprise'}</div>
+                <div className="font-black text-slate-900 uppercase">{enterprise?.nom || 'Entreprise'}</div>
                 <div className="text-slate-500">{enterprise?.adresse}</div>
-                <div className="text-slate-500 font-mono mt-1">NIF: {enterprise?.nif} · RC: {enterprise?.rc}</div>
+                <div className="text-slate-500 font-mono mt-1">
+                  NIF: {enterprise?.nif} · RC: {enterprise?.rc}
+                </div>
               </div>
               <div className="text-right">
-                <div className="text-slate-400">Adressé au Client :</div>
-                <div className="font-bold text-slate-900">{previewDevis.clientNom}</div>
-                {previewDevis.clientNIF && <div className="text-slate-500 font-mono">NIF: {previewDevis.clientNIF}</div>}
-                <div className="text-slate-500 mt-1">Date : {previewDevis.date} (Valide jusqu'au {previewDevis.dateValidite})</div>
+                <div className="text-slate-400 uppercase font-bold text-[10px]">Adressé au Client :</div>
+                <div className="font-black text-slate-900 uppercase">{previewDevis.clientNom}</div>
+                {previewDevis.clientNIF && (
+                  <div className="text-slate-500 font-mono">NIF: {previewDevis.clientNIF}</div>
+                )}
+                <div className="text-slate-500 mt-1">
+                  Date : {previewDevis.date} (Valide jusqu'au {previewDevis.dateValidite})
+                </div>
               </div>
             </div>
 
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 text-left">Désignation</th>
-                  <th className="py-2 text-right">Qté</th>
-                  <th className="py-2 text-right">P.U HT</th>
-                  <th className="py-2 text-right">TVA</th>
-                  <th className="py-2 text-right">Total HT</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {previewDevis.items.map(it => (
-                  <tr key={it.id}>
-                    <td className="py-2 font-medium text-slate-900">{it.description}</td>
-                    <td className="py-2 text-right font-mono">{it.quantity}</td>
-                    <td className="py-2 text-right font-mono">{it.unitPrice.toLocaleString('fr-DZ')}</td>
-                    <td className="py-2 text-right font-mono">{it.tvaRate}%</td>
-                    <td className="py-2 text-right font-mono font-semibold">{(it.quantity * it.unitPrice).toLocaleString('fr-DZ')} DZD</td>
+            <div className="border border-slate-200 rounded-2xl overflow-hidden">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-white text-black border-b-2 border-slate-900 text-[10px] font-black uppercase tracking-wider">
+                    <th className="py-2.5 px-3 text-left rounded-tl-2xl">Désignation</th>
+                    <th className="py-2.5 px-3 text-right">Qté</th>
+                    <th className="py-2.5 px-3 text-right">P.U HT</th>
+                    <th className="py-2.5 px-3 text-right">TVA</th>
+                    <th className="py-2.5 px-3 text-right rounded-tr-2xl">Total HT</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {previewDevis.items.map(it => (
+                    <tr key={it.id} className="hover:bg-slate-50/70">
+                      <td className="py-2.5 px-3 font-bold text-slate-900">{it.description}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">{it.quantity}</td>
+                      <td className="py-2.5 px-3 text-right font-mono">{it.unitPrice.toLocaleString('fr-DZ')}</td>
+                      <td className="py-2.5 px-3 text-right font-mono">{it.tvaRate}%</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-black text-slate-900">
+                        {(it.quantity * it.unitPrice).toLocaleString('fr-DZ')} DZD
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-            <div className="flex justify-end pt-3 border-t border-slate-200">
-              <div className="w-64 space-y-1 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Total HT :</span>
-                  <span className="font-mono font-semibold">{previewDevis.totalHT.toLocaleString('fr-DZ')} DZD</span>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start pt-3 border-t border-slate-200">
+              <div className="sm:col-span-7 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">
+                  Arrêté le présent devis à la somme de :
+                </p>
+                <p className="text-xs font-black text-slate-900 uppercase leading-relaxed">
+                  {numberToFrenchWordsDZD(previewDevis.totalTTC)}
+                </p>
+              </div>
+              <div className="sm:col-span-5 bg-white text-black border border-slate-300 rounded-2xl p-4 space-y-1.5 text-xs">
+                <div className="flex justify-between text-black">
+                  <span className="font-bold text-black">Total HT :</span>
+                  <span className="font-mono font-bold text-black">
+                    {previewDevis.totalHT.toLocaleString('fr-DZ')} DZD
+                  </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Total TVA :</span>
-                  <span className="font-mono font-semibold">{previewDevis.totalTVA.toLocaleString('fr-DZ')} DZD</span>
+                <div className="flex justify-between text-black">
+                  <span className="font-bold text-black">Total TVA :</span>
+                  <span className="font-mono font-bold text-black">
+                    {previewDevis.totalTVA.toLocaleString('fr-DZ')} DZD
+                  </span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-slate-100">
-                  <span>Net à Payer TTC :</span>
-                  <span className="font-mono text-emerald-700">{previewDevis.totalTTC.toLocaleString('fr-DZ')} DZD</span>
+                <div className="flex justify-between text-sm font-black text-black pt-2 border-t-2 border-slate-900">
+                  <span className="text-black">Net à Payer TTC :</span>
+                  <span className="font-mono text-black">
+                    {previewDevis.totalTTC.toLocaleString('fr-DZ')} DZD
+                  </span>
                 </div>
               </div>
             </div>
@@ -2243,6 +3093,58 @@ export default function GestionVentes({
           }}
         />
       )}
+
+      {/* MODAL: PREVIEW & PRINT BON DE SORTIE (BS) */}
+      {previewBonSortieData && (
+        <BonMagasinPrintPreviewModal
+          bon={previewBonSortieData.bon}
+          commandeNumero={previewBonSortieData.commandeNumero}
+          companyConfig={enterprise}
+          autoPrint={previewBonSortieData.autoPrint}
+          onClose={() => setPreviewBonSortieData(null)}
+          onNavigateToMagasin={
+            onSelectBonMagasin || onNavigateToTab
+              ? () => {
+                  const targetBonId = previewBonSortieData.bon.id;
+                  setPreviewBonSortieData(null);
+                  if (onSelectBonMagasin) {
+                    onSelectBonMagasin(targetBonId);
+                  } else if (onNavigateToTab) {
+                    onNavigateToTab('BONS_MAGASIN');
+                  }
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {/* MODAL: CONFIRMATION DE COMPTABILISATION SCF */}
+      <ConfirmationComptabilisationModal
+        isOpen={!!factureToComptabilise}
+        facture={factureToComptabilise}
+        comptes={comptes}
+        isProcessing={!!isProcessingComptabiliser}
+        allowConfirm={!!pendingAuditFactureVente}
+        customTitle={
+          pendingAuditFactureVente
+            ? 'Audit des Écritures SCF avant Enregistrement & Comptabilisation'
+            : undefined
+        }
+        confirmButtonLabel={
+          pendingAuditFactureVente
+            ? (pendingAuditFactureVente.isEditing
+                ? 'Confirmer l\'Audit & Enregistrer les Modifications SCF'
+                : 'Confirmer l\'Audit & Comptabiliser la Facture')
+            : undefined
+        }
+        onClose={() => {
+          if (!isProcessingComptabiliser) {
+            setFactureToComptabilise(null);
+            setPendingAuditFactureVente(null);
+          }
+        }}
+        onConfirm={handleConfirmComptabilisationVente}
+      />
 
       {/* MODAL: REGLEMENT CLIENT */}
       {isReglementModalOpen && (

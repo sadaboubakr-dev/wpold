@@ -5,17 +5,18 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Facture, FactureItem, Compte, BonMagasin, EcritureLigne, EnterpriseInfo, ArticleCatalogue } from '../types';
-import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter, Package, Truck, Building2, Users, UserCheck, UserPlus, ChevronDown, ChevronUp, Printer } from 'lucide-react';
+import { Plus, Trash2, CheckCircle, Eye, X, PlusCircle, Trash, Check, AlertCircle, FileSpreadsheet, Percent, Sparkles, Upload, Pencil, FileText, Tag, BookOpen, Filter, Package, Truck, Building2, Users, UserCheck, UserPlus, ChevronDown, ChevronUp, Printer, Download } from 'lucide-react';
 import { parseJsonSafe } from '../utils/apiUtils';
 import { GuideCategoriesAchatModal } from './GuideCategoriesAchatModal';
 import { CategorieAchatSelector } from './CategorieAchatSelector';
 import { ConfirmationComptabilisationModal } from './ConfirmationComptabilisationModal';
 import { BonsMagasin } from './BonsMagasin';
 import { getCategorieAchat, CATEGORIES_FACTURE_ACHAT, GROUPES_CATEGORIES_ACHAT } from '../data/categoriesFactureAchat';
+import { SCF_CATEGORIES_VENTE, getCategorieVente } from '../utils/factureEcrituresHelper';
 import { DEFAULT_CATALOGUE_ARTICLES } from '../defaultData';
 import { ProductQuickAddBar, ProductLineAutocompleteInput } from './ProductAutocomplete';
 import { TiersAutocompleteInput, useAvailableTiers, saveCustomTierToStorage } from './TiersAutocomplete';
-import { FacturePrintPreviewModal } from './FacturePrintPreviewModal';
+import { FacturePrintPreviewModal, downloadFactureAsPDF, numberToFrenchWordsDZD } from './FacturePrintPreviewModal';
 
 interface FacturesProps {
   factures: Facture[];
@@ -111,6 +112,7 @@ export default React.memo(function Factures({
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BANK' | 'CREDIT'>('CREDIT');
   const [items, setItems] = useState<FactureItem[]>([]);
   const [categorieAchat, setCategorieAchat] = useState<string>('380');
+  const [categorieVente, setCategorieVente] = useState<string>('700');
   const [itemCategorie, setItemCategorie] = useState<string>('380');
   const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'STOCKED' | 'CHARGES' | 'INVESTISSEMENT'>('ALL');
@@ -120,6 +122,7 @@ export default React.memo(function Factures({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isProcessingComptabiliser, setIsProcessingComptabiliser] = useState<string | null>(null);
   const [factureToComptabilise, setFactureToComptabilise] = useState<Facture | null>(null);
+  const [pendingAuditFacture, setPendingAuditFacture] = useState<{ facture: Facture; options: any; bonNotice: string } | null>(null);
 
   // Bon Magasin options in Facture Form
   const [autoGenerateBon, setAutoGenerateBon] = useState(true);
@@ -454,6 +457,7 @@ export default React.memo(function Factures({
     setTiersAI('');
     setPaymentMethod('CREDIT');
     setCategorieAchat('380');
+    setCategorieVente('700');
     setItemCategorie('380');
     setItems([]);
     setErrorMsg('');
@@ -490,6 +494,8 @@ export default React.memo(function Factures({
     setPaymentMethod(facture.paymentMethod);
     const cat = facture.categorieAchat || facture.compteAchat || '380';
     setCategorieAchat(cat);
+    const catV = facture.categorieVente || facture.compteVente || '700';
+    setCategorieVente(catV);
     setItemCategorie(cat);
     setItems(facture.items);
     setErrorMsg('');
@@ -533,6 +539,8 @@ export default React.memo(function Factures({
       tvaRate: itemTva,
       categorieAchat: activeTab === 'ACHAT' ? itemCategorie : undefined,
       compteAchat: activeTab === 'ACHAT' ? itemCategorie : undefined,
+      categorieVente: activeTab === 'VENTE' ? categorieVente : undefined,
+      compteVente: activeTab === 'VENTE' ? categorieVente : undefined,
     };
 
     setItems([...items, newItem]);
@@ -609,20 +617,32 @@ export default React.memo(function Factures({
       bonMagasinNumero: linkedBon ? linkedBon.numero : (isNoneBon ? undefined : (selectedFacture && !isNewBon ? selectedFacture.bonMagasinNumero : undefined)),
       categorieAchat: invoiceType === 'ACHAT' ? categorieAchat : undefined,
       compteAchat: invoiceType === 'ACHAT' ? categorieAchat : undefined,
+      categorieVente: invoiceType === 'VENTE' ? categorieVente : undefined,
+      compteVente: invoiceType === 'VENTE' ? categorieVente : undefined,
     };
 
+    const saveOptions = {
+      generateBonMagasin: isNewBon,
+      depotNom: bonDepotNom,
+      magasinier: bonMagasinier,
+      linkBonMagasinId: linkedBon ? linkedBon.id : undefined,
+      unlinkBonMagasin: isNoneBon && !!selectedFacture?.bonMagasinId
+    };
+    const bonNotice = isNewBon
+      ? (invoiceType === 'ACHAT' ? ' (Nouveau Bon de Livraison BL généré)' : ' (Nouveau Bon de Sortie BS généré)')
+      : (linkedBon ? ` (Liée au Bon ${linkedBon.numero})` : '');
+
+    // If user requested accounting, open the Audit & Journal Entries Confirmation Modal BEFORE saving!
+    if (isAccountedForm) {
+      setPendingAuditFacture({ facture: newFacture, options: saveOptions, bonNotice });
+      setFactureToComptabilise(newFacture);
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
-      const success = await onAddOrUpdateFacture(newFacture, {
-        generateBonMagasin: isNewBon,
-        depotNom: bonDepotNom,
-        magasinier: bonMagasinier,
-        linkBonMagasinId: linkedBon ? linkedBon.id : undefined,
-        unlinkBonMagasin: isNoneBon && !!selectedFacture?.bonMagasinId
-      });
+      const success = await onAddOrUpdateFacture(newFacture, saveOptions);
       if (success) {
-        const bonNotice = isNewBon
-          ? (invoiceType === 'ACHAT' ? ' (Nouveau Bon de Livraison BL généré)' : ' (Nouveau Bon de Sortie BS généré)')
-          : (linkedBon ? ` (Liée au Bon ${linkedBon.numero})` : '');
         setSuccessMsg(`Facture enregistrée avec succès${bonNotice} !`);
         setTimeout(() => {
           setIsFormOpen(false);
@@ -651,6 +671,33 @@ export default React.memo(function Factures({
   const handleConfirmComptabilisation = async () => {
     if (!factureToComptabilise || isProcessingComptabiliser) return;
     const targetFacture = factureToComptabilise;
+
+    // If it was triggered from form submission (Audit before saving & accounting)
+    if (pendingAuditFacture) {
+      setErrorMsg('');
+      setIsProcessingComptabiliser(targetFacture.id);
+      try {
+        const success = await onAddOrUpdateFacture(pendingAuditFacture.facture, pendingAuditFacture.options);
+        if (success) {
+          setSuccessMsg(`Facture ${pendingAuditFacture.facture.numero} auditée, enregistrée et comptabilisée avec succès${pendingAuditFacture.bonNotice} !`);
+          setFactureToComptabilise(null);
+          setPendingAuditFacture(null);
+          setTimeout(() => {
+            setIsFormOpen(false);
+            setSuccessMsg('');
+            setSelectedFacture(null);
+          }, 1200);
+        } else {
+          setErrorMsg('Erreur lors de l\'enregistrement et de la comptabilisation de la facture.');
+        }
+      } catch (err) {
+        console.error(err);
+        setErrorMsg('Une erreur s\'est produite lors de la comptabilisation.');
+      } finally {
+        setIsProcessingComptabiliser(null);
+      }
+      return;
+    }
 
     // If it was just a preview from the creation form
     if (targetFacture.id === 'temp-preview') {
@@ -1227,6 +1274,8 @@ export default React.memo(function Factures({
                         isAccounted: true,
                         categorieAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
                         compteAchat: activeTab === 'ACHAT' ? categorieAchat : undefined,
+                        categorieVente: activeTab === 'VENTE' ? categorieVente : undefined,
+                        compteVente: activeTab === 'VENTE' ? categorieVente : undefined,
                       };
                       setFactureToComptabilise(previewFacture);
                     }}
@@ -1440,6 +1489,62 @@ export default React.memo(function Factures({
                 }}
                 onOpenGuide={() => setIsGuideModalOpen(true)}
               />
+            )}
+
+            {/* Sales Category Selector for VENTE */}
+            {activeTab === 'VENTE' && (
+              <div className="bg-zinc-950/60 p-4 rounded-2xl border border-indigo-500/30 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-widest text-indigo-400 flex items-center gap-2">
+                      <Tag className="w-4 h-4 text-indigo-400" />
+                      Catégorie de Compte SCF — Facture de Vente (Classe 7)
+                    </h4>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Sélectionnez le compte produit SCF qui sera crédité pour le montant HT lors de la comptabilisation.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 text-xs font-mono font-bold">
+                    Compte {categorieVente} • {getCategorieVente(categorieVente)?.shortTitle || 'Ventes'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+                  <select
+                    value={categorieVente}
+                    onChange={e => {
+                      const code = e.target.value;
+                      setCategorieVente(code);
+                      setItems(prev => prev.map(it => ({ ...it, categorieVente: code, compteVente: code })));
+                    }}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm font-bold text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  >
+                    {SCF_CATEGORIES_VENTE.map(cat => (
+                      <option key={cat.code} value={cat.code}>
+                        [{cat.code}] {cat.title} ({cat.subtitle})
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SCF_CATEGORIES_VENTE.map(cat => (
+                      <button
+                        key={cat.code}
+                        type="button"
+                        onClick={() => {
+                          setCategorieVente(cat.code);
+                          setItems(prev => prev.map(it => ({ ...it, categorieVente: cat.code, compteVente: cat.code })));
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                          categorieVente === cat.code
+                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                            : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-indigo-500/40'
+                        }`}
+                      >
+                        {cat.code} • {cat.shortTitle}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* Line Items Manager */}
@@ -1809,6 +1914,14 @@ export default React.memo(function Factures({
                 <div className="flex justify-between text-sm font-black text-white pt-2.5 border-t border-zinc-800">
                   <span>Total TTC {paymentMethod === 'CASH' ? 'avec Timbre' : ''} :</span>
                   <span className="font-mono text-base text-success font-black">{(totalTTC)?.toLocaleString()} DA</span>
+                </div>
+                <div className="pt-2.5 border-t border-zinc-850/80">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1">
+                    Arrêté la présente facture à la somme de :
+                  </p>
+                  <p className="text-xs font-black text-zinc-200 uppercase leading-relaxed">
+                    {numberToFrenchWordsDZD(totalTTC || 0)}
+                  </p>
                 </div>
               </div>
             </div>
@@ -2216,6 +2329,15 @@ export default React.memo(function Factures({
             </table>
           </div>
 
+          <div className="p-4 rounded-2xl bg-zinc-950/60 border border-zinc-850">
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1">
+              Arrêté la présente facture à la somme de :
+            </p>
+            <p className="text-xs sm:text-sm font-black text-zinc-100 uppercase leading-relaxed">
+              {numberToFrenchWordsDZD(selectedFacture.totalTTC || 0)}
+            </p>
+          </div>
+
           <div className="flex justify-between items-center pt-4 border-t border-zinc-800/60 print:hidden">
             <div className="flex flex-wrap gap-2">
               <button
@@ -2228,9 +2350,18 @@ export default React.memo(function Factures({
               <button
                 onClick={() => setPrintPreviewData({ facture: selectedFacture, autoPrint: true })}
                 className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Imprimer uniquement la facture"
               >
                 <Printer className="w-4 h-4" />
                 Imprimer
+              </button>
+              <button
+                onClick={() => downloadFactureAsPDF(selectedFacture, enterprise)}
+                className="px-4 py-2 bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Télécharger la facture en PDF"
+              >
+                <Download className="w-4 h-4" />
+                Télécharger PDF
               </button>
 
               {(() => {
@@ -2469,9 +2600,18 @@ export default React.memo(function Factures({
                   <button
                     onClick={() => setPrintPreviewData({ facture, autoPrint: true })}
                     className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    title="Imprimer uniquement la facture"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     Imprimer
+                  </button>
+                  <button
+                    onClick={() => downloadFactureAsPDF(facture, enterprise)}
+                    className="px-3 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    title="Télécharger la facture en PDF"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    PDF
                   </button>
                   {!facture.isAccounted && (
                     <button
@@ -2629,9 +2769,13 @@ export default React.memo(function Factures({
                     <td className="px-6 py-4 text-end">
                       <div className="flex justify-end gap-1.5">
                         <button
-                          onClick={() => { setSelectedFacture(facture); setIsFormOpen(false); }}
+                          onClick={() => {
+                            setSelectedFacture(facture);
+                            setIsFormOpen(false);
+                            setPrintPreviewData({ facture, autoPrint: false });
+                          }}
                           className="px-2 py-1.5 hover:text-primary hover:bg-zinc-800 rounded-lg transition-colors text-zinc-300 flex items-center gap-1 cursor-pointer text-[11px] font-bold"
-                          title="Voir la facture"
+                          title="Aperçu officiel de la facture"
                         >
                           <Eye className="w-4 h-4" />
                           <span className="hidden xl:inline">Voir</span>
@@ -2647,10 +2791,18 @@ export default React.memo(function Factures({
                         <button
                           onClick={() => setPrintPreviewData({ facture, autoPrint: true })}
                           className="px-2 py-1.5 hover:text-emerald-400 hover:bg-zinc-800 rounded-lg transition-colors text-zinc-300 flex items-center gap-1 cursor-pointer text-[11px] font-bold"
-                          title="Imprimer la facture"
+                          title="Imprimer uniquement la facture"
                         >
                           <Printer className="w-4 h-4" />
                           <span className="hidden xl:inline">Imprimer</span>
+                        </button>
+                        <button
+                          onClick={() => downloadFactureAsPDF(facture, enterprise)}
+                          className="px-2 py-1.5 hover:text-indigo-400 hover:bg-zinc-800 rounded-lg transition-colors text-zinc-300 flex items-center gap-1 cursor-pointer text-[11px] font-bold"
+                          title="Télécharger la facture en PDF"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span className="hidden xl:inline">PDF</span>
                         </button>
                         {!facture.isAccounted && (
                           <button
@@ -2755,9 +2907,13 @@ export default React.memo(function Factures({
         facture={factureToComptabilise}
         comptes={comptes}
         isProcessing={!!isProcessingComptabiliser}
+        allowConfirm={!!pendingAuditFacture}
+        customTitle={pendingAuditFacture ? 'Audit Préalable des Écritures SCF avant Enregistrement' : undefined}
+        confirmButtonLabel={pendingAuditFacture ? 'Valider l\'Audit, Enregistrer & Comptabiliser' : undefined}
         onClose={() => {
           if (!isProcessingComptabiliser) {
             setFactureToComptabilise(null);
+            setPendingAuditFacture(null);
           }
         }}
         onConfirm={handleConfirmComptabilisation}

@@ -98,6 +98,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
             ]
           },
           workbox: {
+            maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
             runtimeCaching: [
               {
@@ -143,13 +144,25 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
-      dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled', '@mui/material'],
+      dedupe: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        '@emotion/react',
+        '@emotion/styled',
+        '@mui/material'
+      ],
     },
     optimizeDeps: {
+      entries: ['index.html', 'src/**/*.{ts,tsx}'],
       include: [
         'react',
         'react-dom',
+        'react-dom/client',
         'react/jsx-runtime',
+        'react/jsx-dev-runtime',
         '@emotion/react',
         '@emotion/cache',
         '@emotion/styled',
@@ -158,8 +171,14 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
         'lucide-react',
         'framer-motion',
         '@supabase/supabase-js',
+        '@supabase/ssr',
+        'stylis',
+        'stylis-plugin-rtl',
         'xlsx',
-        'jspdf'
+        'jspdf',
+        'jspdf-autotable',
+        'html-to-image',
+        'algeria-locations'
       ]
     },
     build: {

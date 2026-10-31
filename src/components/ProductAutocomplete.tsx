@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { ArticleCatalogue } from '../types';
-import { Search, Barcode, Plus, Check, Package, Tag, CornerDownLeft, Sparkles } from 'lucide-react';
+import { Search, Barcode, Plus, Check, Tag, CornerDownLeft, Sparkles } from 'lucide-react';
 
 export interface SelectedProductPayload {
   article: ArticleCatalogue;
@@ -33,11 +34,7 @@ function normalizeStr(str: string): string {
 /**
  * Smart filter & sort:
  * - Triggered from the very 1st letter typed (query.length >= 1)
- * - Exact reference match first
- * - Reference startsWith match second
- * - Designation startsWith (1st letter!) match third
- * - Word in designation startsWith match fourth
- * - Contains match in reference or designation fifth
+ * - Returns all matching catalogue products without arbitrary truncation
  */
 export function filterAndRankProducts(catalogue: ArticleCatalogue[], rawQuery: string): {
   results: ArticleCatalogue[];
@@ -45,11 +42,10 @@ export function filterAndRankProducts(catalogue: ArticleCatalogue[], rawQuery: s
 } {
   const q = normalizeStr(rawQuery);
   if (!q) {
-    return { results: catalogue.slice(0, 12), exactRefMatch: null };
+    return { results: catalogue, exactRefMatch: null };
   }
 
   let exactRefMatch: ArticleCatalogue | null = null;
-
   const scored: { art: ArticleCatalogue; score: number }[] = [];
 
   for (const art of catalogue) {
@@ -57,7 +53,6 @@ export function filterAndRankProducts(catalogue: ArticleCatalogue[], rawQuery: s
     const desNorm = normalizeStr(art.designation);
     const catNorm = normalizeStr(art.categorie);
 
-    // Check exact reference match or suffix numerical code match (e.g., "001" matches "REF-IT-001" or "ART-001")
     const refParts = refNorm.split(/[-_/.\s]+/);
     const isExactRef = refNorm === q || (q.length >= 2 && refParts[refParts.length - 1] === q);
 
@@ -73,10 +68,8 @@ export function filterAndRankProducts(catalogue: ArticleCatalogue[], rawQuery: s
     } else if (isExactRef) {
       score = 900;
     } else if (desNorm.startsWith(q)) {
-      // Starts with the 1st letter(s) of product designation
       score = 850;
     } else if (refNorm.startsWith(q)) {
-      // Starts with the 1st letter(s) of product reference
       score = 800;
     } else if (refParts.some(p => p.startsWith(q))) {
       score = 700;
@@ -133,7 +126,7 @@ function HighlightMatch({ text, query, isDark }: { text: string; query: string; 
 
 /**
  * 1. ProductQuickAddBar
- * Allows adding products directly by typing the 1st letter (with live dropdown suggestions)
+ * Allows adding products directly by typing the 1st letter (with live portaled dropdown suggestions)
  * OR by typing a direct reference (e.g., ART-001, REF-IT-001, 001) + Enter.
  */
 export const ProductQuickAddBar: React.FC<ProductQuickAddBarProps> = ({
@@ -152,6 +145,75 @@ export const ProductQuickAddBar: React.FC<ProductQuickAddBarProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const [portalStyle, setPortalStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxListHeight: number;
+  }>({
+    top: 0,
+    left: 0,
+    width: 480,
+    maxListHeight: 300,
+  });
+
+  const updateDropdownPosition = useCallback(() => {
+    const anchor = containerRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+
+    const minWidth = Math.min(460, viewportW - 24);
+    const width = Math.max(rect.width, minWidth);
+    const left = Math.max(12, Math.min(rect.left, viewportW - width - 12));
+
+    const spaceBelow = viewportH - rect.bottom - 14;
+    const spaceAbove = rect.top - 14;
+    const chromeHeight = 82;
+
+    if (spaceBelow >= 230 || spaceBelow >= spaceAbove) {
+      const maxListHeight = Math.max(150, Math.min(340, spaceBelow - chromeHeight));
+      setPortalStyle({
+        top: rect.bottom + 6,
+        bottom: undefined,
+        left,
+        width,
+        maxListHeight,
+      });
+    } else {
+      const maxListHeight = Math.max(150, Math.min(340, spaceAbove - chromeHeight));
+      setPortalStyle({
+        top: undefined,
+        bottom: viewportH - rect.top + 6,
+        left,
+        width,
+        maxListHeight,
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    updateDropdownPosition();
+
+    const handleScrollOrResize = (e: Event) => {
+      if (dropdownRef.current && e.target instanceof Node && dropdownRef.current.contains(e.target)) {
+        return;
+      }
+      updateDropdownPosition();
+    };
+
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [isOpen, updateDropdownPosition]);
 
   const { results, exactRefMatch } = useMemo(
     () => filterAndRankProducts(catalogue, query),
@@ -164,7 +226,12 @@ export const ProductQuickAddBar: React.FC<ProductQuickAddBarProps> = ({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!dropdownRef.current || !dropdownRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
@@ -233,22 +300,185 @@ export const ProductQuickAddBar: React.FC<ProductQuickAddBarProps> = ({
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (!query.trim()) return;
-      // Priority 1: Exact reference match
       if (exactRefMatch && activeIndex === 0) {
         triggerSelect(exactRefMatch);
         return;
       }
-      // Priority 2: Currently highlighted suggestion
       if (results.length > 0 && results[activeIndex]) {
         triggerSelect(results[activeIndex]);
         return;
       }
-      // Priority 3: Create and add on the fly
       handleQuickCreateAndAdd();
     } else if (e.key === 'Escape') {
       setIsOpen(false);
     }
   };
+
+  const dropdownPortal =
+    isOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={dropdownRef}
+            style={{
+              position: 'fixed',
+              top: portalStyle.top,
+              bottom: portalStyle.bottom,
+              left: portalStyle.left,
+              width: portalStyle.width,
+              zIndex: 99999,
+            }}
+            className={`rounded-2xl border shadow-2xl overflow-hidden animate-in fade-in duration-150 ${
+              darkTheme
+                ? 'bg-zinc-900 border-zinc-700 text-zinc-100 shadow-black/80'
+                : 'bg-white border-slate-300 text-slate-900 shadow-slate-900/25'
+            }`}
+          >
+            <div
+              className={`px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between border-b ${
+                darkTheme ? 'bg-zinc-950/90 border-zinc-800 text-zinc-400' : 'bg-slate-50 border-slate-200 text-slate-600'
+              }`}
+            >
+              <span>
+                {query.trim()
+                  ? `Suggestions pour « ${query} » (${results.length} produit${results.length > 1 ? 's' : ''})`
+                  : `Catalogue Produits (${results.length} références disponibles)`}
+              </span>
+              <span className="hidden sm:inline">↑↓ Naviguer • Entrée ↵ Choisir</span>
+            </div>
+
+            {results.length > 0 ? (
+              <div
+                style={{ maxHeight: portalStyle.maxListHeight }}
+                className={`overflow-y-auto overscroll-contain divide-y ${
+                  darkTheme ? 'divide-zinc-800/70' : 'divide-slate-100'
+                }`}
+              >
+                {results.map((art, index) => {
+                  const isSelected = index === activeIndex;
+                  const price = mode === 'VENTE' ? art.prixVenteHT : (art.prixAchatHT || art.prixVenteHT);
+                  const compte = mode === 'VENTE' ? (art.compteVente || '700') : (art.compteAchat || '380');
+                  const isDirectRef = exactRefMatch?.id === art.id;
+
+                  return (
+                    <button
+                      key={art.id}
+                      type="button"
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onMouseDown={e => {
+                        e.preventDefault();
+                        triggerSelect(art);
+                      }}
+                      className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                        isSelected
+                          ? darkTheme
+                            ? 'bg-emerald-500/20'
+                            : 'bg-emerald-50/90'
+                          : darkTheme
+                          ? 'hover:bg-zinc-800/70'
+                          : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border shrink-0 ${
+                              isDirectRef
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : darkTheme
+                                ? 'bg-zinc-800 text-emerald-400 border-zinc-700'
+                                : 'bg-slate-100 text-slate-800 border-slate-200'
+                            }`}
+                          >
+                            <Tag className="w-2.5 h-2.5" />
+                            <HighlightMatch text={art.reference} query={query} isDark={darkTheme} />
+                          </span>
+
+                          <span
+                            className={`text-xs font-semibold whitespace-normal break-words ${
+                              darkTheme ? 'text-zinc-100' : 'text-slate-900'
+                            }`}
+                          >
+                            <HighlightMatch text={art.designation} query={query} isDark={darkTheme} />
+                          </span>
+
+                          {isDirectRef && (
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 shrink-0">
+                              Réf Directe
+                            </span>
+                          )}
+                        </div>
+
+                        <div className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[10px] ${darkTheme ? 'text-zinc-400' : 'text-slate-500'}`}>
+                          <span>Compte SCF : <strong className="font-mono">{compte}</strong></span>
+                          <span>•</span>
+                          <span>TVA : <strong className="font-mono">{art.tvaRate}%</strong></span>
+                          <span>•</span>
+                          <span>
+                            Stock :{' '}
+                            <strong className="font-mono">
+                              {art.categorie === 'SERVICE' ? 'Service' : `${art.stockActuel} ${art.unite}`}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className={`text-xs font-mono font-bold ${darkTheme ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                          {price.toLocaleString('fr-DZ')} DZD HT
+                        </div>
+                        <div className={`text-[10px] ${darkTheme ? 'text-zinc-400' : 'text-slate-400'}`}>
+                          Cliquer ou Entrée ↵
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="p-4 text-center space-y-2">
+                <p className={`text-xs ${darkTheme ? 'text-zinc-400' : 'text-slate-500'}`}>
+                  Aucun produit existant ne correspond à « <strong>{query}</strong> ».
+                </p>
+                <button
+                  type="button"
+                  onMouseDown={e => {
+                    e.preventDefault();
+                    handleQuickCreateAndAdd();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Créer « {query} » au catalogue et l'ajouter à la ligne</span>
+                </button>
+              </div>
+            )}
+
+            {query.trim() && results.length > 0 && (
+              <div
+                className={`px-3.5 py-2 border-t flex items-center justify-between ${
+                  darkTheme ? 'bg-zinc-950/80 border-zinc-800' : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <span className={`text-[11px] ${darkTheme ? 'text-zinc-400' : 'text-slate-500'}`}>
+                  Produit non listé ?
+                </span>
+                <button
+                  type="button"
+                  onMouseDown={e => {
+                    e.preventDefault();
+                    handleQuickCreateAndAdd();
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>+ Créer et ajouter « {query.trim()} »</span>
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <div
@@ -301,7 +531,10 @@ export const ProductQuickAddBar: React.FC<ProductQuickAddBarProps> = ({
             ref={inputRef}
             type="text"
             value={query}
-            onFocus={() => setIsOpen(true)}
+            onFocus={() => {
+              setIsOpen(true);
+              updateDropdownPosition();
+            }}
             onChange={e => {
               setQuery(e.target.value);
               setIsOpen(true);
@@ -372,139 +605,8 @@ export const ProductQuickAddBar: React.FC<ProductQuickAddBarProps> = ({
         </div>
       </div>
 
-      {/* Floating Suggestion Dropdown */}
-      {isOpen && (
-        <div
-          className={`absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border shadow-2xl overflow-hidden max-h-72 overflow-y-auto ${
-            darkTheme ? 'bg-zinc-900 border-zinc-700 text-zinc-100' : 'bg-white border-slate-200 text-slate-900'
-          }`}
-        >
-          <div
-            className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between border-b ${
-              darkTheme ? 'bg-zinc-950/90 border-zinc-800 text-zinc-400' : 'bg-slate-50 border-slate-100 text-slate-500'
-            }`}
-          >
-            <span>
-              {query.trim()
-                ? `Suggestions pour « ${query} » (${results.length} produit${results.length > 1 ? 's' : ''})`
-                : `Catalogue Produits (${catalogue.length} références disponibles — tapez 1 lettre ou réf)`}
-            </span>
-            <span>↑↓ Naviguer • Entrée ↵ Choisir</span>
-          </div>
-
-          {results.length > 0 ? (
-            <div className={`divide-y ${darkTheme ? 'divide-zinc-800/70' : 'divide-slate-100'}`}>
-              {results.map((art, index) => {
-                const isSelected = index === activeIndex;
-                const price = mode === 'VENTE' ? art.prixVenteHT : (art.prixAchatHT || art.prixVenteHT);
-                const compte = mode === 'VENTE' ? (art.compteVente || '700') : (art.compteAchat || '380');
-                const isDirectRef = exactRefMatch?.id === art.id;
-
-                return (
-                  <button
-                    key={art.id}
-                    type="button"
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => triggerSelect(art)}
-                    className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                      isSelected
-                        ? darkTheme
-                          ? 'bg-emerald-500/20'
-                          : 'bg-emerald-50/90'
-                        : darkTheme
-                        ? 'hover:bg-zinc-800/70'
-                        : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border ${
-                            isDirectRef
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : darkTheme
-                              ? 'bg-zinc-800 text-emerald-400 border-zinc-700'
-                              : 'bg-slate-100 text-slate-800 border-slate-200'
-                          }`}
-                        >
-                          <Tag className="w-2.5 h-2.5" />
-                          <HighlightMatch text={art.reference} query={query} isDark={darkTheme} />
-                        </span>
-
-                        <span className={`text-xs font-semibold truncate ${darkTheme ? 'text-zinc-100' : 'text-slate-900'}`}>
-                          <HighlightMatch text={art.designation} query={query} isDark={darkTheme} />
-                        </span>
-
-                        {isDirectRef && (
-                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">
-                            Réf Directe
-                          </span>
-                        )}
-                      </div>
-
-                      <div className={`flex items-center gap-3 mt-1 text-[10px] ${darkTheme ? 'text-zinc-400' : 'text-slate-500'}`}>
-                        <span>Compte SCF : <strong className="font-mono">{compte}</strong></span>
-                        <span>•</span>
-                        <span>TVA : <strong className="font-mono">{art.tvaRate}%</strong></span>
-                        <span>•</span>
-                        <span>
-                          Stock :{' '}
-                          <strong className="font-mono">
-                            {art.categorie === 'SERVICE' ? 'Service' : `${art.stockActuel} ${art.unite}`}
-                          </strong>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <div className={`text-xs font-mono font-bold ${darkTheme ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                        {price.toLocaleString('fr-DZ')} DZD HT
-                      </div>
-                      <div className={`text-[10px] ${darkTheme ? 'text-zinc-400' : 'text-slate-400'}`}>
-                        Cliquer ou Entrée ↵
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="p-4 text-center space-y-2">
-              <p className={`text-xs ${darkTheme ? 'text-zinc-400' : 'text-slate-500'}`}>
-                Aucun produit existant ne correspond à « <strong>{query}</strong> ».
-              </p>
-              <button
-                type="button"
-                onClick={handleQuickCreateAndAdd}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Créer « {query} » au catalogue et l'ajouter à la ligne</span>
-              </button>
-            </div>
-          )}
-
-          {query.trim() && results.length > 0 && (
-            <div
-              className={`px-3 py-2 border-t flex items-center justify-between ${
-                darkTheme ? 'bg-zinc-950/80 border-zinc-800' : 'bg-slate-50 border-slate-100'
-              }`}
-            >
-              <span className={`text-[11px] ${darkTheme ? 'text-zinc-400' : 'text-slate-500'}`}>
-                Produit non listé ?
-              </span>
-              <button
-                type="button"
-                onClick={handleQuickCreateAndAdd}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>+ Créer et ajouter « {query.trim()} »</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Portaled Suggestion Dropdown */}
+      {dropdownPortal}
     </div>
   );
 };
@@ -512,8 +614,8 @@ export const ProductQuickAddBar: React.FC<ProductQuickAddBarProps> = ({
 /**
  * 2. ProductLineAutocompleteInput
  * Inline autocomplete input used directly inside each row's Designation/Ref cell.
- * Typing the 1st letter opens the suggestion dropdown right under the row input.
- * Typing a direct reference (e.g. ART-001) + Enter auto-fills the entire row!
+ * Uses a React Portal with smart viewport positioning so it is never clipped by
+ * parent overflow containers, tables, or modals!
  */
 interface ProductLineAutocompleteInputProps {
   value: string;
@@ -539,6 +641,75 @@ export const ProductLineAutocompleteInput: React.FC<ProductLineAutocompleteInput
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const [portalStyle, setPortalStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxListHeight: number;
+  }>({
+    top: 0,
+    left: 0,
+    width: 440,
+    maxListHeight: 280,
+  });
+
+  const updateDropdownPosition = useCallback(() => {
+    const anchor = wrapperRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+
+    const minWidth = Math.min(460, viewportW - 24);
+    const width = Math.max(rect.width, minWidth);
+    const left = Math.max(12, Math.min(rect.left, viewportW - width - 12));
+
+    const spaceBelow = viewportH - rect.bottom - 14;
+    const spaceAbove = rect.top - 14;
+    const chromeHeight = 42;
+
+    if (spaceBelow >= 220 || spaceBelow >= spaceAbove) {
+      const maxListHeight = Math.max(140, Math.min(320, spaceBelow - chromeHeight));
+      setPortalStyle({
+        top: rect.bottom + 4,
+        bottom: undefined,
+        left,
+        width,
+        maxListHeight,
+      });
+    } else {
+      const maxListHeight = Math.max(140, Math.min(320, spaceAbove - chromeHeight));
+      setPortalStyle({
+        top: undefined,
+        bottom: viewportH - rect.top + 4,
+        left,
+        width,
+        maxListHeight,
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    updateDropdownPosition();
+
+    const handleScrollOrResize = (e: Event) => {
+      if (dropdownRef.current && e.target instanceof Node && dropdownRef.current.contains(e.target)) {
+        return;
+      }
+      updateDropdownPosition();
+    };
+
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [isOpen, updateDropdownPosition]);
 
   const { results, exactRefMatch } = useMemo(
     () => filterAndRankProducts(catalogue, value),
@@ -551,7 +722,12 @@ export const ProductLineAutocompleteInput: React.FC<ProductLineAutocompleteInput
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(target) &&
+        (!dropdownRef.current || !dropdownRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
@@ -590,6 +766,97 @@ export const ProductLineAutocompleteInput: React.FC<ProductLineAutocompleteInput
     }
   };
 
+  const dropdownPortal =
+    isOpen && results.length > 0 && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={dropdownRef}
+            style={{
+              position: 'fixed',
+              top: portalStyle.top,
+              bottom: portalStyle.bottom,
+              left: portalStyle.left,
+              width: portalStyle.width,
+              zIndex: 99999,
+            }}
+            className={`rounded-2xl border shadow-2xl overflow-hidden animate-in fade-in duration-150 ${
+              darkTheme
+                ? 'bg-zinc-900 border-zinc-700 text-zinc-100 shadow-black/80'
+                : 'bg-white border-slate-300 text-slate-900 shadow-slate-900/25'
+            }`}
+          >
+            <div
+              className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between border-b ${
+                darkTheme ? 'bg-zinc-950 border-zinc-800 text-zinc-400' : 'bg-slate-50 border-slate-200 text-slate-600'
+              }`}
+            >
+              <span>Suggestions Catalogue ({results.length} article{results.length > 1 ? 's' : ''})</span>
+              <span>Cliquer ou Entrée ↵</span>
+            </div>
+            <div
+              style={{ maxHeight: portalStyle.maxListHeight }}
+              className={`overflow-y-auto overscroll-contain divide-y ${
+                darkTheme ? 'divide-zinc-800/60' : 'divide-slate-100'
+              }`}
+            >
+              {results.map((art, idx) => {
+                const price = mode === 'VENTE' ? art.prixVenteHT : (art.prixAchatHT || art.prixVenteHT);
+                const compte = mode === 'VENTE' ? (art.compteVente || '700') : (art.compteAchat || '380');
+                const isHighlighted = idx === activeIndex;
+                return (
+                  <button
+                    key={art.id}
+                    type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onMouseDown={e => {
+                      e.preventDefault();
+                      handleChoose(art);
+                    }}
+                    className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 text-xs transition-colors cursor-pointer ${
+                      isHighlighted
+                        ? darkTheme
+                          ? 'bg-emerald-500/20'
+                          : 'bg-emerald-50'
+                        : darkTheme
+                        ? 'hover:bg-zinc-800'
+                        : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
+                            darkTheme ? 'bg-zinc-800 text-emerald-400' : 'bg-slate-100 text-slate-800 border border-slate-200'
+                          }`}
+                        >
+                          <HighlightMatch text={art.reference} query={value} isDark={darkTheme} />
+                        </span>
+                        <span className="font-semibold whitespace-normal break-words">
+                          <HighlightMatch text={art.designation} query={value} isDark={darkTheme} />
+                        </span>
+                      </div>
+                      <div className={`flex flex-wrap items-center gap-2 mt-0.5 text-[10px] ${darkTheme ? 'text-zinc-400' : 'text-slate-500'}`}>
+                        <span>Cpt SCF: <strong className="font-mono">{compte}</strong></span>
+                        <span>•</span>
+                        <span>TVA: <strong className="font-mono">{art.tvaRate}%</strong></span>
+                        <span>•</span>
+                        <span>
+                          Stock: <strong className="font-mono">{art.categorie === 'SERVICE' ? 'Service' : `${art.stockActuel} ${art.unite}`}</strong>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">
+                      {price.toLocaleString('fr-DZ')} DZD HT
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={wrapperRef} className="relative w-full">
       <input
@@ -597,9 +864,8 @@ export const ProductLineAutocompleteInput: React.FC<ProductLineAutocompleteInput
         value={value}
         placeholder={placeholder}
         onFocus={() => {
-          if (value.trim().length >= 1 || catalogue.length > 0) {
-            setIsOpen(true);
-          }
+          setIsOpen(true);
+          updateDropdownPosition();
         }}
         onChange={e => {
           onChange(e.target.value);
@@ -609,63 +875,7 @@ export const ProductLineAutocompleteInput: React.FC<ProductLineAutocompleteInput
         className={className}
       />
 
-      {isOpen && results.length > 0 && (
-        <div
-          className={`absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border shadow-xl max-h-60 overflow-y-auto min-w-[300px] ${
-            darkTheme ? 'bg-zinc-900 border-zinc-700 text-zinc-100' : 'bg-white border-slate-200 text-slate-900'
-          }`}
-        >
-          <div
-            className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between border-b ${
-              darkTheme ? 'bg-zinc-950 border-zinc-800 text-zinc-400' : 'bg-slate-50 border-slate-100 text-slate-500'
-            }`}
-          >
-            <span>Suggestions Catalogue ({results.length})</span>
-            <span>Cliquer ou Entrée ↵</span>
-          </div>
-          <div className={`divide-y ${darkTheme ? 'divide-zinc-800/60' : 'divide-slate-100'}`}>
-            {results.slice(0, 8).map((art, idx) => {
-              const price = mode === 'VENTE' ? art.prixVenteHT : (art.prixAchatHT || art.prixVenteHT);
-              const isHighlighted = idx === activeIndex;
-              return (
-                <button
-                  key={art.id}
-                  type="button"
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => handleChoose(art)}
-                  className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
-                    isHighlighted
-                      ? darkTheme
-                        ? 'bg-emerald-500/20'
-                        : 'bg-emerald-50'
-                      : darkTheme
-                      ? 'hover:bg-zinc-800'
-                      : 'hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
-                          darkTheme ? 'bg-zinc-800 text-emerald-400' : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        <HighlightMatch text={art.reference} query={value} isDark={darkTheme} />
-                      </span>
-                      <span className="font-semibold truncate">
-                        <HighlightMatch text={art.designation} query={value} isDark={darkTheme} />
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0 font-mono font-bold text-[11px] text-emerald-600 dark:text-emerald-400">
-                    {price.toLocaleString('fr-DZ')} DA
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {dropdownPortal}
     </div>
   );
 };

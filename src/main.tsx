@@ -24,8 +24,7 @@ import { Login } from './pages/auth/Login';
 import { LoadingScreen } from './components/LoadingScreen';
 import { MarketingLanding } from './components/MarketingLanding';
 import { useState } from 'react';
-
-const App = lazy(() => import('./App.tsx'));
+import App from './App.tsx';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -64,7 +63,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             </p>
             <button
               onClick={() => {
-                localStorage.clear();
                 window.location.reload();
               }}
               className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-500 text-white font-bold rounded-xl transition cursor-pointer text-sm shadow-lg shadow-primary-900/30"

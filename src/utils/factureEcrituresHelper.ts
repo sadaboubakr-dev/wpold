@@ -38,6 +38,111 @@ export interface PropositionComptabilisation {
   isAllBalanced: boolean;
 }
 
+export interface CategorieFactureVente {
+  code: string;
+  compteNumero: string;
+  nom: string;
+  label: string;
+  description: string;
+  exemples: string;
+  compteContrepartie: string;
+  compteContrepartieNom: string;
+  compteTva: string;
+  compteTvaNom: string;
+}
+
+export const SCF_CATEGORIES_VENTE: CategorieFactureVente[] = [
+  {
+    code: '700',
+    compteNumero: '700',
+    nom: 'Ventes de marchandises',
+    label: '700 - Ventes de marchandises (Négoce / Revente en l’état)',
+    description: 'Revente en l’état de biens et marchandises achetés auprès de fournisseurs sans transformation.',
+    exemples: 'Matériel informatique, équipements, fournitures, pièces détachées revendues en l’état.',
+    compteContrepartie: '411',
+    compteContrepartieNom: 'Clients',
+    compteTva: '4457',
+    compteTvaNom: 'TVA collectée'
+  },
+  {
+    code: '701',
+    compteNumero: '701',
+    nom: 'Ventes de produits finis',
+    label: '701 - Ventes de produits finis (Production / Fabrication)',
+    description: 'Vente de produits fabriqués, assemblés ou conditionnés par l’entreprise.',
+    exemples: 'Mobilier fabriqué, produits agroalimentaires, équipements assemblés en atelier.',
+    compteContrepartie: '411',
+    compteContrepartieNom: 'Clients',
+    compteTva: '4457',
+    compteTvaNom: 'TVA collectée'
+  },
+  {
+    code: '702',
+    compteNumero: '702',
+    nom: 'Ventes de produits intermédiaires',
+    label: '702 - Ventes de produits intermédiaires (Semi-ouvrés)',
+    description: 'Produits ayant atteint un stade d’achèvement mais destinés à entrer dans une nouvelle phase de production.',
+    exemples: 'Composants industriels, pièces semi-finies vendues à d’autres industriels.',
+    compteContrepartie: '411',
+    compteContrepartieNom: 'Clients',
+    compteTva: '4457',
+    compteTvaNom: 'TVA collectée'
+  },
+  {
+    code: '704',
+    compteNumero: '704',
+    nom: 'Ventes de travaux',
+    label: '704 - Ventes de travaux (BTP, Installation, Chantiers)',
+    description: 'Réalisation de travaux de construction, d’installation technique, de montage ou de génie civil.',
+    exemples: 'Travaux BTP, installation réseau/fibre, aménagement de locaux, câblage électrique.',
+    compteContrepartie: '411',
+    compteContrepartieNom: 'Clients',
+    compteTva: '4457',
+    compteTvaNom: 'TVA collectée'
+  },
+  {
+    code: '705',
+    compteNumero: '705',
+    nom: "Ventes d'études",
+    label: "705 - Ventes d'études (Ingénierie, Conseil, Conception)",
+    description: "Prestations intellectuelles d'études techniques, d'architecture, d'audit ou de développement logiciel sur mesure.",
+    exemples: "Étude d'ingénierie, cahier des charges, architecture SI, développement d'application.",
+    compteContrepartie: '411',
+    compteContrepartieNom: 'Clients',
+    compteTva: '4457',
+    compteTvaNom: 'TVA collectée'
+  },
+  {
+    code: '706',
+    compteNumero: '706',
+    nom: 'Autres prestations de services',
+    label: '706 - Autres prestations de services (Maintenance, Assistance, Formation)',
+    description: 'Prestations de services courantes, contrats de maintenance, support technique, formation ou hébergement.',
+    exemples: 'Contrat de maintenance annuelle, infogérance, formation professionnelle, réparation.',
+    compteContrepartie: '411',
+    compteContrepartieNom: 'Clients',
+    compteTva: '4457',
+    compteTvaNom: 'TVA collectée'
+  },
+  {
+    code: '708',
+    compteNumero: '708',
+    nom: 'Produits des activités annexes',
+    label: '708 - Produits des activités annexes (Port facturé, Commissions, Locations)',
+    description: 'Revenus accessoires liés à l’activité commerciale : frais de transport facturés, commissions, locations diverses.',
+    exemples: 'Transport et livraison refacturés au client, commissions de courtage, mise à disposition de matériel.',
+    compteContrepartie: '411',
+    compteContrepartieNom: 'Clients',
+    compteTva: '4457',
+    compteTvaNom: 'TVA collectée'
+  }
+];
+
+export function getCategorieVente(code?: string): CategorieFactureVente {
+  if (!code) return SCF_CATEGORIES_VENTE[0];
+  return SCF_CATEGORIES_VENTE.find(c => c.code === code || c.compteNumero === code) || SCF_CATEGORIES_VENTE[0];
+}
+
 /**
  * Retrouve l'intitulé SCF officiel d'un compte comptable
  */
@@ -49,7 +154,13 @@ export function getLibelleCompte(numero: string, comptes: Compte[]): string {
   // Libellés standards par défaut du SCF algérien
   const scfStandards: Record<string, string> = {
     '411': 'Clients',
-    '700': 'Ventes de marchandises / produits finis',
+    '700': 'Ventes de marchandises',
+    '701': 'Ventes de produits finis',
+    '702': 'Ventes de produits intermédiaires',
+    '704': 'Ventes de travaux',
+    '705': 'Ventes d\'études',
+    '706': 'Autres prestations de services',
+    '708': 'Produits des activités annexes',
     '70': 'Ventes de produits fabriqués, prestations, marchandises',
     '4457': 'État - TVA collectée',
     '447': 'État - Autres impôts et taxes (Timbre fiscal)',
@@ -114,15 +225,31 @@ export function genererPropositionsEcritures(facture: Facture, comptes: Compte[]
       role: 'Créance client (Total TTC)'
     });
 
-    // Crédit Vente HT (Compte 700 ou 70)
-    lignesFacture.push({
-      compteNumero: '700',
-      compteLibelle: getLibelleCompte('700', comptes),
-      debit: 0,
-      credit: facture.totalHT,
-      sens: 'CREDIT',
-      role: 'Chiffre d\'affaires HT (Produits)'
-    });
+    // Crédit Vente HT regroupé par compte SCF Classe 7 (700, 701, 704, 705, 706, 708...)
+    const accountsVenteHT: Record<string, number> = {};
+    const defaultAccVente = (facture.compteVente || facture.categorieVente || '700').trim();
+    if (Array.isArray(facture.items) && facture.items.length > 0) {
+      for (const it of facture.items) {
+        const itemAcc = (it.compteVente || it.categorieVente || defaultAccVente).trim();
+        const itemHT = (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0);
+        accountsVenteHT[itemAcc] = (accountsVenteHT[itemAcc] || 0) + itemHT;
+      }
+    } else {
+      accountsVenteHT[defaultAccVente] = Number(facture.totalHT) || 0;
+    }
+
+    for (const [accNum, amountHT] of Object.entries(accountsVenteHT)) {
+      if (amountHT > 0) {
+        lignesFacture.push({
+          compteNumero: accNum,
+          compteLibelle: getLibelleCompte(accNum, comptes),
+          debit: 0,
+          credit: amountHT,
+          sens: 'CREDIT',
+          role: `Chiffre d'affaires HT (Compte ${accNum})`
+        });
+      }
+    }
 
     // Crédit TVA collectée (Compte 4457) si > 0
     if (facture.totalTVA > 0) {

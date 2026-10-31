@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Facture, BonMagasin, DevisClient, CommandeClient, BonCommandeFournisseur } from '../types';
-import { Users, Search, Plus, Check, Building2, X, Sparkles, MapPin, Hash, UserPlus } from 'lucide-react';
+import { Users, Search, Plus, Check, X, Sparkles, MapPin, Hash, UserPlus } from 'lucide-react';
 
 export interface TiersSuggestionItem {
   id: string;
@@ -181,9 +182,9 @@ export function useAvailableTiers({
         nom: curr?.nom || nom,
         type: curr?.type === 'FOURNISSEUR' ? 'MIXTE' : 'CLIENT',
         nif: d.clientNIF || curr?.nif || '',
-        nis: curr?.nis || '',
-        rc: curr?.rc || '',
-        ai: curr?.ai || '',
+        nis: d.clientNIS || curr?.nis || '',
+        rc: d.clientRC || curr?.rc || '',
+        ai: d.clientAI || curr?.ai || '',
         adresse: d.clientAdresse || curr?.adresse || '',
       });
     });
@@ -199,9 +200,9 @@ export function useAvailableTiers({
         nom: curr?.nom || nom,
         type: curr?.type === 'FOURNISSEUR' ? 'MIXTE' : 'CLIENT',
         nif: c.clientNIF || curr?.nif || '',
-        nis: curr?.nis || '',
-        rc: curr?.rc || '',
-        ai: curr?.ai || '',
+        nis: c.clientNIS || curr?.nis || '',
+        rc: c.clientRC || curr?.rc || '',
+        ai: c.clientAI || curr?.ai || '',
         adresse: curr?.adresse || '',
       });
     });
@@ -217,9 +218,9 @@ export function useAvailableTiers({
         nom: curr?.nom || nom,
         type: curr?.type === 'CLIENT' ? 'MIXTE' : 'FOURNISSEUR',
         nif: bc.fournisseurNIF || curr?.nif || '',
-        nis: curr?.nis || '',
-        rc: curr?.rc || '',
-        ai: curr?.ai || '',
+        nis: bc.fournisseurNIS || curr?.nis || '',
+        rc: bc.fournisseurRC || curr?.rc || '',
+        ai: bc.fournisseurAI || curr?.ai || '',
         adresse: curr?.adresse || '',
       });
     });
@@ -231,7 +232,7 @@ export function useAvailableTiers({
       const key = normalizeStr(nom);
       const curr = map.get(key);
       const role: 'CLIENT' | 'FOURNISSEUR' =
-        b.type === 'ENTREE' || b.type === 'RETOUR_FOURNISSEUR' ? 'FOURNISSEUR' : 'CLIENT';
+        b.type === 'BL_ACHAT' || b.type === 'ENTREE_INTERNE' ? 'FOURNISSEUR' : 'CLIENT';
       map.set(key, {
         id: curr?.id || `bm-${b.id}`,
         nom: curr?.nom || nom,
@@ -240,7 +241,7 @@ export function useAvailableTiers({
         nis: b.tiersNIS || curr?.nis || '',
         rc: b.tiersRC || curr?.rc || '',
         ai: b.tiersAI || curr?.ai || '',
-        adresse: b.tiersAdresse || curr?.adresse || '',
+        adresse: curr?.adresse || '',
       });
     });
 
@@ -362,15 +363,86 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
   const [justCreatedFeedback, setJustCreatedFeedback] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputWrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const [portalStyle, setPortalStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxListHeight: number;
+  }>({
+    top: 0,
+    left: 0,
+    width: 360,
+    maxListHeight: 300,
+  });
 
   const roleLabel = filterRole === 'FOURNISSEUR' ? 'Fournisseur' : 'Client';
+
+  const updateDropdownPosition = useCallback(() => {
+    const anchor = inputWrapperRef.current || containerRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+
+    const minWidth = Math.min(420, viewportW - 24);
+    const width = Math.max(rect.width, minWidth);
+    const left = Math.max(12, Math.min(rect.left, viewportW - width - 12));
+
+    const spaceBelow = viewportH - rect.bottom - 14;
+    const spaceAbove = rect.top - 14;
+    // Header + Footer in dropdown take ~88px
+    const chromeHeight = allowCreateNew ? 92 : 44;
+
+    if (spaceBelow >= 240 || spaceBelow >= spaceAbove) {
+      const maxListHeight = Math.max(150, Math.min(340, spaceBelow - chromeHeight));
+      setPortalStyle({
+        top: rect.bottom + 6,
+        bottom: undefined,
+        left,
+        width,
+        maxListHeight,
+      });
+    } else {
+      const maxListHeight = Math.max(150, Math.min(340, spaceAbove - chromeHeight));
+      setPortalStyle({
+        top: undefined,
+        bottom: viewportH - rect.top + 6,
+        left,
+        width,
+        maxListHeight,
+      });
+    }
+  }, [allowCreateNew]);
+
+  useEffect(() => {
+    if (!isOpen || isCreatingNew) return;
+    updateDropdownPosition();
+
+    const handleScrollOrResize = (e: Event) => {
+      // Do not recalculate or close if scrolling inside the dropdown list itself
+      if (dropdownRef.current && e.target instanceof Node && dropdownRef.current.contains(e.target)) {
+        return;
+      }
+      updateDropdownPosition();
+    };
+
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [isOpen, isCreatingNew, updateDropdownPosition]);
 
   const suggestions = useMemo(() => {
     const q = normalizeStr(value);
     const rawQ = value.trim().toLowerCase();
 
-    // Role filtering (keep MIXTE or matching role, or all if filterRole === 'ALL')
     const roleFiltered = tiersList.filter(t => {
       if (filterRole === 'ALL') return true;
       return t.type === filterRole || t.type === 'MIXTE';
@@ -379,7 +451,7 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
     const pool = roleFiltered.length > 0 ? roleFiltered : tiersList;
 
     if (!q) {
-      return pool.slice(0, 10);
+      return pool;
     }
 
     const scored: { tier: TiersSuggestionItem; score: number }[] = [];
@@ -390,13 +462,11 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
       const rc = (t.rc || '').toLowerCase();
       let score = 0;
 
-      // Exact or 1st-letter prefix match on Name
       if (normNom === q) {
         score = 1000;
       } else if (normNom.startsWith(q)) {
         score = 850;
       } else {
-        // Check if any word in the company name starts with the typed 1st letter(s) (e.g. "D" matches "SARL DISTRI-NORD")
         const words = normNom.split(/[\s\-_/.,()]+/);
         if (words.some(w => w.startsWith(q))) {
           score = 750;
@@ -417,7 +487,7 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
     }
 
     scored.sort((a, b) => b.score - a.score || a.tier.nom.localeCompare(b.tier.nom, 'fr'));
-    return scored.slice(0, 10).map(s => s.tier);
+    return scored.map(s => s.tier);
   }, [value, tiersList, filterRole]);
 
   useEffect(() => {
@@ -426,7 +496,12 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!dropdownRef.current || !dropdownRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
@@ -500,10 +575,192 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
     }
   };
 
+  const dropdownPortal =
+    isOpen && !isCreatingNew && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={dropdownRef}
+            style={{
+              position: 'fixed',
+              top: portalStyle.top,
+              bottom: portalStyle.bottom,
+              left: portalStyle.left,
+              width: portalStyle.width,
+              zIndex: 99999,
+            }}
+            className={`rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in duration-150 ${
+              darkTheme
+                ? 'bg-slate-900 border-slate-700 text-white shadow-black/80'
+                : 'bg-white border-slate-300 text-slate-900 shadow-slate-900/25'
+            }`}
+          >
+            {/* Header */}
+            <div
+              className={`px-3.5 py-2 border-b flex items-center justify-between text-[10px] font-black uppercase tracking-widest ${
+                darkTheme
+                  ? 'bg-slate-950/90 border-slate-800 text-slate-400'
+                  : 'bg-slate-50 border-slate-200 text-slate-600'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                {value.trim()
+                  ? `Suggestions pour "${value.trim()}" (${suggestions.length})`
+                  : `Tous les ${roleLabel}s disponibles (${suggestions.length})`}
+              </span>
+              <span className="hidden sm:inline opacity-75">↑↓ Naviguer • Entrée Choisir</span>
+            </div>
+
+            {/* Scrollable List */}
+            <div
+              style={{ maxHeight: portalStyle.maxListHeight }}
+              className="overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800/60"
+            >
+              {suggestions.length > 0 ? (
+                suggestions.map((tier, idx) => {
+                  const isHighlighted = idx === highlightedIndex;
+                  return (
+                    <button
+                      key={tier.id || `${tier.nom}-${idx}`}
+                      type="button"
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      onMouseDown={e => {
+                        e.preventDefault();
+                        handleSelect(tier);
+                      }}
+                      className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                        isHighlighted
+                          ? darkTheme
+                            ? 'bg-emerald-500/20 text-white'
+                            : 'bg-indigo-50 text-slate-900'
+                          : darkTheme
+                          ? 'hover:bg-slate-800/70 text-slate-200'
+                          : 'hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <div
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-black text-xs mt-0.5 ${
+                            tier.type === 'FOURNISSEUR'
+                              ? darkTheme
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : darkTheme
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                              : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                          }`}
+                        >
+                          {tier.nom.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-black whitespace-normal break-words">
+                              <HighlightMatch text={tier.nom} query={value} darkTheme={darkTheme} />
+                            </span>
+                            <span
+                              className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                                tier.type === 'FOURNISSEUR'
+                                  ? darkTheme
+                                    ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                  : darkTheme
+                                  ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {tier.type}
+                            </span>
+                            {tier.isCustom && (
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                  darkTheme ? 'bg-indigo-950 text-indigo-300' : 'bg-indigo-100 text-indigo-700'
+                                }`}
+                              >
+                                Nouveau
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] mt-0.5 ${
+                              darkTheme ? 'text-slate-400' : 'text-slate-500'
+                            }`}
+                          >
+                            {tier.nif && (
+                              <span className="font-mono flex items-center gap-0.5">
+                                <Hash className="w-2.5 h-2.5 opacity-60" /> NIF:{' '}
+                                <HighlightMatch text={tier.nif} query={value} darkTheme={darkTheme} />
+                              </span>
+                            )}
+                            {tier.rc && <span className="font-mono">RC: {tier.rc}</span>}
+                            {tier.adresse && (
+                              <span className="flex items-center gap-0.5 whitespace-normal break-words">
+                                <MapPin className="w-2.5 h-2.5 opacity-60 shrink-0" /> {tier.adresse}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg shrink-0 ${
+                          isHighlighted
+                            ? darkTheme
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'bg-indigo-600 text-white'
+                            : darkTheme
+                            ? 'bg-slate-800 text-slate-400'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        Choisir
+                      </span>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="p-4 text-center">
+                  <p className={`text-xs font-bold ${darkTheme ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Aucun {roleLabel.toLowerCase()} trouvé pour « {value} »
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Quick Action: Add New Client directly from dropdown */}
+            {allowCreateNew && (
+              <div
+                className={`p-2 border-t ${
+                  darkTheme ? 'bg-slate-950/90 border-slate-800' : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onMouseDown={e => {
+                    e.preventDefault();
+                    handleOpenCreateNew(value.trim());
+                  }}
+                  className={`w-full py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    darkTheme
+                      ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" />
+                  {value.trim()
+                    ? `Ajouter "${value.trim()}" comme nouveau ${roleLabel}`
+                    : `Créer un nouveau ${roleLabel} (NIF, RC, AI...)`}
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={containerRef} className="relative w-full">
       <div className="flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1">
+        <div ref={inputWrapperRef} className="relative flex-1">
           <Search
             className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${
               isOpen
@@ -519,7 +776,10 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
             ref={inputRef}
             type="text"
             value={value}
-            onFocus={() => setIsOpen(true)}
+            onFocus={() => {
+              setIsOpen(true);
+              updateDropdownPosition();
+            }}
             onChange={e => {
               onChange(e.target.value);
               setIsOpen(true);
@@ -574,7 +834,7 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
                 handleOpenCreateNew();
               }
             }}
-            className={`px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shrink-0 border ${
+            className={`px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shrink-0 border cursor-pointer ${
               isCreatingNew
                 ? darkTheme
                   ? 'bg-rose-950/60 text-rose-300 border-rose-800 hover:bg-rose-900/60'
@@ -803,166 +1063,8 @@ export const TiersAutocompleteInput: React.FC<TiersAutocompleteInputProps> = ({
         </div>
       )}
 
-      {/* Floating Autocomplete Suggestions Dropdown (from 1st letter) */}
-      {isOpen && !isCreatingNew && (
-        <div
-          className={`absolute left-0 right-0 top-full mt-1.5 z-[120] rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
-            darkTheme
-              ? 'bg-slate-900 border-slate-700 text-white shadow-black/70'
-              : 'bg-white border-slate-200 text-slate-900 shadow-slate-900/15'
-          }`}
-        >
-          {/* Header */}
-          <div
-            className={`px-3.5 py-2 border-b flex items-center justify-between text-[10px] font-black uppercase tracking-widest ${
-              darkTheme
-                ? 'bg-slate-950/90 border-slate-800 text-slate-400'
-                : 'bg-slate-50 border-slate-100 text-slate-500'
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-emerald-500" />
-              {value.trim()
-                ? `Suggestions pour "${value.trim()}" (${suggestions.length})`
-                : `${roleLabel}s enregistrés (${suggestions.length})`}
-            </span>
-            <span className="hidden sm:inline opacity-75">↑↓ Naviguer • Entrée Sélectionner</span>
-          </div>
-
-          {/* List */}
-          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
-            {suggestions.length > 0 ? (
-              suggestions.map((tier, idx) => {
-                const isHighlighted = idx === highlightedIndex;
-                return (
-                  <button
-                    key={tier.id || tier.nom}
-                    type="button"
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                    onClick={() => handleSelect(tier)}
-                    className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors ${
-                      isHighlighted
-                        ? darkTheme
-                          ? 'bg-emerald-500/15 text-white'
-                          : 'bg-indigo-50/90 text-slate-900'
-                        : darkTheme
-                        ? 'hover:bg-slate-800/70 text-slate-200'
-                        : 'hover:bg-slate-50 text-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-black text-xs ${
-                          tier.type === 'FOURNISSEUR'
-                            ? darkTheme
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                            : darkTheme
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                            : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                        }`}
-                      >
-                        {tier.nom.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-black truncate">
-                            <HighlightMatch text={tier.nom} query={value} darkTheme={darkTheme} />
-                          </span>
-                          <span
-                            className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
-                              tier.type === 'FOURNISSEUR'
-                                ? darkTheme
-                                  ? 'bg-amber-950 text-amber-400 border border-amber-800'
-                                  : 'bg-amber-100 text-amber-800'
-                                : darkTheme
-                                ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}
-                          >
-                            {tier.type}
-                          </span>
-                          {tier.isCustom && (
-                            <span
-                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                darkTheme ? 'bg-indigo-950 text-indigo-300' : 'bg-indigo-100 text-indigo-700'
-                              }`}
-                            >
-                              Nouveau
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] mt-0.5 ${
-                            darkTheme ? 'text-slate-400' : 'text-slate-500'
-                          }`}
-                        >
-                          {tier.nif && (
-                            <span className="font-mono flex items-center gap-0.5">
-                              <Hash className="w-2.5 h-2.5 opacity-60" /> NIF:{' '}
-                              <HighlightMatch text={tier.nif} query={value} darkTheme={darkTheme} />
-                            </span>
-                          )}
-                          {tier.rc && <span className="font-mono">RC: {tier.rc}</span>}
-                          {tier.adresse && (
-                            <span className="flex items-center gap-0.5 truncate max-w-[220px]">
-                              <MapPin className="w-2.5 h-2.5 opacity-60 shrink-0" /> {tier.adresse}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span
-                      className={`text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-lg shrink-0 ${
-                        isHighlighted
-                          ? darkTheme
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'bg-indigo-600 text-white'
-                          : darkTheme
-                          ? 'bg-slate-800 text-slate-400'
-                          : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      Choisir
-                    </span>
-                  </button>
-                );
-              })
-            ) : (
-              <div className="p-4 text-center">
-                <p className={`text-xs font-bold ${darkTheme ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Aucun {roleLabel.toLowerCase()} trouvé pour « {value} »
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Footer Quick Action: Add New Client directly from dropdown */}
-          {allowCreateNew && (
-            <div
-              className={`p-2 border-t ${
-                darkTheme ? 'bg-slate-950/90 border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => handleOpenCreateNew(value.trim())}
-                className={`w-full py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
-                  darkTheme
-                    ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
-                }`}
-              >
-                <Plus className="w-4 h-4" />
-                {value.trim()
-                  ? `Ajouter "${value.trim()}" comme nouveau ${roleLabel}`
-                  : `Créer un nouveau ${roleLabel} (NIF, RC, AI...)`}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Portal-rendered Floating Autocomplete Suggestions Dropdown */}
+      {dropdownPortal}
     </div>
   );
 };

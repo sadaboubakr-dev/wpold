@@ -32,6 +32,8 @@ export interface FactureItem {
   tvaRate: number; // 0, 9, or 19
   categorieAchat?: string; // e.g. '380', '606', '2183'
   compteAchat?: string;
+  categorieVente?: string; // e.g. '700', '701', '704', '705', '706', '708'
+  compteVente?: string;
 }
 
 export interface Facture {
@@ -55,6 +57,8 @@ export interface Facture {
   paymentJournalEntryId?: string;
   categorieAchat?: string; // e.g. '380', '381', '382', '604', '605', '606', '611', '613', '615', '616', '622', '623', '626', '204', '213', '215', '2182', '2183', '2184'
   compteAchat?: string; // Compte SCF principal d'imputation (ex: '380', '606', '2183')
+  categorieVente?: string; // Compte SCF Classe 7 d'imputation de vente (ex: '700', '701', '704', '705', '706', '708')
+  compteVente?: string;
   bonMagasinId?: string; // ID du BL d'achat ou BS de vente associé
   bonMagasinNumero?: string; // N° du BL d'achat ou BS de vente associé
 }

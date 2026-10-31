@@ -4,10 +4,12 @@
  */
 
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Facture, Compte } from '../types';
 import { 
   genererPropositionsEcritures, 
-  ProposedEcriture 
+  ProposedEcriture,
+  getLibelleCompte
 } from '../utils/factureEcrituresHelper';
 import { 
   X, 
@@ -20,7 +22,8 @@ import {
   Building2, 
   CreditCard, 
   ShieldCheck, 
-  AlertCircle 
+  AlertCircle,
+  Tag
 } from 'lucide-react';
 
 interface ConfirmationComptabilisationModalProps {
@@ -30,6 +33,9 @@ interface ConfirmationComptabilisationModalProps {
   isProcessing: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  allowConfirm?: boolean;
+  customTitle?: string;
+  confirmButtonLabel?: string;
 }
 
 export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilisationModalProps> = ({
@@ -38,12 +44,38 @@ export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilis
   comptes,
   isProcessing,
   onClose,
-  onConfirm
+  onConfirm,
+  allowConfirm = false,
+  customTitle,
+  confirmButtonLabel
 }) => {
   if (!isOpen || !facture) return null;
 
   const proposition = genererPropositionsEcritures(facture, comptes);
   const isVente = facture.type === 'VENTE';
+  const canConfirm = !facture.isAccounted || allowConfirm;
+
+  const mainScfAccount = isVente
+    ? (facture.compteVente || facture.categorieVente || '700')
+    : (facture.compteAchat || facture.categorieAchat || '380');
+  const mainScfLabel = getLibelleCompte(mainScfAccount, comptes);
+
+  const allAuditLines = [
+    ...proposition.ecritureFacture.lignes.map(l => ({
+      journal: proposition.ecritureFacture.journal,
+      pieceRef: proposition.ecritureFacture.pieceRef,
+      date: proposition.ecritureFacture.date,
+      ...l
+    })),
+    ...(proposition.ecritureReglement
+      ? proposition.ecritureReglement.lignes.map(l => ({
+          journal: proposition.ecritureReglement!.journal,
+          pieceRef: proposition.ecritureReglement!.pieceRef,
+          date: proposition.ecritureReglement!.date,
+          ...l
+        }))
+      : [])
+  ];
 
   // Helper badge color for account class
   const getAccountClassBadge = (compteNum: string) => {
@@ -184,7 +216,7 @@ export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilis
     );
   };
 
-  return (
+  const modalContent = (
     <div className="fixed inset-0 z-[9999] p-3 sm:p-6 bg-zinc-950/80 backdrop-blur-md flex items-center justify-center animate-fade-in overflow-y-auto">
       <div className="bg-zinc-900 rounded-3xl border border-zinc-800 shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-scale-in">
         
@@ -199,9 +231,9 @@ export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilis
               <BookCheck className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-wider">
-                  Confirmation de Comptabilisation
+                  {customTitle || 'Audit & Aperçu des Écritures SCF avant Confirmation'}
                 </h3>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
                   isVente 
@@ -210,9 +242,12 @@ export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilis
                 }`}>
                   {isVente ? 'Facture Vente' : 'Facture Achat'}
                 </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                  Audit Pré-Comptabilisation
+                </span>
               </div>
               <p className="text-xs text-zinc-400 font-medium">
-                Vérification et proposition des écritures comptables du Système Comptable Financier (SCF)
+                Contrôle d'audit de la liste des écritures comptables du Système Comptable Financier (SCF) avant confirmation
               </p>
             </div>
           </div>
@@ -244,6 +279,16 @@ export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilis
                   <span className="text-xs text-zinc-400 font-medium">
                     du {facture.date}
                   </span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block">
+                  Catégorie de Compte SCF
+                </span>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs font-mono font-bold text-emerald-300">
+                  <Tag className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Compte {mainScfAccount} — {mainScfLabel}</span>
                 </div>
               </div>
 
@@ -313,13 +358,56 @@ export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilis
             </div>
           </div>
 
+          {/* Synthèse Audit de toutes les lignes d'écritures */}
+          <div className="bg-indigo-950/25 border border-indigo-500/30 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-indigo-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-indigo-200">
+                  Audit Récapitulatif — Liste des Écritures à Enregistrer ({allAuditLines.length} lignes)
+                </span>
+              </div>
+              <span className="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-lg border border-emerald-500/20">
+                Contrôle Partie Double : {proposition.isAllBalanced ? 'CONFORME (Débit = Crédit)' : 'À VÉRIFIER'}
+              </span>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-indigo-500/20 bg-zinc-950/80">
+              <table className="w-full text-xs text-start">
+                <thead className="bg-zinc-900 text-[10px] font-black uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
+                  <tr>
+                    <th className="py-2 px-3 text-start">Journal</th>
+                    <th className="py-2 px-3 text-start">Compte SCF</th>
+                    <th className="py-2 px-3 text-start">Intitulé & Imputation</th>
+                    <th className="py-2 px-3 text-end">Débit (DZD)</th>
+                    <th className="py-2 px-3 text-end">Crédit (DZD)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/70">
+                  {allAuditLines.map((line, idx) => (
+                    <tr key={idx} className="hover:bg-zinc-900/50">
+                      <td className="py-2 px-3 font-mono font-bold text-[11px] text-indigo-300">{line.journal}</td>
+                      <td className="py-2 px-3 font-mono font-black text-white">{line.compteNumero}</td>
+                      <td className="py-2 px-3 text-zinc-300">{line.compteLibelle} <span className="text-zinc-500 text-[10px]">({line.role})</span></td>
+                      <td className="py-2 px-3 text-end font-mono font-bold text-emerald-400">
+                        {line.debit > 0 ? line.debit.toLocaleString('fr-DZ') : '—'}
+                      </td>
+                      <td className="py-2 px-3 text-end font-mono font-bold text-amber-400">
+                        {line.credit > 0 ? line.credit.toLocaleString('fr-DZ') : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           {/* Proposition Header */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Scale className="w-4 h-4 text-primary-400" />
                 <h4 className="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
-                  Propositions d'Écritures du Journal SCF
+                  Détail par Journal Comptable SCF
                 </h4>
               </div>
               <span className="text-[11px] font-bold text-zinc-400">
@@ -372,37 +460,41 @@ export const ConfirmationComptabilisationModal: React.FC<ConfirmationComptabilis
               disabled={isProcessing}
               className="px-5 py-2.5 bg-zinc-900 hover:bg-zinc-850 border border-zinc-800 text-zinc-300 hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
             >
-              Annuler
+              {canConfirm ? 'Retour / Modifier' : 'Fermer'}
             </button>
-            <button
-              type="button"
-              onClick={onConfirm}
-              disabled={isProcessing}
-              className={`px-5 py-2.5 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer ${
-                isProcessing
-                  ? 'bg-emerald-600/50 cursor-not-allowed opacity-80 shadow-none'
-                  : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-900/20 active:scale-95'
-              }`}
-            >
-              {isProcessing ? (
-                <>
-                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  <span>Comptabilisation en cours...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirmer et Comptabiliser dans le SCF</span>
-                </>
-              )}
-            </button>
+            {canConfirm && (
+              <button
+                type="button"
+                onClick={onConfirm}
+                disabled={isProcessing}
+                className={`px-5 py-2.5 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer ${
+                  isProcessing
+                    ? 'bg-emerald-600/50 cursor-not-allowed opacity-80 shadow-none'
+                    : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-900/20 active:scale-95'
+                }`}
+              >
+                {isProcessing ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    <span>Comptabilisation en cours...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{confirmButtonLabel || 'Confirmer l\'Audit & Comptabiliser dans le SCF'}</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
