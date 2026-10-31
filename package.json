@@ -51,6 +51,7 @@
     "pg": "^8.22.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "recharts": "^3.10.1",
     "serverless-http": "^4.0.0",
     "stylis": "^4.4.0",
     "stylis-plugin-rtl": "^2.1.1",

@@ -91,7 +91,7 @@ app.get('/sw.js', (req: any, res: any) => {
 app.use((req: any, res: any, next: any) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Company-Id, X-Recaptcha-Token');
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
@@ -102,7 +102,13 @@ app.get(['/health', '/api/health', '/_health', '/api'], (req: any, res: any) => 
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  frameguard: false,
+  noSniff: true,
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+}));
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -112,6 +118,14 @@ const apiLimiter = rateLimit({
 });
 app.use('/api/', apiLimiter);
 
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Trop de tentatives de connexion ou d\'inscription. Veuillez patienter 15 minutes.' }
+});
+
 const aiScanLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 60,
@@ -119,6 +133,15 @@ const aiScanLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Trop de requêtes d'analyse de documents. Veuillez patienter avant de renouveler l'opération." }
 });
+
+const sanitizeStoragePath = (rawPath: any): string => {
+  if (!rawPath || typeof rawPath !== 'string') return '';
+  return rawPath
+    .replace(/\0/g, '')
+    .split('/')
+    .filter(seg => seg && seg !== '.' && seg !== '..')
+    .join('/');
+};
 
 app.use(compression());
 app.use(express.json({ limit: '50mb' }));
@@ -2221,8 +2244,8 @@ app.post('/api/storage/buckets', authenticateToken, authorizeRole(['ADMIN']), as
 app.get('/api/storage/files', authenticateToken, async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
-    const bucket = (req.query.bucket as string) || 'documents';
-    const folderPath = (req.query.path as string) || '';
+    const bucket = sanitizeStoragePath(req.query.bucket as string) || 'documents';
+    const folderPath = sanitizeStoragePath(req.query.path as string);
     const supabase = getSupabaseStorage();
     const { data, error } = await supabase.storage.from(bucket).list(folderPath, {
       limit: 100,
@@ -2253,8 +2276,8 @@ app.post('/api/storage/upload', authenticateToken, upload.single('file'), async 
   const fullDb = readFullDB();
   try {
     if (!req.file) return res.status(400).json({ error: 'Fichier manquant.' });
-    const bucket = req.body.bucket || 'documents';
-    const reqPath = req.body.path || `${Date.now()}_${req.file.originalname.replace(/\s+/g, '_')}`;
+    const bucket = sanitizeStoragePath(req.body.bucket) || 'documents';
+    const reqPath = sanitizeStoragePath(req.body.path) || `${Date.now()}_${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     const supabase = getSupabaseStorage();
 
     // Ensure bucket exists
@@ -2301,7 +2324,8 @@ app.post('/api/storage/upload', authenticateToken, upload.single('file'), async 
 app.delete('/api/storage/files', authenticateToken, async (req: any, res: any) => {
   const fullDb = readFullDB();
   try {
-    const { bucket = 'documents', path: filePath } = req.body;
+    const bucket = sanitizeStoragePath(req.body.bucket) || 'documents';
+    const filePath = sanitizeStoragePath(req.body.path);
     if (!filePath) return res.status(400).json({ error: 'Chemin du fichier requis.' });
 
     const supabase = getSupabaseStorage();
@@ -2335,7 +2359,7 @@ app.get('/api/auth/signup-status', (req: any, res) => {
 });
 
 // POST /api/auth/register - Register a new user
-app.post('/api/auth/register', async (req: any, res) => {
+app.post('/api/auth/register', authLimiter, async (req: any, res) => {
   const fullDb = readFullDB();
   const activeComp = fullDb.companies[fullDb.activeCompanyId] || Object.values(fullDb.companies)[0];
   if (activeComp?.enterprise?.allowSignUp === false) {
@@ -2400,7 +2424,7 @@ app.post('/api/auth/register', async (req: any, res) => {
   res.json({ success: true, token, user: userWithoutPassword });
 });
 
-app.post('/api/auth/login', async (req: any, res) => {
+app.post('/api/auth/login', authLimiter, async (req: any, res) => {
   const fullDb = readFullDB();
   const { email, password, recaptchaToken } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
@@ -2997,7 +3021,8 @@ app.get('/api/saas/subscriptions', authenticateToken, (req: any, res) => {
         monthlyFacturesCount: 0
       };
     });
-    res.json({ success: true, subscriptions: list, users: fullDb.users || [] });
+    const safeUsers = (fullDb.users || []).map(({ passwordHash: _pw, ...rest }) => rest);
+    res.json({ success: true, subscriptions: list, users: safeUsers });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -3287,7 +3312,7 @@ app.post('/api/recaptcha/verify', async (req: any, res) => {
 });
 
 // 3. Update reCAPTCHA v3 Config (Admin only)
-app.post('/api/recaptcha/config', authenticateToken, (req: any, res) => {
+app.post('/api/recaptcha/config', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const { enabled, siteKey, secretKey, minScore, protectAuth, protectAdmin, protectCloud } = req.body;
@@ -3308,7 +3333,7 @@ app.post('/api/recaptcha/config', authenticateToken, (req: any, res) => {
       fullDb.saasSettings.recaptchaV3SiteKey = siteKey.trim();
       (fullDb.cloudflare as any).recaptchaV3SiteKey = siteKey.trim();
     }
-    if (typeof secretKey === 'string') {
+    if (typeof secretKey === 'string' && secretKey.trim() !== '••••••••' && secretKey.trim() !== '') {
       fullDb.saasSettings.recaptchaV3SecretKey = secretKey.trim();
       (fullDb.cloudflare as any).recaptchaV3SecretKey = secretKey.trim();
     }
@@ -3638,7 +3663,7 @@ app.delete('/api/cloudflare/r2/files/:key(*)', authenticateToken, (req: any, res
 });
 
 // Clear Cache & Reload Database from persistent storage
-app.all(['/api/cache/clear', '/api/clear-cache'], async (req: any, res) => {
+app.all(['/api/cache/clear', '/api/clear-cache'], authenticateToken, authorizeRole(['ADMIN']), async (req: any, res) => {
   try {
     console.log('Clearing server cache and reloading state from persistent storage...');
     cachedDb = null;
@@ -3657,12 +3682,39 @@ app.all(['/api/cache/clear', '/api/clear-cache'], async (req: any, res) => {
   }
 });
 
-app.get('/api/db/export', (req: any, res) => {
+app.get('/api/db/export', authenticateToken, authorizeRole(['ADMIN', 'ACCOUNTANT']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
+    const isSuper = isSuperAdminUser(req.user);
+    const userId = req.user?.id;
+
+    let exportPayload: any;
+    if (isSuper) {
+      exportPayload = {
+        ...fullDb,
+        users: (fullDb.users || []).map(({ passwordHash: _pw, ...u }) => u)
+      };
+    } else {
+      const userCompanies = getUserCompanies(fullDb, req.user);
+      const scopedCompanies: { [id: string]: CompanyData } = {};
+      userCompanies.forEach(c => {
+        scopedCompanies[c.id] = c;
+      });
+      const scopedUsers = (fullDb.users || [])
+        .filter(u => u.id === userId || u.createdBy === userId)
+        .map(({ passwordHash: _pw, ...u }) => u);
+
+      exportPayload = {
+        activeCompanyId: fullDb.userActiveCompanies?.[userId] || userCompanies[0]?.id || '',
+        users: scopedUsers,
+        companies: scopedCompanies,
+        auditLogs: (fullDb.auditLogs || []).filter(l => scopedCompanies[l.companyId]),
+      };
+    }
+
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename=scf_sauvegarde_${new Date().toISOString().slice(0, 10)}.json`);
-    res.json(fullDb);
+    res.json(exportPayload);
   } catch (error: any) {
     if (req.files) req.files.forEach((file: any) => { if (file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path); });
     console.error('Erreur lors de l\'export de la sauvegarde:', error);
@@ -3670,7 +3722,7 @@ app.get('/api/db/export', (req: any, res) => {
   }
 });
 
-app.post('/api/db/import', upload.single('file'), (req: any, res) => {
+app.post('/api/db/import', authenticateToken, authorizeRole(['ADMIN']), upload.single('file'), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     if (!req.file) {
@@ -3684,11 +3736,36 @@ app.post('/api/db/import', upload.single('file'), (req: any, res) => {
     if (!importedDb || typeof importedDb !== 'object') {
       return res.status(400).json({ error: 'Format de fichier de sauvegarde invalide (non-objet).' });
     }
-    if (!importedDb.companies || typeof importedDb.companies !== 'object' || !importedDb.users || !Array.isArray(importedDb.users)) {
-      return res.status(400).json({ error: 'Fichier de sauvegarde invalide : structure manquante (entreprises ou utilisateurs).' });
+    if (!importedDb.companies || typeof importedDb.companies !== 'object') {
+      return res.status(400).json({ error: 'Fichier de sauvegarde invalide : structure manquante (entreprises).' });
     }
 
-    writeFullDB(importedDb);
+    const isSuper = isSuperAdminUser(req.user);
+    const userId = req.user?.id;
+
+    if (isSuper && Array.isArray(importedDb.users)) {
+      // Preserve existing passwordHashes when imported backup has stripped passwordHashes
+      const existingUsersById = new Map((fullDb.users || []).map(u => [u.id, u]));
+      importedDb.users = importedDb.users.map((u: any) => ({
+        ...u,
+        passwordHash: u.passwordHash || existingUsersById.get(u.id)?.passwordHash || defaultAdminHash
+      }));
+      writeFullDB(importedDb);
+    } else {
+      // Tenant Admin: only restore companies owned by or authorized for this user
+      Object.entries(importedDb.companies as Record<string, CompanyData>).forEach(([compId, compData]) => {
+        const existingComp = fullDb.companies[compId];
+        if (!existingComp || existingComp.ownerId === userId || existingComp.authorizedUsers?.includes(userId)) {
+          fullDb.companies[compId] = {
+            ...compData,
+            id: compId,
+            ownerId: existingComp?.ownerId || userId
+          };
+        }
+      });
+      writeFullDB(fullDb);
+    }
+
     res.json({ success: true, message: 'La base de données a été restaurée avec succès.' });
   } catch (error: any) {
     if (req.files) req.files.forEach((file: any) => { if (file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path); });
@@ -3697,7 +3774,7 @@ app.post('/api/db/import', upload.single('file'), (req: any, res) => {
   }
 });
 
-app.post('/api/db/import-json', (req: any, res) => {
+app.post('/api/db/import-json', authenticateToken, authorizeRole(['ADMIN']), (req: any, res) => {
   const fullDb = readFullDB();
   try {
     const { backupData } = req.body;
@@ -3709,11 +3786,34 @@ app.post('/api/db/import-json', (req: any, res) => {
     if (typeof backupData !== 'object') {
       return res.status(400).json({ error: 'Format de fichier de sauvegarde invalide (non-objet).' });
     }
-    if (!backupData.companies || typeof backupData.companies !== 'object' || !backupData.users || !Array.isArray(backupData.users)) {
-      return res.status(400).json({ error: 'Fichier de sauvegarde invalide : structure manquante (entreprises ou utilisateurs).' });
+    if (!backupData.companies || typeof backupData.companies !== 'object') {
+      return res.status(400).json({ error: 'Fichier de sauvegarde invalide : structure manquante (entreprises).' });
     }
 
-    writeFullDB(backupData);
+    const isSuper = isSuperAdminUser(req.user);
+    const userId = req.user?.id;
+
+    if (isSuper && Array.isArray(backupData.users)) {
+      const existingUsersById = new Map((fullDb.users || []).map(u => [u.id, u]));
+      backupData.users = backupData.users.map((u: any) => ({
+        ...u,
+        passwordHash: u.passwordHash || existingUsersById.get(u.id)?.passwordHash || defaultAdminHash
+      }));
+      writeFullDB(backupData);
+    } else {
+      Object.entries(backupData.companies as Record<string, CompanyData>).forEach(([compId, compData]) => {
+        const existingComp = fullDb.companies[compId];
+        if (!existingComp || existingComp.ownerId === userId || existingComp.authorizedUsers?.includes(userId)) {
+          fullDb.companies[compId] = {
+            ...compData,
+            id: compId,
+            ownerId: existingComp?.ownerId || userId
+          };
+        }
+      });
+      writeFullDB(fullDb);
+    }
+
     res.json({ success: true, message: 'La base de données a été restaurée avec succès.' });
   } catch (error: any) {
     if (req.files) req.files.forEach((file: any) => { if (file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path); });
@@ -4788,10 +4888,13 @@ app.post('/api/companies', authenticateToken, (req: any, res) => {
 
   const id = 'comp-' + Date.now();
 
-  // Setup default accounts
+  // Setup default accounts (with tenant ownership check on copyAccountsFrom)
   let accounts = DEFAULT_COMPTES;
   if (copyAccountsFrom && fullDb.companies[copyAccountsFrom]) {
-    accounts = JSON.parse(JSON.stringify(fullDb.companies[copyAccountsFrom].comptes));
+    const sourceComp = fullDb.companies[copyAccountsFrom];
+    if (isSuperAdmin || sourceComp.ownerId === userId || (sourceComp.authorizedUsers || []).includes(userId as string)) {
+      accounts = JSON.parse(JSON.stringify(sourceComp.comptes));
+    }
   }
 
   // Setup default data
@@ -5755,7 +5858,10 @@ app.post('/api/companies/:id/owner', authenticateToken, (req: any, res: any) => 
 });
 
 // Force assign & attribute each company to its own respective creator and owner
-app.post('/api/companies/force-creator-attribution', authenticateToken, (req: any, res: any) => {
+app.post('/api/companies/force-creator-attribution', authenticateToken, authorizeRole(['ADMIN']), (req: any, res: any) => {
+  if (!isSuperAdminUser(req.user)) {
+    return res.status(403).json({ error: 'Action réservée au Super Administrateur.' });
+  }
   const fullDb = readFullDB();
   ensureCompanyOwnershipAndCreator(fullDb);
   writeFullDB(fullDb);
@@ -5920,10 +6026,9 @@ app.use('/api', (err: any, req: any, res: any, next: any) => {
   res.status(500).json({ error: 'Erreur interne du serveur.', details: err.message });
 });
 
-// Handle dev preview cookie check
+// Handle dev preview cookie check (protected against Open Redirect & DOM XSS)
 app.get('/__cookie_check.html', (req, res) => {
-  const fullDb = readFullDB();
-  res.send('<html><body><script>window.location.href = new URLSearchParams(window.location.search).get("return_url") || "/";</script></body></html>');
+  res.send('<html><body><script>const u = new URLSearchParams(window.location.search).get("return_url") || "/"; window.location.href = (u.startsWith("/") && !u.startsWith("//")) ? u : "/";</script></body></html>');
 });
 
 // Serve frontend assets
